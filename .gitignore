@@ -1,0 +1,24 @@
+node_modules
+dist
+dist-ssr
+
+# Variáveis de ambiente (segredos)
+.env
+.env.*
+!.env.example
+
+# Tauri
+src-tauri/target
+
+# Artefatos de build/release (instaladores)
+release/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

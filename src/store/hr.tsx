@@ -1,0 +1,1724 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  CURRENT_PERIOD,
+  isPayrollEditable,
+  nextPayrollStatus,
+  shiftDefaults,
+} from '../mockData';
+import type {
+  ActivityEntry,
+  AttendanceRecord,
+  CalendarEvent,
+  CompanySettings,
+  Department,
+  Employee,
+  LeaveRequest,
+  PayrollEntry,
+  PayrollStatus,
+  Role,
+  Shift,
+  ShiftAssignment,
+} from '../mockData';
+import {
+  countDays,
+  eachDateInclusive,
+  periodRange,
+  weekdayLabel,
+  workingDaysBetween,
+} from '../lib/dates';
+import { isDesktop } from '../lib/db/client';
+import {
+  loadLocalSnapshot,
+  logError,
+  seedLocalData,
+  softDeleteEmployee as removeEmployeeFromDb,
+  softDeletePayrollEntry,
+  upsertEmployee as persistEmployee,
+  upsertPayrollEntry as persistPayrollEntry,
+} from '../lib/db/hrRepository';
+import { emptySnapshot, readSnapshot, seedSnapshot, writeSnapshot } from '../lib/db/snapshot';
+import type { DomainSnapshot, SnapshotCompany } from '../lib/db/snapshot';
+import { DEMO_TENANT_ID } from '../lib/tenant';
+import { newId } from '../lib/id';
+
+export type EmployeeDraft = Omit<Employee, 'id' | 'employeeNumber'>;
+export type PayrollDraft = Omit<PayrollEntry, 'id' | 'approvedAt' | 'paidAt' | 'lockedAt'>;
+export type AttendanceDraft = Omit<AttendanceRecord, 'id'>;
+export type LeaveDraft = Omit<LeaveRequest, 'id' | 'decidedAt' | 'decisionNote' | 'days' | 'workingDays'>;
+export type ShiftDraft = Omit<Shift, 'id' | 'employees'>;
+export type EventDraft = Omit<CalendarEvent, 'id'>;
+export type DepartmentDraft = Omit<Department, 'id' | 'employees' | 'roles'>;
+export type RoleDraft = Omit<Role, 'id' | 'employees'>;
+
+export interface ActionResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+}
+
+export interface GenerationResult extends ActionResult {
+  created: number;
+}
+
+export interface LeaveBalance {
+  entitlement: number;
+  approved: number;
+  pending: number;
+  available: number;
+}
+
+/** Pessoa esperada num dia, a partir do template da escala e do roster. */
+export interface ExpectedShift {
+  employeeId: string;
+  employee: string;
+  department: string;
+  shiftId: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  onLeave: boolean;
+  hasRecord: boolean;
+}
+
+const ok = (id?: string): ActionResult => ({ ok: true, id });
+const fail = (error: string): ActionResult => ({ ok: false, error });
+
+const actor = 'Gestor de RH';
+
+const logEntry = (
+  message: string,
+  kind: ActivityEntry['kind'],
+  at = new Date().toISOString()
+): ActivityEntry => ({
+  id: newId(),
+  at,
+  actor,
+  message,
+  kind,
+});
+
+const rangesOverlap = (aStart: string, aEnd: string, bStart: string, bEnd: string) =>
+  Boolean(aStart && aEnd && bStart && bEnd && aStart <= bEnd && bStart <= aEnd);
+
+const NIF_PATTERN = /^\d{9}$/;
+
+const validateContact = (draft: Pick<Employee, 'nif' | 'phone'>): string | null => {
+  const nif = draft.nif.trim();
+  if (nif && !NIF_PATTERN.test(nif)) {
+    return 'O NIF deve ter 9 dígitos (NIF angolano).';
+  }
+
+  const phone = draft.phone.trim();
+  if (phone) {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 9 || digits.length > 15) {
+      return 'Indique um número de telefone válido (mínimo 9 dígitos).';
+    }
+  }
+
+  return null;
+};
+
+const nextEmployeeNumber = (employees: Employee[]) => {
+  const highest = employees.reduce((max, employee) => {
+    const match = /^(?:RH-)?(\d+)$/i.exec(employee.employeeNumber ?? '');
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+
+  return `RH-${String(highest + 1).padStart(4, '0')}`;
+};
+
+/** Datas (AAAA-MM-DD) entre start e end, inclusive. */
+const eachDate = (start: string, end: string): string[] => eachDateInclusive(start, end);
+
+const toMinutes = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return Number.isNaN(hours) || Number.isNaN(minutes) ? null : hours * 60 + minutes;
+};
+
+/**
+ * Estado "Atraso" é derivado da hora de entrada face ao início da escala
+ * e à tolerância configurada (por omissão 08:00 + 10 min).
+ */
+const deriveAttendanceStatus = (
+  status: AttendanceRecord['status'],
+  entry: string,
+  expectedStart = '08:00',
+  toleranceMinutes = 10
+): AttendanceRecord['status'] => {
+  if (status !== 'Presente' && status !== 'Atraso') return status;
+  if (!entry) return status;
+
+  const entryMinutes = toMinutes(entry);
+  const startMinutes = toMinutes(expectedStart);
+  if (entryMinutes === null || startMinutes === null) return status;
+
+  return entryMinutes > startMinutes + toleranceMinutes ? 'Atraso' : 'Presente';
+};
+
+const leaveNote = (request: Pick<LeaveRequest, 'type'>) => `Licença ${request.type.toLowerCase()}`;
+
+/** Adiciona registos de "Férias" na frequência para um pedido aprovado. */
+const applyApprovedLeave = (
+  attendance: AttendanceRecord[],
+  request: LeaveRequest
+): AttendanceRecord[] => {
+  const dates = eachDate(request.startDate, request.endDate);
+  const existing = new Set(attendance.map((record) => `${record.employeeId}|${record.date}`));
+  const additions: AttendanceRecord[] = dates
+    .filter((date) => !existing.has(`${request.employeeId}|${date}`))
+    .map((date) => ({
+      id: newId(),
+      employeeId: request.employeeId,
+      employee: request.employee,
+      department: request.department,
+      date,
+      entry: '',
+      exit: '',
+      status: 'Férias',
+      notes: leaveNote(request),
+    }));
+
+  return additions.length > 0 ? [...additions, ...attendance] : attendance;
+};
+
+/** Remove os registos de férias gerados por um pedido (ao rejeitar/eliminar). */
+const removeLeaveAttendance = (
+  attendance: AttendanceRecord[],
+  request: LeaveRequest
+): AttendanceRecord[] => {
+  const note = leaveNote(request);
+  const dates = new Set(eachDate(request.startDate, request.endDate));
+  return attendance.filter(
+    (record) =>
+      !(
+        record.employeeId === request.employeeId &&
+        record.status === 'Férias' &&
+        record.notes === note &&
+        dates.has(record.date)
+      )
+  );
+};
+
+interface HrContextValue {
+  ready: boolean;
+  employees: Employee[];
+  payroll: PayrollEntry[];
+  attendance: AttendanceRecord[];
+  leaveRequests: LeaveRequest[];
+  shifts: Shift[];
+  shiftAssignments: ShiftAssignment[];
+  events: CalendarEvent[];
+  /** Contadores derivados dos funcionários/cargos (nunca guardados). */
+  departments: Department[];
+  roles: Role[];
+  settings: CompanySettings;
+  activity: ActivityEntry[];
+
+  addEmployee: (draft: EmployeeDraft) => ActionResult;
+  updateEmployee: (id: string, draft: EmployeeDraft) => ActionResult;
+  deleteEmployee: (id: string) => ActionResult;
+
+  addPayrollEntry: (draft: PayrollDraft) => ActionResult;
+  updatePayrollEntry: (id: string, draft: PayrollDraft) => ActionResult;
+  deletePayrollEntry: (id: string) => ActionResult;
+  /** Cria rascunhos para todos os colaboradores ativos sem lançamento no período. */
+  generatePayroll: (period: string) => GenerationResult;
+  /** Avança (ou reverte) o lançamento no fluxo Rascunho → … → Fechado. */
+  setPayrollStatus: (id: string, status: PayrollStatus) => ActionResult;
+
+  addAttendance: (draft: AttendanceDraft) => ActionResult;
+  updateAttendance: (id: string, draft: AttendanceDraft) => ActionResult;
+  deleteAttendance: (id: string) => ActionResult;
+
+  addLeave: (draft: LeaveDraft) => ActionResult;
+  updateLeave: (id: string, draft: LeaveDraft) => ActionResult;
+  deleteLeave: (id: string) => ActionResult;
+  decideLeave: (id: string, status: LeaveRequest['status'], note: string) => ActionResult;
+  /** Saldo de férias do colaborador no ano indicado (ou ano atual). */
+  leaveBalance: (employeeId: string, year?: number) => LeaveBalance;
+
+  addShift: (draft: ShiftDraft) => ActionResult;
+  updateShift: (id: string, draft: ShiftDraft) => ActionResult;
+  deleteShift: (id: string) => ActionResult;
+
+  /** Roster: atribuição explícita de um colaborador a uma escala num dia. */
+  addShiftAssignment: (shiftId: string, employeeId: string, date: string) => ActionResult;
+  removeShiftAssignment: (id: string) => ActionResult;
+  /** Pessoas esperadas num dia, a partir das escalas ativas, roster e férias aprovadas. */
+  expectedRoster: (date: string) => ExpectedShift[];
+
+  addEvent: (draft: EventDraft) => ActionResult;
+  updateEvent: (id: string, draft: EventDraft) => ActionResult;
+  deleteEvent: (id: string) => ActionResult;
+
+  addDepartment: (draft: DepartmentDraft) => ActionResult;
+  updateDepartment: (id: string, draft: DepartmentDraft) => ActionResult;
+  deleteDepartment: (id: string) => ActionResult;
+
+  addRole: (draft: RoleDraft) => ActionResult;
+  updateRole: (id: string, draft: RoleDraft) => ActionResult;
+  deleteRole: (id: string) => ActionResult;
+
+  updateSettings: (settings: CompanySettings) => ActionResult;
+}
+
+const HrContext = createContext<HrContextValue | null>(null);
+
+interface HrProviderProps {
+  children: ReactNode;
+  /** Empresa ativa; cada tenant tem o seu próprio snapshot. */
+  tenantId: string;
+  /** Dados da empresa, usados apenas ao arrancar um tenant novo. */
+  company?: SnapshotCompany;
+}
+
+export function HrProvider({ children, tenantId, company }: HrProviderProps) {
+  // Lido uma única vez por tenant: se existir snapshot, é a fonte de verdade;
+  // caso contrário arranca vazio (ou com a demonstração, no tenant demo) e
+  // hidrata do SQLite no desktop.
+  const [storedSnapshot] = useState<DomainSnapshot | null>(() => readSnapshot(tenantId));
+  const [snapshot, setSnapshot] = useState<DomainSnapshot>(() => {
+    if (storedSnapshot) return storedSnapshot;
+    return tenantId === DEMO_TENANT_ID ? seedSnapshot() : emptySnapshot(company);
+  });
+  const [ready, setReady] = useState(!isDesktop());
+
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
+
+  // Persistência: tudo no snapshot da empresa; funcionários/folha também no SQLite.
+  useEffect(() => {
+    if (!ready) return;
+    writeSnapshot(snapshot, tenantId);
+  }, [snapshot, ready, tenantId]);
+
+  // Hidratação no desktop: na primeira execução usa os dados do SQLite, se existirem.
+  useEffect(() => {
+    if (!isDesktop()) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const local = await loadLocalSnapshot();
+        if (cancelled) return;
+
+        if (!storedSnapshot) {
+          if (local.employees.length > 0 || local.payroll.length > 0) {
+            setSnapshot((prev) => ({
+              ...prev,
+              employees: local.employees,
+              payroll: local.payroll.map((entry) => ({
+                ...entry,
+                period: entry.period || CURRENT_PERIOD,
+              })),
+            }));
+          } else {
+            await seedLocalData(snapshotRef.current.employees, snapshotRef.current.payroll);
+          }
+        }
+      } catch (error) {
+        logError('falha ao carregar a base de dados local')(error);
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storedSnapshot]);
+
+  const employeeById = useCallback(
+    (id: string) => snapshotRef.current.employees.find((employee) => employee.id === id),
+    []
+  );
+
+  // ── Funcionários ────────────────────────────────────────────────────────────
+  const addEmployee = useCallback((draft: EmployeeDraft): ActionResult => {
+    const email = draft.email.trim().toLowerCase();
+    if (snapshotRef.current.employees.some((item) => item.email.trim().toLowerCase() === email)) {
+      return fail('Já existe um funcionário com este e-mail.');
+    }
+
+    const contactError = validateContact(draft);
+    if (contactError) return fail(contactError);
+
+    const employee: Employee = {
+      id: newId(),
+      ...draft,
+      employeeNumber: nextEmployeeNumber(snapshotRef.current.employees),
+      name: draft.name.trim(),
+      email: email,
+      nif: draft.nif.trim(),
+      phone: draft.phone.trim(),
+    };
+
+    const entry: PayrollEntry = {
+      id: newId(),
+      employeeId: employee.id,
+      period: CURRENT_PERIOD,
+      employee: employee.name,
+      role: employee.role,
+      department: employee.department,
+      salary: employee.salary,
+      allowances: 0,
+      deductions: 0,
+      overtime: 0,
+      absenceDeductions: 0,
+      status: 'Rascunho',
+      notes: 'Gerado automaticamente na admissão.',
+    };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      employees: [employee, ...prev.employees],
+      payroll: [entry, ...prev.payroll],
+      activity: [
+        logEntry(`admitiu ${employee.name} (${employee.department}).`, 'employee'),
+        ...prev.activity,
+      ],
+    }));
+
+    void persistEmployee(employee).catch(logError('guardar funcionário'));
+    void persistPayrollEntry(entry).catch(logError('guardar lançamento'));
+
+    return ok(employee.id);
+  }, []);
+
+  const updateEmployee = useCallback((id: string, draft: EmployeeDraft): ActionResult => {
+    const current = snapshotRef.current.employees.find((employee) => employee.id === id);
+    if (!current) return fail('Funcionário não encontrado.');
+
+    const email = draft.email.trim().toLowerCase();
+    const duplicate = snapshotRef.current.employees.some(
+      (employee) => employee.id !== id && employee.email.trim().toLowerCase() === email
+    );
+    if (duplicate) return fail('Já existe um funcionário com este e-mail.');
+
+    const contactError = validateContact(draft);
+    if (contactError) return fail(contactError);
+
+    const updated: Employee = {
+      ...current,
+      ...draft,
+      employeeNumber: current.employeeNumber,
+      name: draft.name.trim(),
+      email,
+      nif: draft.nif.trim(),
+      phone: draft.phone.trim(),
+    };
+
+    // Lançamentos atualizados: nunca reescrever o salário de períodos já pagos,
+    // aprovados ou fechados.
+    const affectedPayroll = snapshotRef.current.payroll
+      .filter((entry) => entry.employeeId === id)
+      .map((entry) => {
+        const base = {
+          ...entry,
+          employee: updated.name,
+          role: updated.role,
+          department: updated.department,
+        };
+        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary } : base;
+      });
+
+    setSnapshot((prev) => {
+      const payroll = prev.payroll.map((entry) => {
+        if (entry.employeeId !== id) return entry;
+        const base = {
+          ...entry,
+          employee: updated.name,
+          role: updated.role,
+          department: updated.department,
+        };
+        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary } : base;
+      });
+
+      return {
+        ...prev,
+        employees: prev.employees.map((employee) => (employee.id === id ? updated : employee)),
+        payroll,
+        attendance: prev.attendance.map((record) =>
+          record.employeeId === id
+            ? { ...record, employee: updated.name, department: updated.department }
+            : record
+        ),
+        leaveRequests: prev.leaveRequests.map((request) =>
+          request.employeeId === id
+            ? { ...request, employee: updated.name, department: updated.department }
+            : request
+        ),
+        events: prev.events.map((event) =>
+          event.responsible === current.name
+            ? { ...event, responsible: updated.name }
+            : event
+        ),
+        departments: prev.departments.map((department) =>
+          department.manager === current.name
+            ? { ...department, manager: updated.name }
+            : department
+        ),
+        activity: [logEntry(`atualizou a ficha de ${updated.name}.`, 'employee'), ...prev.activity],
+      };
+    });
+
+    void persistEmployee(updated).catch(logError('atualizar funcionário'));
+    affectedPayroll.forEach((entry) => {
+      void persistPayrollEntry(entry).catch(logError('sincronizar lançamento'));
+    });
+
+    return ok(id);
+  }, []);
+
+  const deleteEmployee = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.employees.find((employee) => employee.id === id);
+    if (!current) return fail('Funcionário não encontrado.');
+
+    const locked = snapshotRef.current.payroll.filter(
+      (entry) =>
+        entry.employeeId === id && (entry.status === 'Pago' || entry.status === 'Fechado')
+    );
+    if (locked.length > 0) {
+      return fail(
+        'Não é possível eliminar: existem lançamentos pagos ou fechados. Inative o colaborador para preservar o histórico financeiro.'
+      );
+    }
+
+    const payrollIds = snapshotRef.current.payroll
+      .filter((entry) => entry.employeeId === id)
+      .map((entry) => entry.id);
+
+    setSnapshot((prev) => {
+      return {
+        ...prev,
+        employees: prev.employees.filter((employee) => employee.id !== id),
+        payroll: prev.payroll.filter((entry) => entry.employeeId !== id),
+        attendance: prev.attendance.filter((record) => record.employeeId !== id),
+        leaveRequests: prev.leaveRequests.filter((request) => request.employeeId !== id),
+        shiftAssignments: prev.shiftAssignments.filter(
+          (assignment) => assignment.employeeId !== id
+        ),
+        shifts: prev.shifts.map((shift) =>
+          shift.employeeIds.includes(id)
+            ? {
+                ...shift,
+                employeeIds: shift.employeeIds.filter((employeeId) => employeeId !== id),
+                employees: shift.employeeIds.filter((employeeId) => employeeId !== id).length,
+              }
+            : shift
+        ),
+        events: prev.events.map((event) =>
+          event.participantIds.includes(id)
+            ? {
+                ...event,
+                participantIds: event.participantIds.filter((employeeId) => employeeId !== id),
+                participants: Math.max(
+                  0,
+                  event.participants - (event.participantIds.length > 0 ? 1 : 0)
+                ),
+              }
+            : event
+        ),
+        departments: prev.departments.map((department) =>
+          department.manager === current.name
+            ? { ...department, manager: 'Por definir' }
+            : department
+        ),
+        activity: [
+          logEntry(`eliminou ${current.name} e os registos associados.`, 'employee'),
+          ...prev.activity,
+        ],
+      };
+    });
+
+    void removeEmployeeFromDb(id).catch(logError('eliminar funcionário'));
+    payrollIds.forEach((payrollId) => {
+      void softDeletePayrollEntry(payrollId).catch(logError('eliminar lançamento'));
+    });
+
+    return ok(id);
+  }, []);
+
+  // ── Folha de pagamento ──────────────────────────────────────────────────────
+  const addPayrollEntry = useCallback((draft: PayrollDraft): ActionResult => {
+    const period = draft.period || CURRENT_PERIOD;
+    const duplicate = snapshotRef.current.payroll.some(
+      (entry) => entry.employeeId === draft.employeeId && entry.period === period
+    );
+    if (duplicate) {
+      return fail('Já existe um lançamento para este funcionário no período indicado.');
+    }
+
+    const entry: PayrollEntry = {
+      id: newId(),
+      ...draft,
+      period,
+      status: draft.status,
+      approvedAt: draft.status === 'Aprovado' ? new Date().toISOString() : undefined,
+      paidAt:
+        draft.status === 'Pago' || draft.status === 'Fechado'
+          ? new Date().toISOString()
+          : undefined,
+      lockedAt: draft.status === 'Fechado' ? new Date().toISOString() : undefined,
+    };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      payroll: [entry, ...prev.payroll],
+      activity: [
+        logEntry(`criou o lançamento de ${entry.employee} para ${period}.`, 'payroll'),
+        ...prev.activity,
+      ],
+    }));
+
+    void persistPayrollEntry(entry).catch(logError('guardar lançamento'));
+    return ok(entry.id);
+  }, []);
+
+  const updatePayrollEntry = useCallback((id: string, draft: PayrollDraft): ActionResult => {
+    const current = snapshotRef.current.payroll.find((entry) => entry.id === id);
+    if (!current) return fail('Lançamento não encontrado.');
+    if (!isPayrollEditable(current.status)) {
+      return fail(
+        `Lançamentos em estado "${current.status}" são imutáveis. Reverta para revisão antes de editar.`
+      );
+    }
+
+    const period = draft.period || current.period;
+    const duplicate = snapshotRef.current.payroll.some(
+      (entry) => entry.id !== id && entry.employeeId === draft.employeeId && entry.period === period
+    );
+    if (duplicate) {
+      return fail('Já existe um lançamento para este funcionário no período indicado.');
+    }
+
+    const updated: PayrollEntry = {
+      ...current,
+      ...draft,
+      period,
+      // O estado só muda pelo fluxo de aprovação, nunca no formulário.
+      status: current.status,
+    };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      payroll: prev.payroll.map((entry) => (entry.id === id ? updated : entry)),
+      activity: [
+        logEntry(`atualizou o lançamento de ${updated.employee} (${period}).`, 'payroll'),
+        ...prev.activity,
+      ],
+    }));
+
+    void persistPayrollEntry(updated).catch(logError('atualizar lançamento'));
+    return ok(id);
+  }, []);
+
+  const deletePayrollEntry = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.payroll.find((entry) => entry.id === id);
+    if (!current) return fail('Lançamento não encontrado.');
+    if (!isPayrollEditable(current.status)) {
+      return fail(`Não é possível eliminar um lançamento em estado "${current.status}".`);
+    }
+
+    setSnapshot((prev) => ({
+      ...prev,
+      payroll: prev.payroll.filter((entry) => entry.id !== id),
+      activity: [
+        logEntry(`eliminou o lançamento de ${current.employee} (${current.period}).`, 'payroll'),
+        ...prev.activity,
+      ],
+    }));
+
+    void softDeletePayrollEntry(id).catch(logError('eliminar lançamento'));
+    return ok(id);
+  }, []);
+
+  const generatePayroll = useCallback((period: string): GenerationResult => {
+    const range = periodRange(period);
+    if (!range) return { ok: false, error: 'Indique um período válido (AAAA-MM).', created: 0 };
+
+    const existing = new Set(
+      snapshotRef.current.payroll
+        .filter((entry) => entry.period === period)
+        .map((entry) => entry.employeeId)
+    );
+    const absences = snapshotRef.current.attendance.filter(
+      (record) =>
+        record.date >= range.start &&
+        record.date <= range.end &&
+        record.status === 'Ausente' &&
+        !record.notes.trim()
+    );
+
+    const created: PayrollEntry[] = snapshotRef.current.employees
+      .filter((employee) => employee.status === 'Ativo' && !existing.has(employee.id))
+      .map((employee) => {
+        const employeeAbsences = absences.filter((record) => record.employeeId === employee.id);
+        const dailyRate = Math.round(employee.salary / 30);
+
+        return {
+          id: newId(),
+          employeeId: employee.id,
+          period,
+          employee: employee.name,
+          role: employee.role,
+          department: employee.department,
+          salary: employee.salary,
+          allowances: 0,
+          deductions: 0,
+          overtime: 0,
+          absenceDeductions: employeeAbsences.length * dailyRate,
+          status: 'Rascunho' as const,
+          notes:
+            employeeAbsences.length > 0
+              ? `Gerado automaticamente: ${employeeAbsences.length} falta(s) não justificada(s).`
+              : 'Gerado automaticamente a partir do quadro ativo.',
+        };
+      });
+
+    if (created.length === 0) {
+      return {
+        ok: true,
+        created: 0,
+        error: 'Nenhum colaborador ativo sem lançamento neste período.',
+      };
+    }
+
+    setSnapshot((prev) => ({
+      ...prev,
+      payroll: [...created, ...prev.payroll],
+      activity: [
+        logEntry(`gerou ${created.length} lançamento(s) de folha para ${period}.`, 'payroll'),
+        ...prev.activity,
+      ],
+    }));
+
+    created.forEach((entry) => {
+      void persistPayrollEntry(entry).catch(logError('guardar lançamento gerado'));
+    });
+
+    return { ok: true, created: created.length };
+  }, []);
+
+  const setPayrollStatus = useCallback((id: string, status: PayrollStatus): ActionResult => {
+    const current = snapshotRef.current.payroll.find((entry) => entry.id === id);
+    if (!current) return fail('Lançamento não encontrado.');
+    if (current.status === status) return ok(id);
+
+    const forward = nextPayrollStatus(current.status);
+    const backward = current.status === 'Em revisão' && status === 'Rascunho';
+    if (status !== forward && !backward) {
+      return fail(
+        `Transição inválida: ${current.status} → ${status}. Use o fluxo Rascunho → Em revisão → Aprovado → Pago → Fechado.`
+      );
+    }
+
+    const now = new Date().toISOString();
+    const updated: PayrollEntry = {
+      ...current,
+      status,
+      approvedAt: status === 'Aprovado' ? now : current.approvedAt,
+      paidAt: status === 'Pago' || status === 'Fechado' ? current.paidAt ?? now : undefined,
+      lockedAt: status === 'Fechado' ? current.lockedAt ?? now : undefined,
+    };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      payroll: prev.payroll.map((entry) => (entry.id === id ? updated : entry)),
+      activity: [
+        logEntry(
+          `alterou o lançamento de ${current.employee} (${current.period}) para "${status}".`,
+          'payroll'
+        ),
+        ...prev.activity,
+      ],
+    }));
+
+    void persistPayrollEntry(updated).catch(logError('alterar estado do lançamento'));
+    return ok(id);
+  }, []);
+
+  // ── Frequência ──────────────────────────────────────────────────────────────
+  /** Escala prevista para a pessoa no dia (roster explícito ou template). */
+  const expectedShiftFor = useCallback((employeeId: string, date: string) => {
+    const assignment = snapshotRef.current.shiftAssignments.find(
+      (item) => item.employeeId === employeeId && item.date === date
+    );
+    const label = weekdayLabel(date);
+
+    return snapshotRef.current.shifts.find(
+      (shift) =>
+        shift.status === 'Ativa' &&
+        (assignment
+          ? shift.id === assignment.shiftId
+          : shift.days.includes(label) && shift.employeeIds.includes(employeeId))
+    );
+  }, []);
+
+  const normalizeAttendance = useCallback(
+    (draft: AttendanceDraft): AttendanceDraft | { error: string } => {
+      const employee = employeeById(draft.employeeId);
+      if (!employee) return { error: 'Selecione um colaborador válido.' };
+
+      const shift = expectedShiftFor(draft.employeeId, draft.date);
+      const status = deriveAttendanceStatus(
+        draft.status,
+        draft.entry,
+        shift?.startTime,
+        shift?.toleranceMinutes
+      );
+      if ((status === 'Presente' || status === 'Atraso') && !draft.entry) {
+        return { error: 'Indique a hora de entrada para presenças e atrasos.' };
+      }
+
+      return {
+        ...draft,
+        employeeId: employee.id,
+        employee: employee.name,
+        department: employee.department,
+        status,
+        notes: draft.notes.trim(),
+      };
+    },
+    [employeeById, expectedShiftFor]
+  );
+
+  const addAttendance = useCallback(
+    (draft: AttendanceDraft): ActionResult => {
+      const normalized = normalizeAttendance(draft);
+      if ('error' in normalized) return fail(normalized.error);
+
+      const duplicate = snapshotRef.current.attendance.some(
+        (record) =>
+          record.employeeId === normalized.employeeId && record.date === normalized.date
+      );
+      if (duplicate) {
+        return fail('Já existe um registo para este colaborador nesta data.');
+      }
+
+      const record: AttendanceRecord = { id: newId(), ...normalized };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        attendance: [record, ...prev.attendance],
+        activity: [
+          logEntry(
+            `registou ${record.status.toLowerCase()} de ${record.employee} em ${record.date}.`,
+            'attendance'
+          ),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(record.id);
+    },
+    [normalizeAttendance]
+  );
+
+  const updateAttendance = useCallback(
+    (id: string, draft: AttendanceDraft): ActionResult => {
+      const current = snapshotRef.current.attendance.find((record) => record.id === id);
+      if (!current) return fail('Registo não encontrado.');
+
+      const normalized = normalizeAttendance(draft);
+      if ('error' in normalized) return fail(normalized.error);
+
+      const duplicate = snapshotRef.current.attendance.some(
+        (record) =>
+          record.id !== id &&
+          record.employeeId === normalized.employeeId &&
+          record.date === normalized.date
+      );
+      if (duplicate) {
+        return fail('Já existe um registo para este colaborador nesta data.');
+      }
+
+      const updated: AttendanceRecord = { id, ...normalized };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        attendance: prev.attendance.map((record) => (record.id === id ? updated : record)),
+        activity: [
+          logEntry(`corrigiu o registo de ${updated.employee} em ${updated.date}.`, 'attendance'),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(id);
+    },
+    [normalizeAttendance]
+  );
+
+  const deleteAttendance = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.attendance.find((record) => record.id === id);
+    if (!current) return fail('Registo não encontrado.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      attendance: prev.attendance.filter((record) => record.id !== id),
+      activity: [
+        logEntry(`eliminou o registo de ${current.employee} em ${current.date}.`, 'attendance'),
+        ...prev.activity,
+      ],
+    }));
+
+    return ok(id);
+  }, []);
+
+  // ── Licenças ────────────────────────────────────────────────────────────────
+  /** Saldo de férias calculado a pedido, com opção de excluir um pedido em edição. */
+  const balanceForLeave = useCallback((employeeId: string, year: number, ignoreId?: string) => {
+    const entitlement = snapshotRef.current.settings.vacationDaysPerYear;
+    const vacation = snapshotRef.current.leaveRequests.filter(
+      (request) =>
+        request.id !== ignoreId &&
+        request.employeeId === employeeId &&
+        request.type === 'Férias' &&
+        request.startDate.startsWith(String(year))
+    );
+
+    const approved = vacation
+      .filter((request) => request.status === 'Aprovada')
+      .reduce((total, request) => total + request.workingDays, 0);
+    const pending = vacation
+      .filter((request) => request.status === 'Pendente')
+      .reduce((total, request) => total + request.workingDays, 0);
+
+    return {
+      entitlement,
+      approved,
+      pending,
+      available: Math.max(0, entitlement - approved - pending),
+    };
+  }, []);
+
+  const leaveBalance = useCallback(
+    (employeeId: string, year = new Date().getFullYear()): LeaveBalance =>
+      balanceForLeave(employeeId, year),
+    [balanceForLeave]
+  );
+
+  const validateLeave = useCallback(
+    (
+      draft: LeaveDraft,
+      ignoreId?: string
+    ): { request: Omit<LeaveRequest, 'id' | 'decidedAt' | 'decisionNote'> } | { error: string } => {
+      const employee = employeeById(draft.employeeId);
+      if (!employee) return { error: 'Selecione um colaborador válido.' };
+      if (!draft.startDate || !draft.endDate) return { error: 'Indique o período do pedido.' };
+      if (draft.endDate < draft.startDate) {
+        return { error: 'A data de fim deve ser igual ou posterior ao início.' };
+      }
+
+      const days = countDays(draft.startDate, draft.endDate) ?? 0;
+      const workingDays = workingDaysBetween(draft.startDate, draft.endDate);
+      if (days === 0) return { error: 'Indique um período válido.' };
+
+      const conflict = snapshotRef.current.leaveRequests.find(
+        (request) =>
+          request.id !== ignoreId &&
+          request.employeeId === draft.employeeId &&
+          request.status !== 'Rejeitada' &&
+          rangesOverlap(draft.startDate, draft.endDate, request.startDate, request.endDate)
+      );
+      if (conflict) {
+        return {
+          error: `Período sobrepõe-se ao pedido ${conflict.status.toLowerCase()} de ${conflict.startDate} a ${conflict.endDate}.`,
+        };
+      }
+
+      if (draft.type === 'Férias' && draft.status !== 'Rejeitada') {
+        const year = Number(draft.startDate.slice(0, 4));
+        const balance = balanceForLeave(employee.id, year, ignoreId);
+        if (workingDays > balance.available) {
+          return {
+            error: `Saldo de férias insuficiente para ${year}: ${balance.available} dia(s) disponíveis, ${workingDays} pedidos.`,
+          };
+        }
+      }
+
+      return {
+        request: {
+          ...draft,
+          employeeId: employee.id,
+          employee: employee.name,
+          department: employee.department,
+          reason: draft.reason.trim(),
+          attachmentName: draft.attachmentName.trim(),
+          days,
+          workingDays,
+        },
+      };
+    },
+    [balanceForLeave, employeeById]
+  );
+
+  const addLeave = useCallback(
+    (draft: LeaveDraft): ActionResult => {
+      const result = validateLeave(draft);
+      if ('error' in result) return fail(result.error);
+
+      const request: LeaveRequest = { id: newId(), ...result.request };
+      const shouldApply = request.status === 'Aprovada';
+
+      setSnapshot((prev) => ({
+        ...prev,
+        leaveRequests: [request, ...prev.leaveRequests],
+        attendance: shouldApply ? applyApprovedLeave(prev.attendance, request) : prev.attendance,
+        activity: [
+          logEntry(
+            `criou um pedido de ${request.type.toLowerCase()} para ${request.employee}.`,
+            'leave'
+          ),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(request.id);
+    },
+    [validateLeave]
+  );
+
+  const updateLeave = useCallback(
+    (id: string, draft: LeaveDraft): ActionResult => {
+      const current = snapshotRef.current.leaveRequests.find((request) => request.id === id);
+      if (!current) return fail('Pedido não encontrado.');
+
+      if (draft.status !== current.status) {
+        return fail('Use as ações aprovar/rejeitar para alterar o estado do pedido.');
+      }
+
+      const result = validateLeave(draft, id);
+      if ('error' in result) return fail(result.error);
+
+      const updated: LeaveRequest = {
+        ...current,
+        ...result.request,
+        decidedAt:
+          draft.status === 'Pendente'
+            ? undefined
+            : current.decidedAt ?? new Date().toISOString(),
+      };
+
+      setSnapshot((prev) => {
+        let attendance = removeLeaveAttendance(prev.attendance, current);
+        if (updated.status === 'Aprovada') {
+          attendance = applyApprovedLeave(attendance, updated);
+        }
+
+        return {
+          ...prev,
+          leaveRequests: prev.leaveRequests.map((request) =>
+            request.id === id ? updated : request
+          ),
+          attendance,
+          activity: [
+            logEntry(`atualizou o pedido de ${updated.employee}.`, 'leave'),
+            ...prev.activity,
+          ],
+        };
+      });
+
+      return ok(id);
+    },
+    [validateLeave]
+  );
+
+  const deleteLeave = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.leaveRequests.find((request) => request.id === id);
+    if (!current) return fail('Pedido não encontrado.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      leaveRequests: prev.leaveRequests.filter((request) => request.id !== id),
+      attendance: removeLeaveAttendance(prev.attendance, current),
+      activity: [
+        logEntry(`eliminou o pedido de ${current.employee}.`, 'leave'),
+        ...prev.activity,
+      ],
+    }));
+
+    return ok(id);
+  }, []);
+
+  const decideLeave = useCallback(
+    (id: string, status: LeaveRequest['status'], note: string): ActionResult => {
+      const current = snapshotRef.current.leaveRequests.find((request) => request.id === id);
+      if (!current) return fail('Pedido não encontrado.');
+      if (!note.trim()) return fail('Indique o motivo da decisão.');
+
+      if (status === 'Aprovada') {
+        if (current.type === 'Férias') {
+          const year = Number(current.startDate.slice(0, 4));
+          const balance = balanceForLeave(current.employeeId, year, current.id);
+          if (current.workingDays > balance.available) {
+            return fail(
+              `Saldo de férias insuficiente para ${year}: ${balance.available} dia(s) disponíveis.`
+            );
+          }
+        }
+
+        const conflict = snapshotRef.current.leaveRequests.find(
+          (request) =>
+            request.id !== id &&
+            request.employeeId === current.employeeId &&
+            request.status === 'Aprovada' &&
+            rangesOverlap(
+              current.startDate,
+              current.endDate,
+              request.startDate,
+              request.endDate
+            )
+        );
+        if (conflict) {
+          return fail(
+            `Conflito com outro período aprovado (${conflict.startDate} a ${conflict.endDate}).`
+          );
+        }
+      }
+
+      const updated: LeaveRequest = {
+        ...current,
+        status,
+        decidedAt: new Date().toISOString(),
+        decisionNote: note.trim(),
+      };
+
+      setSnapshot((prev) => {
+        let attendance = removeLeaveAttendance(prev.attendance, current);
+        if (status === 'Aprovada') {
+          attendance = applyApprovedLeave(attendance, updated);
+        }
+
+        return {
+          ...prev,
+          leaveRequests: prev.leaveRequests.map((request) =>
+            request.id === id ? updated : request
+          ),
+          attendance,
+          activity: [
+            logEntry(
+              `${status === 'Aprovada' ? 'aprovou' : 'rejeitou'} o pedido de ${current.employee}.`,
+              'leave'
+            ),
+            ...prev.activity,
+          ],
+        };
+      });
+
+      return ok(id);
+    },
+    [balanceForLeave]
+  );
+
+  // ── Escalas ─────────────────────────────────────────────────────────────────
+  const normalizeShift = useCallback((draft: ShiftDraft): ShiftDraft => {
+    const employeeIds = Array.from(new Set(draft.employeeIds)).filter((id) => Boolean(employeeById(id)));
+    const defaults = shiftDefaults(draft.shift);
+
+    return {
+      ...draft,
+      employeeIds,
+      name: draft.name.trim(),
+      notes: draft.notes.trim(),
+      startTime: draft.startTime || defaults.startTime,
+      endTime: draft.endTime || defaults.endTime,
+      breakMinutes: Math.max(0, Math.round(draft.breakMinutes || 0)),
+      toleranceMinutes: Math.max(0, Math.round(draft.toleranceMinutes || 0)),
+      requiredHeadcount: Math.max(1, Math.round(draft.requiredHeadcount || 1)),
+    };
+  }, [employeeById]);
+
+  const addShift = useCallback(
+    (draft: ShiftDraft): ActionResult => {
+      const normalized = normalizeShift(draft);
+      const shift: Shift = {
+        id: newId(),
+        ...normalized,
+        employees: normalized.employeeIds.length,
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        shifts: [shift, ...prev.shifts],
+        activity: [logEntry(`criou a escala ${shift.name}.`, 'org'), ...prev.activity],
+      }));
+
+      return ok(shift.id);
+    },
+    [normalizeShift]
+  );
+
+  const updateShift = useCallback(
+    (id: string, draft: ShiftDraft): ActionResult => {
+      const current = snapshotRef.current.shifts.find((shift) => shift.id === id);
+      if (!current) return fail('Escala não encontrada.');
+
+      const normalized = normalizeShift(draft);
+      const updated: Shift = {
+        ...current,
+        ...normalized,
+        employees: normalized.employeeIds.length,
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        shifts: prev.shifts.map((shift) => (shift.id === id ? updated : shift)),
+        activity: [logEntry(`atualizou a escala ${updated.name}.`, 'org'), ...prev.activity],
+      }));
+
+      return ok(id);
+    },
+    [normalizeShift]
+  );
+
+  const deleteShift = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.shifts.find((shift) => shift.id === id);
+    if (!current) return fail('Escala não encontrada.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      shifts: prev.shifts.filter((shift) => shift.id !== id),
+      shiftAssignments: prev.shiftAssignments.filter((assignment) => assignment.shiftId !== id),
+      activity: [logEntry(`eliminou a escala ${current.name}.`, 'org'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  const addShiftAssignment = useCallback(
+    (shiftId: string, employeeId: string, date: string): ActionResult => {
+      const shift = snapshotRef.current.shifts.find((item) => item.id === shiftId);
+      if (!shift) return fail('Escala não encontrada.');
+
+      const employee = employeeById(employeeId);
+      if (!employee) return fail('Selecione um colaborador válido.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Indique uma data válida.');
+
+      const duplicate = snapshotRef.current.shiftAssignments.some(
+        (assignment) =>
+          assignment.date === date &&
+          assignment.employeeId === employeeId &&
+          assignment.shiftId === shiftId
+      );
+      if (duplicate) return fail('Este colaborador já está nesta escala neste dia.');
+
+      const conflict = snapshotRef.current.shiftAssignments.find(
+        (assignment) => assignment.date === date && assignment.employeeId === employeeId
+      );
+      if (conflict) {
+        const other = snapshotRef.current.shifts.find((item) => item.id === conflict.shiftId);
+        return fail(
+          `${employee.name} já está atribuído à escala ${other?.name ?? 'de outro turno'} em ${date}.`
+        );
+      }
+
+      const assignment: ShiftAssignment = { id: newId(), shiftId, employeeId, date };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        shiftAssignments: [assignment, ...prev.shiftAssignments],
+        activity: [
+          logEntry(`atribuiu ${employee.name} à escala ${shift.name} em ${date}.`, 'org'),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(assignment.id);
+    },
+    [employeeById]
+  );
+
+  const removeShiftAssignment = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.shiftAssignments.find(
+      (assignment) => assignment.id === id
+    );
+    if (!current) return fail('Atribuição não encontrada.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      shiftAssignments: prev.shiftAssignments.filter((assignment) => assignment.id !== id),
+      activity: [logEntry('removeu uma atribuição do roster.', 'org'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  const expectedRoster = useCallback((date: string): ExpectedShift[] => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+
+    const todayLabel = weekdayLabel(date);
+    const records = snapshotRef.current.attendance;
+    const leave = snapshotRef.current.leaveRequests;
+    const expected: ExpectedShift[] = [];
+    const seen = new Set<string>();
+
+    for (const shift of snapshotRef.current.shifts) {
+      if (shift.status !== 'Ativa') continue;
+
+      const rosterIds = snapshotRef.current.shiftAssignments
+        .filter((assignment) => assignment.shiftId === shift.id && assignment.date === date)
+        .map((assignment) => assignment.employeeId);
+      const templateIds = shift.days.includes(todayLabel) ? shift.employeeIds : [];
+      const ids = Array.from(new Set([...templateIds, ...rosterIds]));
+
+      for (const employeeId of ids) {
+        const employee = employeeById(employeeId);
+        if (!employee || employee.status !== 'Ativo') continue;
+
+        const key = `${employee.id}|${shift.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        expected.push({
+          employeeId: employee.id,
+          employee: employee.name,
+          department: employee.department,
+          shiftId: shift.id,
+          shiftName: shift.name,
+          startTime: shift.startTime,
+          endTime: shift.endTime,
+          onLeave: leave.some(
+            (request) =>
+              request.employeeId === employee.id &&
+              request.status === 'Aprovada' &&
+              request.startDate <= date &&
+              request.endDate >= date
+          ),
+          hasRecord: records.some(
+            (record) => record.employeeId === employee.id && record.date === date
+          ),
+        });
+      }
+    }
+
+    return expected;
+  }, [employeeById]);
+
+  // ── Eventos ─────────────────────────────────────────────────────────────────
+  const normalizeEvent = useCallback((draft: EventDraft): EventDraft => {
+    const participantIds = Array.from(new Set(draft.participantIds)).filter((id) =>
+      Boolean(employeeById(id))
+    );
+    return {
+      ...draft,
+      participantIds,
+      participants: participantIds.length > 0 ? participantIds.length : Math.max(0, draft.participants),
+      title: draft.title.trim(),
+      location: draft.location.trim(),
+      description: draft.description.trim(),
+    };
+  }, [employeeById]);
+
+  const addEvent = useCallback(
+    (draft: EventDraft): ActionResult => {
+      const normalized = normalizeEvent(draft);
+      const event: CalendarEvent = { id: newId(), ...normalized };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        events: [event, ...prev.events],
+        activity: [logEntry(`criou o evento ${event.title}.`, 'event'), ...prev.activity],
+      }));
+
+      return ok(event.id);
+    },
+    [normalizeEvent]
+  );
+
+  const updateEvent = useCallback(
+    (id: string, draft: EventDraft): ActionResult => {
+      const current = snapshotRef.current.events.find((event) => event.id === id);
+      if (!current) return fail('Evento não encontrado.');
+
+      const updated: CalendarEvent = { id, ...normalizeEvent(draft) };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        events: prev.events.map((event) => (event.id === id ? updated : event)),
+        activity: [logEntry(`atualizou o evento ${updated.title}.`, 'event'), ...prev.activity],
+      }));
+
+      return ok(id);
+    },
+    [normalizeEvent]
+  );
+
+  const deleteEvent = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.events.find((event) => event.id === id);
+    if (!current) return fail('Evento não encontrado.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      events: prev.events.filter((event) => event.id !== id),
+      activity: [logEntry(`eliminou o evento ${current.title}.`, 'event'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  // ── Departamentos ───────────────────────────────────────────────────────────
+  const addDepartment = useCallback((draft: DepartmentDraft): ActionResult => {
+    const name = draft.name.trim();
+    if (
+      snapshotRef.current.departments.some(
+        (department) => department.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      return fail('Já existe um departamento com este nome.');
+    }
+
+    const department: Department = {
+      id: newId(),
+      ...draft,
+      name,
+      employees: 0,
+      roles: 0,
+    };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      departments: [department, ...prev.departments],
+      activity: [logEntry(`criou o departamento ${name}.`, 'org'), ...prev.activity],
+    }));
+
+    return ok(department.id);
+  }, []);
+
+  const updateDepartment = useCallback((id: string, draft: DepartmentDraft): ActionResult => {
+    const current = snapshotRef.current.departments.find((department) => department.id === id);
+    if (!current) return fail('Departamento não encontrado.');
+
+    const name = draft.name.trim();
+    if (
+      snapshotRef.current.departments.some(
+        (department) => department.id !== id && department.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      return fail('Já existe um departamento com este nome.');
+    }
+
+    const renamed = name !== current.name;
+
+    setSnapshot((prev) => ({
+      ...prev,
+      departments: prev.departments.map((department) =>
+        department.id === id ? { ...department, ...draft, name } : department
+      ),
+      employees: renamed
+        ? prev.employees.map((employee) =>
+            employee.department === current.name
+              ? { ...employee, department: name }
+              : employee
+          )
+        : prev.employees,
+      roles: renamed
+        ? prev.roles.map((role) =>
+            role.department === current.name ? { ...role, department: name } : role
+          )
+        : prev.roles,
+      attendance: renamed
+        ? prev.attendance.map((record) =>
+            record.department === current.name
+              ? { ...record, department: name }
+              : record
+          )
+        : prev.attendance,
+      leaveRequests: renamed
+        ? prev.leaveRequests.map((request) =>
+            request.department === current.name
+              ? { ...request, department: name }
+              : request
+          )
+        : prev.leaveRequests,
+      activity: [logEntry(`atualizou o departamento ${name}.`, 'org'), ...prev.activity],
+    }));
+
+    if (renamed) {
+      snapshotRef.current.employees
+        .filter((employee) => employee.department === current.name)
+        .forEach((employee) => {
+          void persistEmployee({ ...employee, department: name }).catch(
+            logError('sincronizar departamento do funcionário')
+          );
+        });
+    }
+
+    return ok(id);
+  }, []);
+
+  const deleteDepartment = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.departments.find((department) => department.id === id);
+    if (!current) return fail('Departamento não encontrado.');
+
+    const assigned = snapshotRef.current.employees.filter(
+      (employee) => employee.department === current.name
+    ).length;
+    if (assigned > 0) {
+      return fail(
+        `Não é possível eliminar: ${assigned} funcionário(s) continuam neste departamento.`
+      );
+    }
+
+    const roleCount = snapshotRef.current.roles.filter(
+      (role) => role.department === current.name
+    ).length;
+    if (roleCount > 0) {
+      return fail(`Não é possível eliminar: ${roleCount} cargo(s) usam este departamento.`);
+    }
+
+    setSnapshot((prev) => ({
+      ...prev,
+      departments: prev.departments.filter((department) => department.id !== id),
+      activity: [
+        logEntry(`eliminou o departamento ${current.name}.`, 'org'),
+        ...prev.activity,
+      ],
+    }));
+
+    return ok(id);
+  }, []);
+
+  // ── Cargos ──────────────────────────────────────────────────────────────────
+  const addRole = useCallback((draft: RoleDraft): ActionResult => {
+    const name = draft.name.trim();
+    if (
+      snapshotRef.current.roles.some((role) => role.name.toLowerCase() === name.toLowerCase())
+    ) {
+      return fail('Já existe um cargo com este nome.');
+    }
+
+    const role: Role = { id: newId(), ...draft, name, employees: 0 };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      roles: [role, ...prev.roles],
+      activity: [logEntry(`criou o cargo ${name}.`, 'org'), ...prev.activity],
+    }));
+
+    return ok(role.id);
+  }, []);
+
+  const updateRole = useCallback((id: string, draft: RoleDraft): ActionResult => {
+    const current = snapshotRef.current.roles.find((role) => role.id === id);
+    if (!current) return fail('Cargo não encontrado.');
+
+    const name = draft.name.trim();
+    if (
+      snapshotRef.current.roles.some(
+        (role) => role.id !== id && role.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      return fail('Já existe um cargo com este nome.');
+    }
+
+    const renamed = name !== current.name;
+
+    setSnapshot((prev) => ({
+      ...prev,
+      roles: prev.roles.map((role) => (role.id === id ? { ...role, ...draft, name } : role)),
+      employees: renamed
+        ? prev.employees.map((employee) =>
+            employee.role === current.name ? { ...employee, role: name } : employee
+          )
+        : prev.employees,
+      payroll: renamed
+        ? prev.payroll.map((entry) =>
+            entry.role === current.name ? { ...entry, role: name } : entry
+          )
+        : prev.payroll,
+      activity: [logEntry(`atualizou o cargo ${name}.`, 'org'), ...prev.activity],
+    }));
+
+    if (renamed) {
+      snapshotRef.current.employees
+        .filter((employee) => employee.role === current.name)
+        .forEach((employee) => {
+          void persistEmployee({ ...employee, role: name }).catch(
+            logError('sincronizar cargo do funcionário')
+          );
+        });
+
+      snapshotRef.current.payroll
+        .filter((entry) => entry.role === current.name)
+        .forEach((entry) => {
+          void persistPayrollEntry({ ...entry, role: name }).catch(
+            logError('sincronizar cargo do lançamento')
+          );
+        });
+    }
+
+    return ok(id);
+  }, []);
+
+  const deleteRole = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.roles.find((role) => role.id === id);
+    if (!current) return fail('Cargo não encontrado.');
+
+    const assigned = snapshotRef.current.employees.filter(
+      (employee) => employee.role === current.name
+    ).length;
+    if (assigned > 0) {
+      return fail(`Não é possível eliminar: ${assigned} funcionário(s) exercem este cargo.`);
+    }
+
+    setSnapshot((prev) => ({
+      ...prev,
+      roles: prev.roles.filter((role) => role.id !== id),
+      activity: [logEntry(`eliminou o cargo ${current.name}.`, 'org'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  // ── Configurações ───────────────────────────────────────────────────────────
+  const updateSettings = useCallback((settings: CompanySettings): ActionResult => {
+    setSnapshot((prev) => ({
+      ...prev,
+      settings: { ...settings },
+      activity: [logEntry('atualizou os dados da empresa.', 'settings'), ...prev.activity],
+    }));
+    return ok();
+  }, []);
+
+  // ── Views derivadas ─────────────────────────────────────────────────────────
+  const departments = useMemo<Department[]>(
+    () =>
+      snapshot.departments.map((department) => ({
+        ...department,
+        employees: snapshot.employees.filter(
+          (employee) => employee.department === department.name && employee.status === 'Ativo'
+        ).length,
+        roles: snapshot.roles.filter((role) => role.department === department.name).length,
+      })),
+    [snapshot.departments, snapshot.employees, snapshot.roles]
+  );
+
+  const roles = useMemo<Role[]>(
+    () =>
+      snapshot.roles.map((role) => ({
+        ...role,
+        employees: snapshot.employees.filter((employee) => employee.role === role.name).length,
+      })),
+    [snapshot.roles, snapshot.employees]
+  );
+
+  const value = useMemo<HrContextValue>(
+    () => ({
+      ready,
+      employees: snapshot.employees,
+      payroll: snapshot.payroll,
+      attendance: snapshot.attendance,
+      leaveRequests: snapshot.leaveRequests,
+      shifts: snapshot.shifts.map((shift) => ({
+        ...shift,
+        employees: Array.from(
+          new Set([
+            ...shift.employeeIds,
+            ...snapshot.shiftAssignments
+              .filter((assignment) => assignment.shiftId === shift.id)
+              .map((assignment) => assignment.employeeId),
+          ])
+        ).length,
+      })),
+      shiftAssignments: snapshot.shiftAssignments,
+      events: snapshot.events,
+      departments,
+      roles,
+      settings: snapshot.settings,
+      activity: snapshot.activity,
+
+      addEmployee,
+      updateEmployee,
+      deleteEmployee,
+
+      addPayrollEntry,
+      updatePayrollEntry,
+      deletePayrollEntry,
+      generatePayroll,
+      setPayrollStatus,
+
+      addAttendance,
+      updateAttendance,
+      deleteAttendance,
+
+      addLeave,
+      updateLeave,
+      deleteLeave,
+      decideLeave,
+      leaveBalance,
+
+      addShift,
+      updateShift,
+      deleteShift,
+      addShiftAssignment,
+      removeShiftAssignment,
+      expectedRoster,
+
+      addEvent,
+      updateEvent,
+      deleteEvent,
+
+      addDepartment,
+      updateDepartment,
+      deleteDepartment,
+
+      addRole,
+      updateRole,
+      deleteRole,
+
+      updateSettings,
+    }),
+    [
+      ready,
+      snapshot,
+      departments,
+      roles,
+      addEmployee,
+      updateEmployee,
+      deleteEmployee,
+      addPayrollEntry,
+      updatePayrollEntry,
+      deletePayrollEntry,
+      generatePayroll,
+      setPayrollStatus,
+      addAttendance,
+      updateAttendance,
+      deleteAttendance,
+      addLeave,
+      updateLeave,
+      deleteLeave,
+      decideLeave,
+      leaveBalance,
+      addShift,
+      updateShift,
+      deleteShift,
+      addShiftAssignment,
+      removeShiftAssignment,
+      expectedRoster,
+      addEvent,
+      updateEvent,
+      deleteEvent,
+      addDepartment,
+      updateDepartment,
+      deleteDepartment,
+      addRole,
+      updateRole,
+      deleteRole,
+      updateSettings,
+    ]
+  );
+
+  return <HrContext.Provider value={value}>{children}</HrContext.Provider>;
+}
+
+export function useHr() {
+  const context = useContext(HrContext);
+  if (!context) {
+    throw new Error('useHr deve ser usado dentro de <HrProvider>.');
+  }
+  return context;
+}

@@ -1,0 +1,780 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import {
+  Banknote,
+  Check,
+  CheckCircle2,
+  Clock,
+  Download,
+  Lock,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import { CURRENT_PERIOD } from '../mockData';
+import {
+  PAYROLL_STATUSES,
+  isPayrollEditable,
+  nextPayrollStatus,
+  payrollNet,
+} from '../mockData';
+import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
+import { csvFilename, exportCsv } from '../lib/csv';
+import { formatPeriod } from '../lib/dates';
+import { formatMoney, parseMoney } from '../lib/money';
+import { useHr } from '../store/hr';
+import type { PayrollDraft } from '../store/hr';
+import {
+  DsAvatar,
+  DsBadge,
+  DsButton,
+  DsCard,
+  DsCardBody,
+  DsCardFooter,
+  DsDialog,
+  DsField,
+  DsInput,
+  DsPageHeader,
+  DsSelect,
+  DsStatCard,
+  DsTextarea,
+} from './ds';
+
+const STATUS_TONE: Record<PayrollStatus, 'success' | 'warning' | 'info' | 'neutral' | 'brand'> = {
+  Fechado: 'neutral',
+  Pago: 'success',
+  Aprovado: 'brand',
+  'Em revisão': 'info',
+  Rascunho: 'warning',
+};
+
+const STATUS_ACTION_LABEL: Record<PayrollStatus, string> = {
+  Rascunho: 'Enviar para revisão',
+  'Em revisão': 'Aprovar',
+  Aprovado: 'Marcar como pago',
+  Pago: 'Fechar período',
+  Fechado: 'Fechado',
+};
+
+interface FormValues {
+  employeeId: string;
+  employee: string;
+  period: string;
+  salary: string;
+  allowances: string;
+  deductions: string;
+  overtime: string;
+  absenceDeductions: string;
+  notes: string;
+}
+
+type FormErrors = Partial<Record<'employee' | 'period' | 'salary', string>>;
+
+const toFormValues = (entry: PayrollEntry | null, defaultPeriod: string): FormValues => ({
+  employeeId: entry?.employeeId ?? '',
+  employee: entry?.employee ?? '',
+  period: entry?.period ?? defaultPeriod,
+  salary: entry ? formatMoney(entry.salary) : '',
+  allowances: entry ? formatMoney(entry.allowances) : '',
+  deductions: entry ? formatMoney(entry.deductions) : '',
+  overtime: entry ? formatMoney(entry.overtime) : '',
+  absenceDeductions: entry ? formatMoney(entry.absenceDeductions) : '',
+  notes: entry?.notes ?? '',
+});
+
+interface PayrollFormProps {
+  entry: PayrollEntry | null;
+  employees: Employee[];
+  defaultPeriod: string;
+  onSubmit: (values: FormValues) => void;
+  onCancel: () => void;
+}
+
+function PayrollForm({ entry, employees, defaultPeriod, onSubmit, onCancel }: PayrollFormProps) {
+  const [values, setValues] = useState<FormValues>(() => toFormValues(entry, defaultPeriod));
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const selectEmployee = (employeeId: string) => {
+    const employee = employees.find((item) => item.id === employeeId);
+    setValues((prev) => ({
+      ...prev,
+      employeeId,
+      employee: employee?.name ?? '',
+      // Ao escolher um colaborador, o salário base vem sempre da ficha.
+      salary: employee ? formatMoney(employee.salary) : prev.salary,
+    }));
+  };
+
+  const selectedEmployee = employees.find((item) => item.id === values.employeeId) ?? null;
+
+  const validate = (): FormErrors => {
+    const next: FormErrors = {};
+
+    if (!values.employeeId) next.employee = 'Selecione um colaborador.';
+    if (!values.period) next.period = 'Indique o período da folha.';
+    if (parseMoney(values.salary) <= 0) next.salary = 'Indique um salário base válido.';
+
+    return next;
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors = validate();
+    setErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      const firstKey = Object.keys(nextErrors)[0];
+      document.getElementById(`payroll-${firstKey}`)?.focus();
+      return;
+    }
+
+    onSubmit(values);
+  };
+
+  const salary = parseMoney(values.salary);
+  const allowances = parseMoney(values.allowances);
+  const deductions = parseMoney(values.deductions);
+  const overtime = parseMoney(values.overtime);
+  const absenceDeductions = parseMoney(values.absenceDeductions);
+  const net = Math.max(salary + allowances + overtime - deductions - absenceDeductions, 0);
+
+  const summary = [
+    { label: 'Salário base', value: salary },
+    { label: 'Subsídios', value: allowances },
+    { label: 'Horas extra', value: overtime },
+    { label: 'Descontos', value: deductions },
+    { label: 'Faltas', value: absenceDeductions },
+  ];
+
+  return (
+    <DsCard>
+      <form onSubmit={handleSubmit} noValidate>
+        <DsCardBody className="space-y-6 pt-5">
+          <section>
+            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Lançamento</h2>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+              <DsField
+                label="Colaborador"
+                htmlFor="payroll-employee"
+                required
+                error={errors.employee}
+                hint="O cargo, o departamento e o salário base vêm da ficha do funcionário."
+              >
+                <DsSelect
+                  id="payroll-employee"
+                  value={values.employeeId}
+                  onChange={(event) => selectEmployee(event.target.value)}
+                  invalid={Boolean(errors.employee)}
+                  placeholder="Selecionar colaborador"
+                  options={employees.map((employee) => ({ value: employee.id, label: employee.name }))}
+                />
+              </DsField>
+
+              <DsField
+                label="Período"
+                htmlFor="payroll-period"
+                required
+                error={errors.period}
+                hint="Um lançamento por funcionário e por mês. O estado é gerido pelo fluxo de aprovação."
+              >
+                <DsInput
+                  id="payroll-period"
+                  type="month"
+                  value={values.period}
+                  onChange={(event) => update('period', event.target.value)}
+                  invalid={Boolean(errors.period)}
+                  disabled={Boolean(entry)}
+                />
+              </DsField>
+
+              <DsField
+                label="Salário base"
+                htmlFor="payroll-salary"
+                required
+                error={errors.salary}
+                hint={
+                  selectedEmployee
+                    ? `Na ficha: ${formatMoney(selectedEmployee.salary)} AOA. Valor bruto mensal em kwanzas.`
+                    : 'Valor bruto mensal em kwanzas (AOA).'
+                }
+              >
+                <DsInput
+                  id="payroll-salary"
+                  type="text"
+                  inputMode="numeric"
+                  value={values.salary}
+                  onChange={(event) => update('salary', formatMoney(parseMoney(event.target.value)))}
+                  invalid={Boolean(errors.salary)}
+                  placeholder="Ex.: 480.000"
+                />
+              </DsField>
+
+              <DsField label="Subsídios" htmlFor="payroll-allowances" optional hint="Transporte, alimentação, função, etc.">
+                <DsInput
+                  id="payroll-allowances"
+                  type="text"
+                  inputMode="numeric"
+                  value={values.allowances}
+                  onChange={(event) => update('allowances', formatMoney(parseMoney(event.target.value)))}
+                  placeholder="Ex.: 50.000"
+                />
+              </DsField>
+
+              <DsField label="Horas extra" htmlFor="payroll-overtime" optional hint="Valor das horas extra a pagar neste período.">
+                <DsInput
+                  id="payroll-overtime"
+                  type="text"
+                  inputMode="numeric"
+                  value={values.overtime}
+                  onChange={(event) => update('overtime', formatMoney(parseMoney(event.target.value)))}
+                  placeholder="Ex.: 12.000"
+                />
+              </DsField>
+
+              <DsField label="Descontos" htmlFor="payroll-deductions" optional hint="INSS, imposto e outros descontos.">
+                <DsInput
+                  id="payroll-deductions"
+                  type="text"
+                  inputMode="numeric"
+                  value={values.deductions}
+                  onChange={(event) => update('deductions', formatMoney(parseMoney(event.target.value)))}
+                  placeholder="Ex.: 38.400"
+                />
+              </DsField>
+
+              <DsField
+                label="Desconto por faltas"
+                htmlFor="payroll-absenceDeductions"
+                optional
+                hint="Calculado na geração da folha; pode ser ajustado enquanto estiver em rascunho ou revisão."
+              >
+                <DsInput
+                  id="payroll-absenceDeductions"
+                  type="text"
+                  inputMode="numeric"
+                  value={values.absenceDeductions}
+                  onChange={(event) =>
+                    update('absenceDeductions', formatMoney(parseMoney(event.target.value)))
+                  }
+                  placeholder="Ex.: 13.000"
+                />
+              </DsField>
+
+              <DsField label="Observações" htmlFor="payroll-notes" optional hint="Visível apenas para administradores de RH." className="md:col-span-2">
+                <DsTextarea
+                  id="payroll-notes"
+                  value={values.notes}
+                  onChange={(event) => update('notes', event.target.value)}
+                  rows={3}
+                  placeholder="Horas extra, ajustes, notas de processamento, etc."
+                />
+              </DsField>
+            </div>
+          </section>
+
+          <section className="mt-6 border-t border-ds-line-soft pt-5">
+            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Resumo</h2>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              {summary.map((item) => (
+                <div key={item.label} className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
+                  <span className="text-ds-micro font-bold uppercase text-ds-muted">{item.label}</span>
+                  <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(item.value)}</strong>
+                </div>
+              ))}
+              <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-3">
+                <span className="text-ds-micro font-bold uppercase text-ds-brand">Líquido a pagar</span>
+                <strong className="text-ds-heading text-ds-brand-ink tabular-nums">{formatMoney(net)}</strong>
+              </div>
+            </div>
+            <p className="mt-2 text-ds-xs text-ds-subtle">AOA · salário base + subsídios + horas extra − descontos − faltas.</p>
+          </section>
+        </DsCardBody>
+
+        <DsCardFooter className="flex flex-wrap items-center justify-end gap-2.5 bg-ds-surface-muted">
+          <span className="mr-auto text-ds-xs text-ds-subtle">
+            Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
+          </span>
+          <DsButton variant="secondary" size="md" type="button" onClick={onCancel}>
+            Cancelar
+          </DsButton>
+          <DsButton variant="primary" size="md" type="submit">
+            <Check className="h-4 w-4" />
+            {entry ? 'Guardar alterações' : 'Criar lançamento'}
+          </DsButton>
+        </DsCardFooter>
+      </form>
+    </DsCard>
+  );
+}
+
+export default function Payroll() {
+  const {
+    employees,
+    payroll: entries,
+    addPayrollEntry,
+    updatePayrollEntry,
+    deletePayrollEntry,
+    generatePayroll,
+    setPayrollStatus,
+  } = useHr();
+  const [view, setView] = useState<'list' | 'form'>('list');
+  const [editing, setEditing] = useState<PayrollEntry | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
+  const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const periodEntries = useMemo(
+    () => entries.filter((entry) => entry.period === periodFilter),
+    [entries, periodFilter]
+  );
+
+  const visibleEntries = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return periodEntries.filter((entry) => {
+      const matchesQuery =
+        !query || entry.employee.toLowerCase().includes(query) || entry.role.toLowerCase().includes(query);
+      const matchesStatus = !statusFilter || entry.status === statusFilter;
+
+      return matchesQuery && matchesStatus;
+    });
+  }, [periodEntries, search, statusFilter]);
+
+  const stats = useMemo(
+    () => ({
+      total: periodEntries.reduce((sum, entry) => sum + payrollNet(entry), 0),
+      employees: periodEntries.length,
+      settled: periodEntries.filter(
+        (entry) => entry.status === 'Pago' || entry.status === 'Fechado'
+      ).length,
+      drafts: periodEntries.filter((entry) => entry.status === 'Rascunho').length,
+    }),
+    [periodEntries]
+  );
+
+  const openCreate = () => {
+    setEditing(null);
+    setView('form');
+    window.scrollTo({ top: 0 });
+  };
+
+  const openEdit = (entry: PayrollEntry) => {
+    if (!isPayrollEditable(entry.status)) {
+      setToast(`Lançamentos em estado "${entry.status}" são imutáveis.`);
+      return;
+    }
+    setEditing(entry);
+    setView('form');
+    window.scrollTo({ top: 0 });
+  };
+
+  const requestDelete = (entry: PayrollEntry) => {
+    if (!isPayrollEditable(entry.status)) {
+      setToast(`Não é possível eliminar um lançamento em estado "${entry.status}".`);
+      return;
+    }
+    setDeleteTarget(entry);
+  };
+
+  const closeForm = () => {
+    setEditing(null);
+    setView('list');
+  };
+
+  const saveEntry = (values: FormValues) => {
+    const employee = employees.find((item) => item.id === values.employeeId);
+
+    const draft: PayrollDraft = {
+      employeeId: values.employeeId,
+      period: values.period,
+      employee: values.employee,
+      role: employee?.role ?? editing?.role ?? '',
+      department: employee?.department ?? editing?.department ?? '',
+      salary: parseMoney(values.salary),
+      allowances: parseMoney(values.allowances),
+      deductions: parseMoney(values.deductions),
+      overtime: parseMoney(values.overtime),
+      absenceDeductions: parseMoney(values.absenceDeductions),
+      status: editing?.status ?? 'Rascunho',
+      notes: values.notes.trim(),
+    };
+
+    const result = editing ? updatePayrollEntry(editing.id, draft) : addPayrollEntry(draft);
+
+    if (!result.ok) {
+      setToast(result.error ?? 'Não foi possível guardar o lançamento.');
+      return;
+    }
+
+    setToast(editing ? 'Lançamento atualizado com sucesso.' : 'Lançamento criado com sucesso.');
+    closeForm();
+  };
+
+  const runGeneration = () => {
+    const result = generatePayroll(periodFilter);
+    if (!result.ok) {
+      setToast(result.error ?? 'Não foi possível gerar a folha.');
+      return;
+    }
+
+    setToast(
+      result.created > 0
+        ? `${result.created} rascunho(s) gerados para ${formatPeriod(periodFilter)}.`
+        : result.error ?? 'Nada a gerar neste período.'
+    );
+  };
+
+  const advance = (entry: PayrollEntry) => {
+    const next = nextPayrollStatus(entry.status);
+    if (!next) return;
+
+    const result = setPayrollStatus(entry.id, next);
+    setToast(
+      result.ok
+        ? `${entry.employee}: ${entry.status} → ${next}.`
+        : result.error ?? 'Não foi possível alterar o estado.'
+    );
+  };
+
+  const exportVisible = () => {
+    if (visibleEntries.length === 0) {
+      setToast('Não há lançamentos para exportar.');
+      return;
+    }
+
+    exportCsv(csvFilename(`folha-${periodFilter}`), visibleEntries, [
+      { header: 'Colaborador', value: (entry) => entry.employee },
+      { header: 'Cargo', value: (entry) => entry.role },
+      { header: 'Departamento', value: (entry) => entry.department },
+      { header: 'Periodo', value: (entry) => entry.period },
+      { header: 'Salario base (AOA)', value: (entry) => entry.salary },
+      { header: 'Subsídios (AOA)', value: (entry) => entry.allowances },
+      { header: 'Horas extra (AOA)', value: (entry) => entry.overtime },
+      { header: 'Descontos (AOA)', value: (entry) => entry.deductions },
+      { header: 'Faltas (AOA)', value: (entry) => entry.absenceDeductions },
+      { header: 'Liquido (AOA)', value: (entry) => payrollNet(entry) },
+      { header: 'Estado', value: (entry) => entry.status },
+    ]);
+    setToast(`Exportados ${visibleEntries.length} lançamento(s) em CSV.`);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const result = deletePayrollEntry(deleteTarget.id);
+    setToast(
+      result.ok
+        ? `Lançamento de ${deleteTarget.employee} eliminado.`
+        : result.error ?? 'Não foi possível eliminar o lançamento.'
+    );
+    setDeleteTarget(null);
+  };
+
+  const clearFilters = () => {
+    setSearch('');
+    setStatusFilter('');
+  };
+
+  if (view === 'form') {
+    return (
+      <div className="space-y-5">
+        <DsPageHeader
+          title={editing ? 'Editar lançamento' : 'Novo lançamento'}
+          description={
+            editing
+              ? `Atualize o lançamento de ${editing.employee}.`
+              : 'Indique o colaborador e as variáveis do período.'
+          }
+        />
+        <PayrollForm
+          entry={editing}
+          employees={employees}
+          defaultPeriod={periodFilter}
+          onSubmit={saveEntry}
+          onCancel={closeForm}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <DsPageHeader
+        title="Folha de Pagamento"
+        description="Gere a folha por período, revise variáveis, aprove, pague e feche. Períodos fechados ficam bloqueados."
+        actions={
+          <>
+            <DsButton variant="secondary" size="md" onClick={exportVisible}>
+              <Download className="h-4 w-4" />
+              Exportar
+            </DsButton>
+            <DsButton variant="secondary" size="md" onClick={runGeneration}>
+              <Wand2 className="h-4 w-4" />
+              Gerar folha
+            </DsButton>
+            <DsButton variant="primary" size="md" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Novo lançamento
+            </DsButton>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <DsStatCard label="Total líquido" value={formatMoney(stats.total)} icon={Banknote} tone="brand" hint="AOA · período selecionado" />
+        <DsStatCard label="Colaboradores" value={String(stats.employees)} icon={CheckCircle2} tone="info" hint="na folha do período" />
+        <DsStatCard label="Pagos ou fechados" value={String(stats.settled)} icon={CheckCircle2} tone="success" hint="transferências concluídas" />
+        <DsStatCard label="Rascunhos" value={String(stats.drafts)} icon={Clock} tone="warning" hint="a aguardar revisão" />
+      </div>
+
+      <DsCard>
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-ds-line-soft px-5 py-3.5">
+          <div className="relative min-w-[220px] max-w-[340px] flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
+            <DsInput
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por colaborador ou cargo…"
+              aria-label="Buscar lançamentos"
+              className="h-[34px] pl-9 text-ds-sm"
+            />
+          </div>
+
+          <DsInput
+            type="month"
+            value={periodFilter}
+            onChange={(event) => setPeriodFilter(event.target.value || CURRENT_PERIOD)}
+            aria-label="Período da folha"
+            className="h-[34px] w-auto text-ds-sm"
+          />
+
+          <DsSelect
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filtrar por estado"
+            placeholder="Todos os estados"
+            options={PAYROLL_STATUSES.map((status) => ({ value: status, label: status }))}
+            className="h-[34px] w-auto min-w-[170px] text-ds-sm"
+          />
+
+          <span className="ml-auto whitespace-nowrap text-ds-sm text-ds-muted">
+            {periodEntries.length} {periodEntries.length === 1 ? 'lançamento' : 'lançamentos'}
+          </span>
+        </div>
+
+        {visibleEntries.length > 0 ? (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left" aria-label="Lançamentos da folha de pagamento">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                  <tr>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaborador</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Cargo</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Salário base</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Subsídios</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Extra</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Descontos</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Faltas</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Líquido</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Estado</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleEntries.map((entry) => {
+                    const editable = isPayrollEditable(entry.status);
+                    const next = nextPayrollStatus(entry.status);
+
+                    return (
+                      <tr
+                        key={entry.id}
+                        className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
+                      >
+                        <td className="px-5 py-2.5">
+                          <div className="flex min-w-[200px] items-center gap-2.5">
+                            <DsAvatar name={entry.employee} size="md" />
+                            <div className="min-w-0">
+                              <p className="truncate text-ds-label font-semibold text-ds-ink">{entry.employee}</p>
+                              <p className="truncate text-ds-xs text-ds-muted">{entry.department}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-2.5 text-ds-label">{entry.role}</td>
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
+                          {formatMoney(entry.salary)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
+                          {formatMoney(entry.allowances)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
+                          {formatMoney(entry.overtime)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
+                          {formatMoney(entry.deductions)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
+                          {formatMoney(entry.absenceDeductions)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-label font-bold text-ds-ink tabular-nums">
+                          {formatMoney(payrollNet(entry))}
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <DsBadge tone={STATUS_TONE[entry.status]} dot>
+                            {entry.status}
+                          </DsBadge>
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <div className="flex items-center justify-end gap-1">
+                            {next && (
+                              <button
+                                type="button"
+                                onClick={() => advance(entry)}
+                                aria-label={`${STATUS_ACTION_LABEL[entry.status]} — ${entry.employee}`}
+                                title={STATUS_ACTION_LABEL[entry.status]}
+                                className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              >
+                                {entry.status === 'Aprovado' || entry.status === 'Pago' ? (
+                                  <Lock className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            )}
+                            {editable ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(entry)}
+                                  aria-label={`Editar lançamento de ${entry.employee}`}
+                                  title="Editar"
+                                  className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => requestDelete(entry)}
+                                  aria-label={`Eliminar lançamento de ${entry.employee}`}
+                                  title="Eliminar"
+                                  className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            ) : (
+                              <span className="whitespace-nowrap text-ds-xs text-ds-subtle">Bloqueado</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
+              <span>
+                Mostrando 1–{visibleEntries.length} de {visibleEntries.length}
+              </span>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  disabled
+                  aria-label="Página anterior"
+                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-current="page"
+                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-2 text-ds-sm font-semibold text-ds-brand-ink"
+                >
+                  1
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  aria-label="Página seguinte"
+                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
+            <div className="grid h-11 w-11 place-items-center rounded-ds bg-ds-brand-soft text-ds-brand">
+              <Banknote className="h-5 w-5" />
+            </div>
+            <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum lançamento encontrado</h3>
+            <p className="text-ds-label text-ds-muted">
+              Gere a folha do período ou crie um lançamento manual.
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <DsButton variant="secondary" onClick={clearFilters}>
+                Limpar filtros
+              </DsButton>
+              <DsButton variant="primary" onClick={runGeneration}>
+                <Wand2 className="h-4 w-4" />
+                Gerar folha de {formatPeriod(periodFilter)}
+              </DsButton>
+            </div>
+          </div>
+        )}
+      </DsCard>
+
+      <DsDialog
+        open={deleteTarget !== null}
+        title="Eliminar lançamento"
+        onClose={() => setDeleteTarget(null)}
+        description={
+          <>
+            Tem a certeza de que quer eliminar o lançamento de{' '}
+            <strong className="text-ds-ink">
+              {deleteTarget?.employee} ({formatMoney(deleteTarget ? payrollNet(deleteTarget) : 0)} AOA)
+            </strong>
+            ? Esta ação não pode ser desfeita.
+          </>
+        }
+        footer={
+          <>
+            <DsButton variant="secondary" size="md" onClick={() => setDeleteTarget(null)}>
+              Cancelar
+            </DsButton>
+            <DsButton variant="danger" size="md" onClick={confirmDelete}>
+              Eliminar
+            </DsButton>
+          </>
+        }
+      />
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
+        >
+          <Check className="h-3.5 w-3.5 text-emerald-300" />
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Superfícies e contorno */
+  --ds-canvas: #f4f5f9;
+  --ds-surface: #ffffff;
+  --ds-surface-muted: #fbfcfe;
+  --ds-rail: #1e293b;
+  --ds-line: #e6e8ef;
+  --ds-line-soft: #f2f4f9;
+  --ds-line-strong: #d7dce6;
+
+  /* Texto */
+  --ds-ink: #0f172a;
+  --ds-body: #334155;
+  --ds-muted: #64748b;
+  --ds-subtle: #94a3b8;
+  --ds-faint: #a3aec0;
+
+  /* Marca */
+  --ds-brand: #7c3aed;
+  --ds-brand-strong: #6d28d9;
+  --ds-brand-ink: #5b21b6;
+  --ds-brand-soft: #f5f3ff;
+  --ds-brand-tint: #ede9fe;
+  --ds-indigo: #6366f1;
+
+  /* Estado */
+  --ds-success: #10b981;
+  --ds-success-ink: #047857;
+  --ds-success-soft: #ecfdf5;
+  --ds-info: #3b82f6;
+  --ds-info-ink: #1d4ed8;
+  --ds-info-soft: #eff6ff;
+  --ds-warning: #f59e0b;
+  --ds-warning-ink: #b45309;
+  --ds-warning-soft: #fffbeb;
+  --ds-danger: #f43f5e;
+  --ds-danger-ink: #be123c;
+  --ds-danger-soft: #fff1f2;
+
+  /* Foco */
+  --ds-ring: rgba(124, 58, 237, 0.14);
+}
+
+.dark {
+  --ds-canvas: #0b1120;
+  --ds-surface: #0f172a;
+  --ds-surface-muted: #111c30;
+  --ds-rail: #0f172a;
+  --ds-line: #243044;
+  --ds-line-soft: #1b2638;
+  --ds-line-strong: #334155;
+
+  --ds-ink: #f8fafc;
+  --ds-body: #cbd5e1;
+  --ds-muted: #94a3b8;
+  --ds-subtle: #64748b;
+  --ds-faint: #475569;
+
+  --ds-brand: #8b5cf6;
+  --ds-brand-strong: #7c3aed;
+  --ds-brand-ink: #c4b5fd;
+  --ds-brand-soft: #1e1b4b;
+  --ds-brand-tint: #2e1065;
+  --ds-indigo: #818cf8;
+
+  --ds-success: #34d399;
+  --ds-success-ink: #6ee7b7;
+  --ds-success-soft: #052e22;
+  --ds-info: #60a5fa;
+  --ds-info-ink: #93c5fd;
+  --ds-info-soft: #0c2340;
+  --ds-warning: #fbbf24;
+  --ds-warning-ink: #fcd34d;
+  --ds-warning-soft: #2c1f06;
+  --ds-danger: #fb7185;
+  --ds-danger-ink: #fda4af;
+  --ds-danger-soft: #3b0d18;
+
+  --ds-ring: rgba(139, 92, 246, 0.28);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-ds-canvas text-ds-body;
+    font-size: 13.5px;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+}

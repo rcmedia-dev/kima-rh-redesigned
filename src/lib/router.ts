@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+
+/** Ecrãs navegáveis por hash. Mantém deep links e o botão "voltar" do browser. */
+export const VALID_TABS = new Set([
+  'dashboard',
+  'approvals',
+  'employees',
+  'add-employee',
+  'roles',
+  'departments',
+  'attendance',
+  'shift',
+  'leave',
+  'events-schedule',
+  'payroll',
+  'settings',
+]);
+
+export const DEFAULT_TAB = 'dashboard';
+
+const readTab = (): string => {
+  if (typeof window === 'undefined') return DEFAULT_TAB;
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  return VALID_TABS.has(raw) ? raw : DEFAULT_TAB;
+};
+
+/**
+ * Navegação real baseada no hash (`#/employees`).
+ * - sobrevive a refresh e permite deep link;
+ * - integra o histórico do browser (voltar/avançar);
+ * - não introduz dependências novas.
+ */
+export function useHashTab() {
+  const [tab, setTab] = useState<string>(() => readTab());
+
+  useEffect(() => {
+    const sync = () => setTab(readTab());
+
+    if (!window.location.hash) {
+      window.history.replaceState(null, '', `#/${DEFAULT_TAB}`);
+    }
+
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+
+  const navigate = (next: string) => {
+    const target = VALID_TABS.has(next) ? next : DEFAULT_TAB;
+
+    if (readTab() === target && window.location.hash) {
+      setTab(target);
+      return;
+    }
+
+    window.location.hash = `/${target}`;
+  };
+
+  return { tab, navigate };
+}

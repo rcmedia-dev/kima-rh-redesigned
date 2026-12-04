@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#6750a4" />
+<title>Kima RH — Meu perfil (redesign)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+<style>
+  :root {
+    --canvas: #f7f5fb;
+    --surface: #ffffff;
+    --surface-muted: #f2eff7;
+    --line: #eeedf2;
+    --line-soft: #f7f6f9;
+    --line-strong: #e4e1e9;
+
+    --ink: #201a24;
+    --body: #494450;
+    --muted: #716b78;
+    --subtle: #928b99;
+    --faint: #aaa3b0;
+
+    --brand: #6750a4;
+    --brand-ink: #4f378b;
+    --brand-soft: #eee8f8;
+    --brand-tint: #e3d8f5;
+    --on-brand: #ffffff;
+    --on-brand-soft: rgba(255, 255, 255, 0.82);
+    --on-brand-chip: rgba(255, 255, 255, 0.16);
+
+    --success: #25856a;
+    --success-ink: #17634f;
+    --success-soft: #dff4eb;
+    --info: #456a9b;
+    --info-ink: #315781;
+    --info-soft: #e3effc;
+    --warning: #956000;
+    --warning-ink: #765000;
+    --warning-soft: #fff0d3;
+    --danger: #ba1a1a;
+    --danger-ink: #9b1717;
+    --danger-soft: #ffdad6;
+  }
+
+  .dark {
+    --canvas: #141218;
+    --surface: #1d1b20;
+    --surface-muted: #211f26;
+    --line: #322f37;
+    --line-soft: #2a272f;
+    --line-strong: #49454f;
+
+    --ink: #e6e0e9;
+    --body: #cac4d0;
+    --muted: #938f99;
+    --subtle: #79747e;
+    --faint: #605d66;
+
+    --brand: #d0bcff;
+    --brand-ink: #d0bcff;
+    --brand-soft: #2b2438;
+    --brand-tint: #4f378b;
+    --on-brand: #201a24;
+    --on-brand-soft: rgba(32, 26, 36, 0.76);
+    --on-brand-chip: rgba(32, 26, 36, 0.09);
+
+    --success: #7dd3b8;
+    --success-ink: #a7f3d8;
+    --success-soft: #173b32;
+    --info: #a9c7ea;
+    --info-ink: #c7ddf7;
+    --info-soft: #1b2b3d;
+    --warning: #f5cf8a;
+    --warning-ink: #ffe0a8;
+    --warning-soft: #3a2c12;
+    --danger: #ffb4ab;
+    --danger-ink: #ffdad6;
+    --danger-soft: #4a1f1c;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: Roboto, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    color: var(--body);
+    background: #efecf4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  svg { display: block; }
+
+  /* Palco de pré-visualização */
+  .stage {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 26px 20px;
+    background:
+      radial-gradient(700px 420px at 15% 0%, rgba(103, 80, 164, 0.10), transparent 62%),
+      radial-gradient(700px 420px at 90% 100%, rgba(98, 91, 155, 0.08), transparent 62%),
+      #efecf4;
+  }
+  .preview-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 460px;
+    color: #494450;
+  }
+  .pn-dot {
+    width: 9px; height: 9px; border-radius: 999px;
+    background: #6750a4;
+    flex: 0 0 auto;
+  }
+  .preview-note strong { display: block; font-size: 14px; font-weight: 600; color: #201a24; }
+  .preview-note small { display: block; font-size: 12px; color: #716b78; margin-top: 1px; }
+  .theme-switch {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #e4e1e9;
+  }
+  .theme-switch button {
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    color: #716b78;
+  }
+  .theme-switch button.active { background: #6750a4; color: #ffffff; }
+
+  .device {
+    padding: 8px;
+    border-radius: 48px;
+    background: #29252e;
+  }
+  .phone {
+    position: relative;
+    width: 412px;
+    height: min(880px, calc(100dvh - 120px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 40px;
+    background: var(--canvas);
+    color: var(--body);
+  }
+
+  /* Barra de estado só para pré-visualização */
+  .statusbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 22px 2px;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .statusbar .sb-icons { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+
+  /* App bar */
+  .appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: 13px; font-weight: 600;
+    flex: 0 0 auto;
+  }
+  .brand-name { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+  .brand-sub { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
+  .appbar-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    color: var(--body);
+    font-size: 21px;
+    position: relative;
+    transition: background-color .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--brand-soft); color: var(--brand-ink); }
+  .avatar-btn {
+    width: 40px; height: 40px;
+    border: 0;
+    border-radius: 999px;
+    display: grid; place-items: center;
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    font-size: 12px; font-weight: 600;
+  }
+
+  .content {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 6px 18px 28px;
+    scrollbar-width: none;
+  }
+  .content::-webkit-scrollbar { width: 0; }
+
+  /* Cabeçalho de página */
+  .page-head { margin: 8px 0 18px; }
+  .page-head h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.3px; color: var(--ink); }
+  .page-head p { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+  /* Cartão de identidade */
+  .id-card {
+    overflow: hidden;
+    border-radius: 24px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .id-cover {
+    position: relative;
+    height: 92px;
+    overflow: hidden;
+    background: var(--brand);
+  }
+  .id-cover::after {
+    content: "";
+    position: absolute;
+    top: -64px; right: -30px;
+    width: 168px; height: 168px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .id-cover::before {
+    content: "";
+    position: absolute;
+    bottom: -74px; left: -46px;
+    width: 150px; height: 150px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .id-cover-label {
+    position: absolute;
+    left: 16px; top: 14px;
+    z-index: 1;
+    font-size: 10.5px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--on-brand-soft);
+  }
+  .id-cover-number {
+    position: absolute;
+    right: 16px; top: 10px;
+    z-index: 1;
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 28px; padding: 0 10px;
+    border-radius: 999px;
+    background: var(--on-brand-chip);
+    color: var(--on-brand);
+    font-size: 11px; font-weight: 600;
+  }
+  .id-cover-number i { font-size: 12px; }
+
+  .id-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 16px 18px;
+    text-align: center;
+  }
+  .avatar-wrap {
+    position: relative;
+    margin-top: -42px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  .avatar {
+    width: 84px; height: 84px;
+    border-radius: 999px;
+    display: grid; place-items: center;
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: 27px; font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .presence {
+    position: absolute;
+    right: 4px; bottom: 8px;
+    width: 18px; height: 18px;
+    border-radius: 999px;
+    border: 3px solid var(--surface);
+    background: var(--success);
+  }
+  .id-body h2 { margin: 10px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.3px; color: var(--ink); }
+  .id-body p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+  .id-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .badge .dot { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
+  .badge-brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .badge-success { background: var(--success-soft); color: var(--success-ink); }
+  .badge-neutral { background: var(--surface-muted); color: var(--muted); }
+
+  /* Cabeçalhos de secção */
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 22px 2px 10px;
+  }
+  .section-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .section-head span { font-size: 11.5px; color: var(--muted); }
+
+  /* Dados pessoais em grelha */
+  .data-card {
+    padding: 12px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .data-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--surface-muted);
+  }
+  .data-item.span-2 { grid-column: span 2; }
+  .data-icon {
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--brand);
+    font-size: 16px;
+    flex: 0 0 auto;
+  }
+  .data-item small { display: block; font-size: 10.5px; color: var(--muted); }
+  .data-item strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--ink);
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  /* Preferências */
+  .pref-card {
+    padding: 2px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .pref-row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+  .pref-row:last-child { border-bottom: 0; }
+  .pref-icon {
+    width: 36px; height: 36px;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    background: var(--surface-muted);
+    color: var(--muted);
+    font-size: 17px;
+    flex: 0 0 auto;
+  }
+  .pref-main { flex: 1; min-width: 0; }
+  .pref-main strong { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .pref-main small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+
+  .switch { position: relative; width: 44px; height: 26px; flex: 0 0 auto; }
+  .switch input {
+    position: absolute; inset: 0; z-index: 1;
+    width: 100%; height: 100%; margin: 0;
+    opacity: 0; cursor: pointer;
+  }
+  .switch .track {
+    display: block; width: 44px; height: 26px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    transition: background-color .15s;
+  }
+  .switch .thumb {
+    position: absolute; top: 3px; left: 3px;
+    width: 20px; height: 20px;
+    border-radius: 999px;
+    background: #fff;
+    transition: transform .15s;
+  }
+  .switch input:checked ~ .track { background: var(--brand); }
+  .switch input:checked ~ .thumb { transform: translateX(18px); }
+
+  /* Sessão */
+  .session-card {
+    padding: 16px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .session-card > div { display: flex; align-items: flex-start; gap: 10px; }
+  .session-card .fa-solid { font-size: 15px; color: var(--subtle); margin-top: 2px; }
+  .session-card strong { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  .session-card small { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; height: 52px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    transition: filter .15s, background-color .15s, transform .1s;
+  }
+  .btn:active { transform: scale(0.995); }
+  .btn-danger { margin-top: 12px; background: var(--danger-soft); color: var(--danger-ink); }
+  .btn-danger:hover { filter: brightness(0.98); }
+  .btn-text { background: transparent; color: var(--brand-ink); }
+  .btn-text:hover { background: var(--brand-soft); }
+  .btn-solid-danger { background: var(--danger); color: #fff; }
+
+  .foot { margin: 18px 0 0; text-align: center; font-size: 11px; color: var(--subtle); }
+
+  /* Tab bar */
+  .tabbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 8px 12px calc(24px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .tab {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 2px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--muted);
+  }
+  .tab-icon {
+    width: 64px; height: 30px;
+    border-radius: 999px;
+    display: grid; place-items: center;
+    transition: background-color .15s;
+  }
+  .tab i { font-size: 22px; }
+  .tab span { font-size: 10.5px; font-weight: 500; }
+  .tab.active { color: var(--brand-ink); }
+  .tab.active .tab-icon { background: var(--brand-tint); }
+  .tab.active span { font-weight: 600; }
+
+  /* Diálogo de confirmação */
+  .overlay {
+    position: absolute; inset: 0; z-index: 70;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background: rgba(50, 47, 55, 0.42);
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .dialog {
+    width: 100%; max-width: 320px;
+    padding: 22px;
+    border-radius: 28px;
+    background: var(--surface);
+    transform: scale(0.96);
+    transition: transform .2s;
+  }
+  .overlay.open .dialog { transform: none; }
+  .dialog-icon {
+    width: 44px; height: 44px;
+    display: grid; place-items: center;
+    border-radius: 14px;
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+    font-size: 20px;
+  }
+  .dialog h2 { margin: 14px 0 0; font-size: 20px; font-weight: 600; color: var(--ink); }
+  .dialog p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 18px; }
+  .dialog-actions .btn { width: auto; height: 44px; padding: 0 16px; font-size: 13px; }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; bottom: 112px; z-index: 80;
+    display: flex; align-items: center; gap: 8px;
+    max-width: calc(100% - 32px);
+    padding: 13px 18px;
+    border-radius: 16px;
+    background: #322f37;
+    color: #fff;
+    font-size: 13px; font-weight: 500;
+    opacity: 0; pointer-events: none;
+    transform: translate(-50%, 16px);
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.open { opacity: 1; transform: translate(-50%, 0); }
+  .toast i { font-size: 17px; color: #6ee7b7; }
+
+  @media (max-width: 560px) {
+    body { background: var(--canvas); }
+    .stage { padding: 0; display: block; min-height: 100dvh; background: var(--canvas); }
+    .preview-note { display: none; }
+    .device { padding: 0; border-radius: 0; background: none; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="preview-note">
+      <span class="pn-dot" aria-hidden="true"></span>
+      <div>
+        <strong>Kima RH — Meu perfil</strong>
+        <small>Redesign mobile · Material 3 flat</small>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Pré-visualizar tema">
+        <button type="button" data-theme="light" class="active">Claro</button>
+        <button type="button" data-theme="dark">Escuro</button>
+      </div>
+    </div>
+
+    <div class="device">
+      <div class="phone" id="phone">
+        <div class="statusbar" aria-hidden="true">
+          <span>09:41</span>
+          <span class="sb-icons">
+            <i class="fa-solid fa-signal"></i>
+            <i class="fa-solid fa-wifi"></i>
+            <i class="fa-solid fa-battery-full"></i>
+          </span>
+        </div>
+
+        <header class="appbar">
+          <div class="brand">
+            <div class="brand-mark">RH</div>
+            <div>
+              <p class="brand-name">Kima RH</p>
+              <p class="brand-sub">Portal do colaborador</p>
+            </div>
+          </div>
+          <div class="appbar-actions">
+            <button type="button" class="icon-btn" aria-label="Notificações">
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="avatar-btn" aria-label="Perfil">JS</button>
+          </div>
+        </header>
+
+        <main class="content">
+          <div class="page-head">
+            <h1>Meu perfil</h1>
+            <p>Os seus dados e preferências no Kima RH.</p>
+          </div>
+
+          <section class="id-card" aria-label="Identificação do colaborador">
+            <div class="id-cover">
+              <span class="id-cover-label">Colaborador</span>
+              <span class="id-cover-number">
+                <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
+                RH-0001
+              </span>
+            </div>
+            <div class="id-body">
+              <div class="avatar-wrap">
+                <div class="avatar">JS</div>
+                <span class="presence" title="Ativo"></span>
+              </div>
+              <h2>João Silva</h2>
+              <p>Engenheiro de Software · Engenharia</p>
+              <div class="id-tags">
+                <span class="badge badge-success"><span class="dot"></span>Ativo</span>
+                <span class="badge badge-neutral">Efetivo</span>
+                <span class="badge badge-brand">Luanda, Angola</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="section-head">
+            <h2>Dados pessoais</h2>
+            <span>Geridos pelo RH</span>
+          </div>
+
+          <section class="data-card" aria-label="Dados pessoais">
+            <div class="data-grid">
+              <div class="data-item span-2">
+                <span class="data-icon"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
+                <div>
+                  <small>E-mail</small>
+                  <strong>joao.silva@empresa.com</strong>
+                </div>
+              </div>
+              <div class="data-item">
+                <span class="data-icon"><i class="fa-solid fa-phone" aria-hidden="true"></i></span>
+                <div>
+                  <small>Telefone</small>
+                  <strong>+244 923 111 222</strong>
+                </div>
+              </div>
+              <div class="data-item">
+                <span class="data-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
+                <div>
+                  <small>Localização</small>
+                  <strong>Luanda, Angola</strong>
+                </div>
+              </div>
+              <div class="data-item">
+                <span class="data-icon"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></span>
+                <div>
+                  <small>Contrato</small>
+                  <strong>Efetivo · desde 15 Jan 2023</strong>
+                </div>
+              </div>
+              <div class="data-item">
+                <span class="data-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
+                <div>
+                  <small>NIF</small>
+                  <strong>004123456</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="section-head">
+            <h2>Preferências</h2>
+          </div>
+
+          <section class="pref-card" aria-label="Preferências">
+            <div class="pref-row">
+              <span class="pref-icon"><i class="fa-solid fa-moon" aria-hidden="true"></i></span>
+              <div class="pref-main">
+                <strong>Tema escuro</strong>
+                <small>Aparência do aplicativo</small>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="darkSwitch" aria-label="Ativar tema escuro" />
+                <span class="track"></span>
+                <span class="thumb"></span>
+              </label>
+            </div>
+            <div class="pref-row">
+              <span class="pref-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
+              <div class="pref-main">
+                <strong>Notificações</strong>
+                <small>Alertas de ponto, férias e eventos</small>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="notifySwitch" checked aria-label="Ativar notificações" />
+                <span class="track"></span>
+                <span class="thumb"></span>
+              </label>
+            </div>
+          </section>
+
+          <div class="section-head">
+            <h2>Sessão</h2>
+            <span>Neste dispositivo</span>
+          </div>
+
+          <section class="session-card">
+            <div>
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+              <div>
+                <strong>Conta protegida pelo RH</strong>
+                <small>Os seus dados são geridos pelo Kima RH. Termine a sessão se não estiver a usar este telemóvel.</small>
+              </div>
+            </div>
+            <button type="button" class="btn btn-danger" id="logoutBtn">
+              <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+              Terminar sessão
+            </button>
+          </section>
+
+          <p class="foot">Kima RH · Portal do colaborador · v0.1.0</p>
+        </main>
+
+        <nav class="tabbar" aria-label="Navegação principal">
+          <button type="button" class="tab">
+            <span class="tab-icon"><i class="fa-solid fa-house" aria-hidden="true"></i></span>
+            <span>Início</span>
+          </button>
+          <button type="button" class="tab">
+            <span class="tab-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span>
+            <span>Ponto</span>
+          </button>
+          <button type="button" class="tab">
+            <span class="tab-icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span>
+            <span>Férias</span>
+          </button>
+          <button type="button" class="tab">
+            <span class="tab-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
+            <span>Recibos</span>
+          </button>
+          <button type="button" class="tab active">
+            <span class="tab-icon"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+            <span>Perfil</span>
+          </button>
+        </nav>
+
+        <div class="overlay" id="logoutOverlay" aria-hidden="true">
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="logoutTitle">
+            <span class="dialog-icon"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i></span>
+            <h2 id="logoutTitle">Terminar sessão?</h2>
+            <p>Vai precisar de entrar outra vez com o e-mail e a palavra-passe fornecidos pelo RH.</p>
+            <div class="dialog-actions">
+              <button type="button" class="btn btn-text" id="cancelLogout">Cancelar</button>
+              <button type="button" class="btn btn-solid-danger" id="confirmLogout">Terminar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span id="toastText">Sessão terminada.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const phone = document.getElementById('phone');
+    const themeButtons = document.querySelectorAll('.theme-switch button');
+    const darkSwitch = document.getElementById('darkSwitch');
+    const notifySwitch = document.getElementById('notifySwitch');
+    const overlay = document.getElementById('logoutOverlay');
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toastText');
+    let toastTimer = 0;
+
+    const setTheme = (theme) => {
+      const dark = theme === 'dark';
+      phone.classList.toggle('dark', dark);
+      darkSwitch.checked = dark;
+      themeButtons.forEach((item) =>
+        item.classList.toggle('active', item.dataset.theme === theme)
+      );
+    };
+
+    themeButtons.forEach((button) => {
+      button.addEventListener('click', () => setTheme(button.dataset.theme));
+    });
+
+    darkSwitch.addEventListener('change', () =>
+      setTheme(darkSwitch.checked ? 'dark' : 'light')
+    );
+
+    notifySwitch.addEventListener('change', () => {
+      showToast(
+        notifySwitch.checked ? 'Notificações ativadas.' : 'Notificações desativadas.'
+      );
+    });
+
+    const showToast = (message) => {
+      window.clearTimeout(toastTimer);
+      toastText.textContent = message;
+      toast.classList.add('open');
+      toastTimer = window.setTimeout(() => toast.classList.remove('open'), 2400);
+    };
+
+    const closeDialog = () => {
+      overlay.classList.remove('open');
+      overlay.setAttribute('aria-hidden', 'true');
+    };
+
+    const openDialog = () => {
+      overlay.classList.add('open');
+      overlay.setAttribute('aria-hidden', 'false');
+      document.getElementById('cancelLogout').focus();
+    };
+
+    document.getElementById('logoutBtn').addEventListener('click', openDialog);
+    document.getElementById('cancelLogout').addEventListener('click', closeDialog);
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) closeDialog();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeDialog();
+    });
+    document.getElementById('confirmLogout').addEventListener('click', () => {
+      closeDialog();
+      showToast('Sessão terminada. (demonstração)');
+    });
+
+    // Permite abrir já num tema: ?theme=dark
+    setTheme(new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light');
+  </script>
+</body>
+</html>

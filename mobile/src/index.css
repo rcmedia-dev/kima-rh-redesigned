@@ -1,0 +1,299 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Kima RH — tokens do design system (Material 3 flat) */
+:root {
+  color-scheme: light;
+
+  /* Superfícies e contorno */
+  --ds-canvas: #f7f5fb;
+  --ds-surface: #ffffff;
+  --ds-surface-muted: #f2eff7;
+  --ds-rail: #211a2b;
+  --ds-line: #eeedf2;
+  --ds-line-soft: #f7f6f9;
+  --ds-line-strong: #e4e1e9;
+
+  /* Texto */
+  --ds-ink: #201a24;
+  --ds-body: #494450;
+  --ds-muted: #716b78;
+  --ds-subtle: #928b99;
+  --ds-faint: #aaa3b0;
+
+  /* Marca */
+  --ds-brand: #6750a4;
+  --ds-brand-strong: #4f378b;
+  --ds-brand-ink: #4f378b;
+  --ds-brand-soft: #eee8f8;
+  --ds-brand-tint: #e3d8f5;
+  --ds-indigo: #625b9b;
+  --ds-gradient: linear-gradient(#6750a4, #6750a4);
+  --ds-on-brand: #ffffff;
+  --ds-on-brand-soft: rgba(255, 255, 255, 0.82);
+  --ds-on-brand-chip: rgba(255, 255, 255, 0.16);
+
+  /* Estado */
+  --ds-success: #25856a;
+  --ds-success-ink: #17634f;
+  --ds-success-soft: #dff4eb;
+  --ds-info: #456a9b;
+  --ds-info-ink: #315781;
+  --ds-info-soft: #e3effc;
+  --ds-warning: #956000;
+  --ds-warning-ink: #765000;
+  --ds-warning-soft: #fff0d3;
+  --ds-danger: #ba1a1a;
+  --ds-danger-ink: #9b1717;
+  --ds-danger-soft: #ffdad6;
+
+  /* Foco */
+  --ds-ring: rgba(103, 80, 164, 0.22);
+
+  /* Área segura no topo (barra de estado + recorte do ecrã) */
+  --ds-safe-top: calc(32px + env(safe-area-inset-top, 0px));
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ds-canvas: #141218;
+  --ds-surface: #1d1b20;
+  --ds-surface-muted: #211f26;
+  --ds-rail: #141218;
+  --ds-line: #322f37;
+  --ds-line-soft: #2a272f;
+  --ds-line-strong: #49454f;
+
+  --ds-ink: #e6e0e9;
+  --ds-body: #cac4d0;
+  --ds-muted: #938f99;
+  --ds-subtle: #79747e;
+  --ds-faint: #605d66;
+
+  --ds-brand: #d0bcff;
+  --ds-brand-strong: #b69df8;
+  --ds-brand-ink: #d0bcff;
+  --ds-brand-soft: #2b2438;
+  --ds-brand-tint: #4f378b;
+  --ds-indigo: #b6aef5;
+  --ds-gradient: linear-gradient(#d0bcff, #d0bcff);
+  --ds-on-brand: #201a24;
+  --ds-on-brand-soft: rgba(32, 26, 36, 0.76);
+  --ds-on-brand-chip: rgba(32, 26, 36, 0.09);
+
+  --ds-success: #7dd3b8;
+  --ds-success-ink: #a7f3d8;
+  --ds-success-soft: #173b32;
+  --ds-info: #a9c7ea;
+  --ds-info-ink: #c7ddf7;
+  --ds-info-soft: #1b2b3d;
+  --ds-warning: #f5cf8a;
+  --ds-warning-ink: #ffe0a8;
+  --ds-warning-soft: #3a2c12;
+  --ds-danger: #ffb4ab;
+  --ds-danger-ink: #ffdad6;
+  --ds-danger-soft: #4a1f1c;
+
+  --ds-ring: rgba(208, 188, 255, 0.3);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-ds-canvas text-ds-body;
+    margin: 0;
+    font-family: Roboto, 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  /* Material 3: superfícies planas, separadores discretos */
+  .flat-no-shadow {
+    box-shadow: none !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ds-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* ── Leitor de comunicados (estilo documento/PDF) ──────────────────────────── */
+.circular-reader-paper {
+  font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+.circular-reader-content {
+  font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #1f2937;
+  overflow-wrap: anywhere;
+}
+
+.circular-reader-content > * + * {
+  margin-top: 0.85em;
+}
+
+.circular-reader-content h1 {
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.circular-reader-content h2 {
+  font-size: 1.32em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.circular-reader-content h3 {
+  font-size: 1.14em;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.circular-reader-content ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+
+.circular-reader-content ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+
+.circular-reader-content li + li {
+  margin-top: 0.25em;
+}
+
+.circular-reader-content blockquote {
+  border-left: 3px solid #ddd6fe;
+  padding-left: 1em;
+  color: #4b5563;
+}
+
+.circular-reader-content a {
+  color: #5b21b6;
+  text-decoration: underline;
+}
+
+.circular-reader-content strong {
+  font-weight: 700;
+}
+
+/* ── Notificações (Sonner) ─────────────────────────────────────────────────── */
+.kima-toast[data-sonner-toast][data-styled='true'] {
+  align-items: center;
+  gap: 12px;
+  padding: 15px 44px 15px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--ds-line-strong);
+  border-left: 3px solid var(--ds-brand);
+  color: var(--ds-ink);
+  background-color: var(--ds-surface);
+  background-image: linear-gradient(180deg, var(--ds-surface) 0%, var(--ds-surface-muted) 100%);
+  background-repeat: no-repeat;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 16px 34px -20px rgba(32, 26, 36, 0.42),
+    0 4px 12px -8px rgba(32, 26, 36, 0.24);
+}
+
+/* Toasts informativos: selo circular com sino à esquerda. */
+.kima-toast[data-sonner-toast][data-styled='true']:not([data-type]) {
+  padding-left: 70px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236750a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9'/%3E%3Cpath d='M13.73 21a2 2 0 0 1-3.46 0'/%3E%3C/svg%3E"),
+    radial-gradient(circle at center, var(--ds-brand-soft) 0 17px, transparent 17.5px),
+    linear-gradient(180deg, var(--ds-surface) 0%, var(--ds-surface-muted) 100%);
+  background-position: 29px center, 20px center, 0 0;
+  background-size: 20px 20px, 38px 38px, 100% 100%;
+}
+
+.kima-toast[data-sonner-toast][data-type='success'][data-styled='true'] {
+  border-left-color: var(--ds-success);
+}
+
+.kima-toast[data-sonner-toast][data-type='error'][data-styled='true'] {
+  border-left-color: var(--ds-danger);
+}
+
+.kima-toast[data-sonner-toast][data-styled='true'] [data-title] {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--ds-ink);
+}
+
+.kima-toast[data-sonner-toast][data-styled='true'] [data-description] {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ds-muted);
+}
+
+.kima-toast[data-sonner-toast][data-styled='true'] [data-icon] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--ds-brand-soft);
+  color: var(--ds-brand-ink);
+  flex: none;
+}
+
+.kima-toast[data-sonner-toast][data-styled='true'] [data-icon] svg {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+}
+
+.kima-toast[data-sonner-toast][data-type='success'][data-styled='true'] [data-icon] {
+  background: var(--ds-success-soft);
+  color: var(--ds-success-ink);
+}
+
+.kima-toast[data-sonner-toast][data-type='error'][data-styled='true'] [data-icon] {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-ink);
+}
+
+.kima-toast[data-sonner-toast][data-styled='true'] [data-close-button] {
+  top: 10px;
+  right: 10px;
+  left: auto;
+  width: 21px;
+  height: 21px;
+  transform: none;
+  border-radius: 999px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  color: var(--ds-subtle);
+  box-shadow: none;
+}

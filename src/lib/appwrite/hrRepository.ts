@@ -1,4 +1,11 @@
 import { AppwriteException, Permission, Query, Role } from 'appwrite';
+import {
+  DOCUMENT_TYPES,
+  EDUCATION_LEVELS,
+  GENDERS,
+  MARITAL_STATUSES,
+  PROFESSIONAL_SITUATIONS,
+} from '../../mockData';
 import type { Employee, PayrollEntry } from '../../mockData';
 import { getDeviceId } from '../device';
 import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
@@ -38,6 +45,20 @@ export interface RemoteChange {
   payroll?: PayrollEntry;
 }
 
+const optionalString = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() ? value : undefined;
+
+const optionalNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+const optionalDate = (value: unknown): string | undefined => {
+  const date = dateOnly(typeof value === 'string' ? value : undefined);
+  return date || undefined;
+};
+
+const optionalEnum = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
+  typeof value === 'string' && options.includes(value as T) ? (value as T) : undefined;
+
 const toEmployee = (doc: RemoteDocument): Employee => ({
   id: doc.$id,
   employeeNumber: String(doc.employeeNumber ?? ''),
@@ -54,6 +75,38 @@ const toEmployee = (doc: RemoteDocument): Employee => ({
   contract:
     doc.contract === 'Contrato' || doc.contract === 'Estágio' ? doc.contract : 'Efetivo',
   notes: String(doc.notes ?? ''),
+  accountUserId: optionalString(doc.accountUserId),
+  birthDate: optionalDate(doc.birthDate),
+  gender: optionalEnum(doc.gender, GENDERS),
+  maritalStatus: optionalEnum(doc.maritalStatus, MARITAL_STATUSES),
+  nationality: optionalString(doc.nationality),
+  birthPlace: optionalString(doc.birthPlace),
+  niss: optionalString(doc.niss),
+  documentType: optionalEnum(doc.documentType, DOCUMENT_TYPES),
+  documentNumber: optionalString(doc.documentNumber),
+  documentIssuedAt: optionalDate(doc.documentIssuedAt),
+  documentExpiresAt: optionalDate(doc.documentExpiresAt),
+  workVisaNumber: optionalString(doc.workVisaNumber),
+  workVisaExpiresAt: optionalDate(doc.workVisaExpiresAt),
+  province: optionalString(doc.province),
+  municipality: optionalString(doc.municipality),
+  address: optionalString(doc.address),
+  educationLevel: optionalEnum(doc.educationLevel, EDUCATION_LEVELS),
+  educationCourse: optionalString(doc.educationCourse),
+  educationInstitution: optionalString(doc.educationInstitution),
+  educationCompletionYear: optionalString(doc.educationCompletionYear),
+  profession: optionalString(doc.profession),
+  professionalCategory: optionalString(doc.professionalCategory),
+  workCenter: optionalString(doc.workCenter),
+  professionalSituation: optionalEnum(doc.professionalSituation, PROFESSIONAL_SITUATIONS),
+  dailyHours: optionalNumber(doc.dailyHours),
+  weeklyHours: optionalNumber(doc.weeklyHours),
+  contractEndDate: optionalDate(doc.contractEndDate),
+  emergencyContactName: optionalString(doc.emergencyContactName),
+  emergencyContactRelation: optionalString(doc.emergencyContactRelation),
+  emergencyContactPhone: optionalString(doc.emergencyContactPhone),
+  iban: optionalString(doc.iban),
+  dependents: optionalNumber(doc.dependents),
 });
 
 const toPayroll = (doc: RemoteDocument): PayrollEntry => ({
@@ -102,6 +155,37 @@ const employeeData = (employee: Employee) => ({
   joinDate: fullDate(employee.joinDate),
   contract: employee.contract,
   notes: employee.notes,
+  birthDate: employee.birthDate ? fullDate(employee.birthDate) : null,
+  gender: employee.gender ?? null,
+  maritalStatus: employee.maritalStatus ?? null,
+  nationality: employee.nationality ?? null,
+  birthPlace: employee.birthPlace ?? null,
+  niss: employee.niss ?? null,
+  documentType: employee.documentType ?? null,
+  documentNumber: employee.documentNumber ?? null,
+  documentIssuedAt: employee.documentIssuedAt ? fullDate(employee.documentIssuedAt) : null,
+  documentExpiresAt: employee.documentExpiresAt ? fullDate(employee.documentExpiresAt) : null,
+  workVisaNumber: employee.workVisaNumber ?? null,
+  workVisaExpiresAt: employee.workVisaExpiresAt ? fullDate(employee.workVisaExpiresAt) : null,
+  province: employee.province ?? null,
+  municipality: employee.municipality ?? null,
+  address: employee.address ?? null,
+  educationLevel: employee.educationLevel ?? null,
+  educationCourse: employee.educationCourse ?? null,
+  educationInstitution: employee.educationInstitution ?? null,
+  educationCompletionYear: employee.educationCompletionYear ?? null,
+  profession: employee.profession ?? null,
+  professionalCategory: employee.professionalCategory ?? null,
+  workCenter: employee.workCenter ?? null,
+  professionalSituation: employee.professionalSituation ?? null,
+  dailyHours: employee.dailyHours ?? null,
+  weeklyHours: employee.weeklyHours ?? null,
+  contractEndDate: employee.contractEndDate ? fullDate(employee.contractEndDate) : null,
+  emergencyContactName: employee.emergencyContactName ?? null,
+  emergencyContactRelation: employee.emergencyContactRelation ?? null,
+  emergencyContactPhone: employee.emergencyContactPhone ?? null,
+  iban: employee.iban ?? null,
+  dependents: employee.dependents ?? null,
   version: 1,
   clientUpdatedAt: nowIso(),
   originDevice: getDeviceId(),

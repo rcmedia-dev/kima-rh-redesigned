@@ -10,6 +10,7 @@ import type {
   ActivityEntry,
   AttendanceRecord,
   CalendarEvent,
+  Circular,
   CompanySettings,
   Department,
   Employee,
@@ -41,6 +42,9 @@ import { emptySnapshot, readSnapshot, seedSnapshot, writeSnapshot } from '../lib
 import type { DomainSnapshot, SnapshotCompany } from '../lib/db/snapshot';
 import { DEMO_TENANT_ID } from '../lib/tenant';
 import { newId } from '../lib/id';
+import { useRemoteJornada } from './useRemoteJornada';
+import { useRemoteCirculars } from './useRemoteCirculars';
+import { circularHtmlIsEmpty, plainTextFromHtml, sanitizeCircularHtml } from '../lib/richText';
 
 export type EmployeeDraft = Omit<Employee, 'id' | 'employeeNumber'>;
 export type PayrollDraft = Omit<PayrollEntry, 'id' | 'approvedAt' | 'paidAt' | 'lockedAt'>;
@@ -48,6 +52,9 @@ export type AttendanceDraft = Omit<AttendanceRecord, 'id'>;
 export type LeaveDraft = Omit<LeaveRequest, 'id' | 'decidedAt' | 'decisionNote' | 'days' | 'workingDays'>;
 export type ShiftDraft = Omit<Shift, 'id' | 'employees'>;
 export type EventDraft = Omit<CalendarEvent, 'id'>;
+export type CircularDraft = Omit<Circular, 'id' | 'authorId' | 'authorName' | 'createdAt' | 'bodyText'> & {
+  bodyText?: string;
+};
 export type DepartmentDraft = Omit<Department, 'id' | 'employees' | 'roles'>;
 export type RoleDraft = Omit<Role, 'id' | 'employees'>;
 
@@ -101,12 +108,12 @@ const logEntry = (
 const rangesOverlap = (aStart: string, aEnd: string, bStart: string, bEnd: string) =>
   Boolean(aStart && aEnd && bStart && bEnd && aStart <= bEnd && bStart <= aEnd);
 
-const NIF_PATTERN = /^\d{9}$/;
+const NIF_PATTERN = /^[A-Z0-9]{9,14}$/i;
 
 const validateContact = (draft: Pick<Employee, 'nif' | 'phone'>): string | null => {
   const nif = draft.nif.trim();
   if (nif && !NIF_PATTERN.test(nif)) {
-    return 'O NIF deve ter 9 dígitos (NIF angolano).';
+    return 'Indique um NIF válido (BI: 9 dígitos + sigla da província + 3 dígitos).';
   }
 
   const phone = draft.phone.trim();
@@ -210,6 +217,7 @@ interface HrContextValue {
   shifts: Shift[];
   shiftAssignments: ShiftAssignment[];
   events: CalendarEvent[];
+  circulars: Circular[];
   /** Contadores derivados dos funcionários/cargos (nunca guardados). */
   departments: Department[];
   roles: Role[];
@@ -253,6 +261,13 @@ interface HrContextValue {
   updateEvent: (id: string, draft: EventDraft) => ActionResult;
   deleteEvent: (id: string) => ActionResult;
 
+  addCircular: (draft: CircularDraft) => ActionResult;
+  updateCircular: (id: string, draft: CircularDraft) => ActionResult;
+  deleteCircular: (id: string) => ActionResult;
+  publishCircular: (id: string) => ActionResult;
+  archiveCircular: (id: string) => ActionResult;
+  togglePinCircular: (id: string) => ActionResult;
+
   addDepartment: (draft: DepartmentDraft) => ActionResult;
   updateDepartment: (id: string, draft: DepartmentDraft) => ActionResult;
   deleteDepartment: (id: string) => ActionResult;
@@ -272,9 +287,18 @@ interface HrProviderProps {
   tenantId: string;
   /** Dados da empresa, usados apenas ao arrancar um tenant novo. */
   company?: SnapshotCompany;
+  /** Identidade mostrada como autora dos comunicados. */
+  authorName?: string;
+  authorId?: string;
 }
 
-export function HrProvider({ children, tenantId, company }: HrProviderProps) {
+export function HrProvider({
+  children,
+  tenantId,
+  company,
+  authorName = 'Equipa de RH',
+  authorId = '',
+}: HrProviderProps) {
   // Lido uma única vez por tenant: se existir snapshot, é a fonte de verdade;
   // caso contrário arranca vazio (ou com a demonstração, no tenant demo) e
   // hidrata do SQLite no desktop.
@@ -330,6 +354,9 @@ export function HrProvider({ children, tenantId, company }: HrProviderProps) {
       cancelled = true;
     };
   }, [storedSnapshot]);
+
+  useRemoteJornada({ ready, snapshot, setSnapshot });
+  useRemoteCirculars({ ready, snapshot, setSnapshot });
 
   const employeeById = useCallback(
     (id: string) => snapshotRef.current.employees.find((employee) => employee.id === id),
@@ -1360,6 +1387,181 @@ export function HrProvider({ children, tenantId, company }: HrProviderProps) {
     return ok(id);
   }, []);
 
+  // ── Comunicados / circulares ────────────────────────────────────────────────
+  const normalizeCircular = useCallback(
+    (draft: CircularDraft): CircularDraft & { bodyText: string } => {
+      const bodyHtml = sanitizeCircularHtml(draft.bodyHtml);
+      const bodyText = plainTextFromHtml(bodyHtml);
+      const summary = (draft.summary.trim() || bodyText.slice(0, 180)).slice(0, 280);
+      const normalizeDateTime = (value: string | undefined, endOfDay = false) => {
+        const trimmed = value?.trim();
+        if (!trimmed) return undefined;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+          return `${trimmed}T${endOfDay ? '23:59:59' : '00:00:00'}.000Z`;
+        }
+        return trimmed;
+      };
+
+      return {
+        ...draft,
+        title: draft.title.trim().slice(0, 160),
+        summary,
+        bodyHtml,
+        bodyText,
+        audienceDepartments: Array.from(new Set(draft.audienceDepartments)),
+        audienceEmployeeIds: Array.from(new Set(draft.audienceEmployeeIds.filter(Boolean))),
+        publishedAt: normalizeDateTime(draft.publishedAt),
+        expiresAt: normalizeDateTime(draft.expiresAt, true),
+      };
+    },
+    []
+  );
+
+  const validateCircular = useCallback((draft: CircularDraft): string | null => {
+    if (draft.title.trim().length < 3) return 'Indique o título do comunicado.';
+    if (circularHtmlIsEmpty(draft.bodyHtml)) return 'Escreva o conteúdo do comunicado.';
+    if (
+      draft.audienceType === 'Departamentos' &&
+      draft.audienceDepartments.length === 0
+    ) {
+      return 'Selecione pelo menos um departamento.';
+    }
+    if (draft.audienceType === 'Colaboradores' && draft.audienceEmployeeIds.length === 0) {
+      return 'Selecione pelo menos um colaborador.';
+    }
+    return null;
+  }, []);
+
+  const addCircular = useCallback(
+    (draft: CircularDraft): ActionResult => {
+      const normalized = normalizeCircular(draft);
+      const problem = validateCircular(normalized);
+      if (problem) return fail(problem);
+
+      const circular: Circular = {
+        id: newId(),
+        ...normalized,
+        status: normalized.status === 'Publicado' ? 'Publicado' : normalized.status,
+        publishedAt:
+          normalized.status === 'Publicado'
+            ? normalized.publishedAt ?? new Date().toISOString()
+            : normalized.publishedAt,
+        authorId,
+        authorName,
+        createdAt: new Date().toISOString(),
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        circulars: [circular, ...prev.circulars],
+        activity: [logEntry(`criou o comunicado ${circular.title}.`, 'circular'), ...prev.activity],
+      }));
+
+      return ok(circular.id);
+    },
+    [authorId, authorName, normalizeCircular, validateCircular]
+  );
+
+  const updateCircular = useCallback(
+    (id: string, draft: CircularDraft): ActionResult => {
+      const current = snapshotRef.current.circulars.find((item) => item.id === id);
+      if (!current) return fail('Comunicado não encontrado.');
+
+      const normalized = normalizeCircular(draft);
+      const problem = validateCircular(normalized);
+      if (problem) return fail(problem);
+
+      const updated: Circular = {
+        ...current,
+        ...normalized,
+        publishedAt:
+          normalized.status === 'Publicado'
+            ? normalized.publishedAt ?? current.publishedAt ?? new Date().toISOString()
+            : normalized.publishedAt,
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        circulars: prev.circulars.map((item) => (item.id === id ? updated : item)),
+        activity: [
+          logEntry(`atualizou o comunicado ${updated.title}.`, 'circular'),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(id);
+    },
+    [normalizeCircular, validateCircular]
+  );
+
+  const deleteCircular = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.circulars.find((item) => item.id === id);
+    if (!current) return fail('Comunicado não encontrado.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      circulars: prev.circulars.filter((item) => item.id !== id),
+      activity: [logEntry(`eliminou o comunicado ${current.title}.`, 'circular'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  const publishCircular = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.circulars.find((item) => item.id === id);
+    if (!current) return fail('Comunicado não encontrado.');
+
+    const updated: Circular = {
+      ...current,
+      status: 'Publicado',
+      publishedAt: current.publishedAt ?? new Date().toISOString(),
+    };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      circulars: prev.circulars.map((item) => (item.id === id ? updated : item)),
+      activity: [logEntry(`publicou o comunicado ${updated.title}.`, 'circular'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  const archiveCircular = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.circulars.find((item) => item.id === id);
+    if (!current) return fail('Comunicado não encontrado.');
+
+    const updated: Circular = { ...current, status: 'Arquivado' };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      circulars: prev.circulars.map((item) => (item.id === id ? updated : item)),
+      activity: [logEntry(`arquivou o comunicado ${updated.title}.`, 'circular'), ...prev.activity],
+    }));
+
+    return ok(id);
+  }, []);
+
+  const togglePinCircular = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.circulars.find((item) => item.id === id);
+    if (!current) return fail('Comunicado não encontrado.');
+
+    const updated: Circular = { ...current, pinned: !current.pinned };
+
+    setSnapshot((prev) => ({
+      ...prev,
+      circulars: prev.circulars.map((item) => (item.id === id ? updated : item)),
+      activity: [
+        logEntry(
+          `${updated.pinned ? 'fixou' : 'desafixou'} o comunicado ${updated.title}.`,
+          'circular'
+        ),
+        ...prev.activity,
+      ],
+    }));
+
+    return ok(id);
+  }, []);
+
   // ── Departamentos ───────────────────────────────────────────────────────────
   const addDepartment = useCallback((draft: DepartmentDraft): ActionResult => {
     const name = draft.name.trim();
@@ -1626,6 +1828,7 @@ export function HrProvider({ children, tenantId, company }: HrProviderProps) {
       })),
       shiftAssignments: snapshot.shiftAssignments,
       events: snapshot.events,
+      circulars: snapshot.circulars,
       departments,
       roles,
       settings: snapshot.settings,
@@ -1661,6 +1864,13 @@ export function HrProvider({ children, tenantId, company }: HrProviderProps) {
       addEvent,
       updateEvent,
       deleteEvent,
+
+      addCircular,
+      updateCircular,
+      deleteCircular,
+      publishCircular,
+      archiveCircular,
+      togglePinCircular,
 
       addDepartment,
       updateDepartment,
@@ -1702,6 +1912,12 @@ export function HrProvider({ children, tenantId, company }: HrProviderProps) {
       addEvent,
       updateEvent,
       deleteEvent,
+      addCircular,
+      updateCircular,
+      deleteCircular,
+      publishCircular,
+      archiveCircular,
+      togglePinCircular,
       addDepartment,
       updateDepartment,
       deleteDepartment,

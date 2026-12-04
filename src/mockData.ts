@@ -29,7 +29,97 @@ export interface Employee {
   joinDate: string;
   contract: 'Efetivo' | 'Contrato' | 'Estágio';
   notes: string;
+  /** Conta Appwrite ligada ao portal do colaborador, quando ativada. */
+  accountUserId?: string;
+
+  // Mapa de caracterização / RENT
+  birthDate?: string;
+  gender?: Gender;
+  maritalStatus?: MaritalStatus;
+  nationality?: string;
+  birthPlace?: string;
+  niss?: string;
+  documentType?: DocumentType;
+  documentNumber?: string;
+  documentIssuedAt?: string;
+  documentExpiresAt?: string;
+  workVisaNumber?: string;
+  workVisaExpiresAt?: string;
+  province?: string;
+  municipality?: string;
+  address?: string;
+  educationLevel?: EducationLevel;
+  educationCourse?: string;
+  educationInstitution?: string;
+  educationCompletionYear?: string;
+  profession?: string;
+  professionalCategory?: string;
+  workCenter?: string;
+  professionalSituation?: ProfessionalSituation;
+  dailyHours?: number;
+  weeklyHours?: number;
+  contractEndDate?: string;
+  emergencyContactName?: string;
+  emergencyContactRelation?: string;
+  emergencyContactPhone?: string;
+  iban?: string;
+  dependents?: number;
 }
+
+export const GENDERS = ['Masculino', 'Feminino', 'Outro'] as const;
+export type Gender = (typeof GENDERS)[number];
+
+export const MARITAL_STATUSES = [
+  'Solteiro(a)',
+  'Casado(a)',
+  'Divorciado(a)',
+  'Viúvo(a)',
+  'União de facto',
+] as const;
+export type MaritalStatus = (typeof MARITAL_STATUSES)[number];
+
+export const DOCUMENT_TYPES = [
+  'Bilhete de Identidade',
+  'Passaporte',
+  'Cartão de Residente',
+] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+export const EDUCATION_LEVELS = [
+  'Nenhum',
+  'Ensino Primário',
+  'I Ciclo',
+  'II Ciclo',
+  'Ensino Médio',
+  'Licenciatura',
+  'Mestrado',
+  'Doutoramento',
+] as const;
+export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
+
+export const PROFESSIONAL_SITUATIONS = ['Ativo', 'Suspenso', 'Licença', 'Cessado'] as const;
+export type ProfessionalSituation = (typeof PROFESSIONAL_SITUATIONS)[number];
+
+export const PROVINCES = [
+  'Bengo',
+  'Benguela',
+  'Bié',
+  'Cabinda',
+  'Cuando Cubango',
+  'Cuanza Norte',
+  'Cuanza Sul',
+  'Cunene',
+  'Huambo',
+  'Huíla',
+  'Luanda',
+  'Lunda Norte',
+  'Lunda Sul',
+  'Malanje',
+  'Moxico',
+  'Namibe',
+  'Uíge',
+  'Zaire',
+] as const;
 
 export interface Role {
   id: string;
@@ -65,7 +155,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
   {
     id: 'emp-1',
     employeeNumber: 'RH-0001',
-    nif: '004123456',
+    nif: '001234567LA012',
     name: 'João Silva',
     email: 'joao.silva@empresa.com',
     phone: '+244 923 111 222',
@@ -76,12 +166,40 @@ export const MOCK_EMPLOYEES: Employee[] = [
     status: 'Ativo',
     joinDate: '2023-01-15',
     contract: 'Efetivo',
+    birthDate: '1992-04-12',
+    gender: 'Masculino',
+    maritalStatus: 'Solteiro(a)',
+    nationality: 'Angolano',
+    birthPlace: 'Luanda',
+    niss: '123456789',
+    documentType: 'Bilhete de Identidade',
+    documentNumber: '001234567LA012',
+    documentIssuedAt: '2018-06-01',
+    documentExpiresAt: '2028-06-01',
+    province: 'Luanda',
+    municipality: 'Luanda',
+    address: 'Rua da Liberdade, 12, Ingombota',
+    educationLevel: 'Licenciatura',
+    educationCourse: 'Engenharia Informática',
+    educationInstitution: 'Universidade Agostinho Neto',
+    educationCompletionYear: '2015',
+    profession: 'Engenheiro de Software',
+    professionalCategory: 'Técnico Superior',
+    workCenter: 'Sede - Luanda',
+    professionalSituation: 'Ativo',
+    dailyHours: 8,
+    weeklyHours: 40,
+    emergencyContactName: 'Marta Silva',
+    emergencyContactRelation: 'Cônjuge',
+    emergencyContactPhone: '+244 923 000 111',
+    iban: 'AO06000600000123456789101',
+    dependents: 2,
     notes: ''
   },
   {
     id: 'emp-2',
     employeeNumber: 'RH-0002',
-    nif: '004234567',
+    nif: '002345678LA023',
     name: 'Maria Santos',
     email: 'maria.santos@empresa.com',
     phone: '+244 923 333 444',
@@ -92,12 +210,40 @@ export const MOCK_EMPLOYEES: Employee[] = [
     status: 'Ativo',
     joinDate: '2022-11-20',
     contract: 'Efetivo',
+    birthDate: '1988-09-23',
+    gender: 'Feminino',
+    maritalStatus: 'Casado(a)',
+    nationality: 'Angolana',
+    birthPlace: 'Benguela',
+    niss: '234567890',
+    documentType: 'Bilhete de Identidade',
+    documentNumber: '002345678LA023',
+    documentIssuedAt: '2017-03-15',
+    documentExpiresAt: '2027-03-15',
+    province: 'Luanda',
+    municipality: 'Luanda',
+    address: 'Avenida 4 de Fevereiro, 45, Maianga',
+    educationLevel: 'Mestrado',
+    educationCourse: 'Gestão de Marketing',
+    educationInstitution: 'Universidade Católica de Angola',
+    educationCompletionYear: '2014',
+    profession: 'Gestora de Marketing',
+    professionalCategory: 'Técnico Superior',
+    workCenter: 'Sede - Luanda',
+    professionalSituation: 'Ativo',
+    dailyHours: 8,
+    weeklyHours: 40,
+    emergencyContactName: 'Paulo Santos',
+    emergencyContactRelation: 'Cônjuge',
+    emergencyContactPhone: '+244 923 000 222',
+    iban: 'AO06000600000234567890102',
+    dependents: 1,
     notes: ''
   },
   {
     id: 'emp-3',
     employeeNumber: 'RH-0003',
-    nif: '004345678',
+    nif: '003456789LA034',
     name: 'Roberto Oliveira',
     email: 'roberto.oliveira@empresa.com',
     phone: '',
@@ -108,12 +254,41 @@ export const MOCK_EMPLOYEES: Employee[] = [
     status: 'Ativo',
     joinDate: '2023-03-10',
     contract: 'Contrato',
+    birthDate: '1995-01-30',
+    gender: 'Masculino',
+    maritalStatus: 'Solteiro(a)',
+    nationality: 'Angolano',
+    birthPlace: 'Benguela',
+    niss: '345678901',
+    documentType: 'Bilhete de Identidade',
+    documentNumber: '003456789LA034',
+    documentIssuedAt: '2020-08-10',
+    documentExpiresAt: '2030-08-10',
+    province: 'Benguela',
+    municipality: 'Benguela',
+    address: 'Rua Comandante Cassanje, 8',
+    educationLevel: 'Ensino Médio',
+    educationCourse: 'Técnico de Comércio',
+    educationInstitution: 'Instituto Politécnico de Benguela',
+    educationCompletionYear: '2014',
+    profession: 'Representante de Vendas',
+    professionalCategory: 'Técnico Médio',
+    workCenter: 'Delegação - Benguela',
+    professionalSituation: 'Ativo',
+    dailyHours: 8,
+    weeklyHours: 40,
+    contractEndDate: '2026-12-31',
+    emergencyContactName: 'Rosa Oliveira',
+    emergencyContactRelation: 'Mãe',
+    emergencyContactPhone: '+244 923 000 333',
+    iban: 'AO06000600000345678901103',
+    dependents: 0,
     notes: ''
   },
   {
     id: 'emp-4',
     employeeNumber: 'RH-0004',
-    nif: '004456789',
+    nif: '004567890LA045',
     name: 'Aline Costa',
     email: 'aline.costa@empresa.com',
     phone: '+244 923 555 666',
@@ -124,12 +299,40 @@ export const MOCK_EMPLOYEES: Employee[] = [
     status: 'Ativo',
     joinDate: '2022-08-05',
     contract: 'Efetivo',
+    birthDate: '1990-07-08',
+    gender: 'Feminino',
+    maritalStatus: 'Casado(a)',
+    nationality: 'Angolana',
+    birthPlace: 'Luanda',
+    niss: '456789012',
+    documentType: 'Bilhete de Identidade',
+    documentNumber: '004567890LA045',
+    documentIssuedAt: '2019-02-20',
+    documentExpiresAt: '2029-02-20',
+    province: 'Luanda',
+    municipality: 'Luanda',
+    address: 'Rua Amílcar Cabral, 21, Rangel',
+    educationLevel: 'Licenciatura',
+    educationCourse: 'Gestão de Recursos Humanos',
+    educationInstitution: 'Universidade Lusíada de Angola',
+    educationCompletionYear: '2013',
+    profession: 'Especialista de Recursos Humanos',
+    professionalCategory: 'Técnico Superior',
+    workCenter: 'Sede - Luanda',
+    professionalSituation: 'Ativo',
+    dailyHours: 8,
+    weeklyHours: 40,
+    emergencyContactName: 'António Costa',
+    emergencyContactRelation: 'Cônjuge',
+    emergencyContactPhone: '+244 923 000 444',
+    iban: 'AO06000600000456789011104',
+    dependents: 2,
     notes: ''
   },
   {
     id: 'emp-5',
     employeeNumber: 'RH-0005',
-    nif: '004567890',
+    nif: '005678901LA056',
     name: 'Carlos Souza',
     email: 'carlos.souza@empresa.com',
     phone: '',
@@ -140,12 +343,41 @@ export const MOCK_EMPLOYEES: Employee[] = [
     status: 'Inativo',
     joinDate: '2023-05-22',
     contract: 'Contrato',
+    birthDate: '1993-11-02',
+    gender: 'Masculino',
+    maritalStatus: 'União de facto',
+    nationality: 'Angolano',
+    birthPlace: 'Huambo',
+    niss: '567890123',
+    documentType: 'Bilhete de Identidade',
+    documentNumber: '005678901LA056',
+    documentIssuedAt: '2021-05-05',
+    documentExpiresAt: '2031-05-05',
+    province: 'Luanda',
+    municipality: 'Luanda',
+    address: 'Rua dos Coqueiros, 3, Talatona',
+    educationLevel: 'Licenciatura',
+    educationCourse: 'Design de Comunicação',
+    educationInstitution: 'Universidade de Luanda',
+    educationCompletionYear: '2016',
+    profession: 'Designer de Interfaces',
+    professionalCategory: 'Técnico Superior',
+    workCenter: 'Sede - Luanda',
+    professionalSituation: 'Cessado',
+    dailyHours: 8,
+    weeklyHours: 40,
+    contractEndDate: '2025-05-21',
+    emergencyContactName: 'Ana Souza',
+    emergencyContactRelation: 'Companheira',
+    emergencyContactPhone: '+244 923 000 555',
+    iban: 'AO06000600000567890121105',
+    dependents: 1,
     notes: ''
   },
   {
     id: 'emp-6',
     employeeNumber: 'RH-0006',
-    nif: '004678901',
+    nif: '006789012LA067',
     name: 'Diana Lima',
     email: 'diana.lima@empresa.com',
     phone: '+244 923 777 888',
@@ -156,6 +388,35 @@ export const MOCK_EMPLOYEES: Employee[] = [
     status: 'Ativo',
     joinDate: '2023-02-14',
     contract: 'Estágio',
+    birthDate: '1994-05-17',
+    gender: 'Feminino',
+    maritalStatus: 'Solteiro(a)',
+    nationality: 'Angolana',
+    birthPlace: 'Huambo',
+    niss: '678901234',
+    documentType: 'Bilhete de Identidade',
+    documentNumber: '006789012LA067',
+    documentIssuedAt: '2022-01-18',
+    documentExpiresAt: '2032-01-18',
+    province: 'Huambo',
+    municipality: 'Huambo',
+    address: 'Rua do Comércio, 17',
+    educationLevel: 'Licenciatura',
+    educationCourse: 'Engenharia de Computadores',
+    educationInstitution: 'Universidade José Eduardo dos Santos',
+    educationCompletionYear: '2017',
+    profession: 'Engenheira DevOps',
+    professionalCategory: 'Técnico Superior',
+    workCenter: 'Sede - Luanda',
+    professionalSituation: 'Ativo',
+    dailyHours: 8,
+    weeklyHours: 40,
+    contractEndDate: '2026-02-13',
+    emergencyContactName: 'Joana Lima',
+    emergencyContactRelation: 'Irmã',
+    emergencyContactPhone: '+244 923 000 666',
+    iban: 'AO06000600000678901231106',
+    dependents: 0,
     notes: ''
   }
 ];
@@ -531,6 +792,89 @@ export const MOCK_EVENTS: CalendarEvent[] = [
   }
 ];
 
+export type CircularCategory = 'Geral' | 'Salários' | 'Manutenção' | 'RH' | 'Urgente';
+export type CircularAudienceType = 'Todos' | 'Departamentos' | 'Colaboradores';
+export type CircularStatus = 'Rascunho' | 'Publicado' | 'Arquivado';
+
+/** Comunicado/circular publicado pelo RH e lido no portal do colaborador. */
+export interface Circular {
+  id: string;
+  title: string;
+  category: CircularCategory;
+  summary: string;
+  /** HTML já sanitizado, produzido pelo editor rich-text. */
+  bodyHtml: string;
+  /** Texto simples para pesquisa, listagem e pré-visualização. */
+  bodyText: string;
+  audienceType: CircularAudienceType;
+  audienceDepartments: string[];
+  audienceEmployeeIds: string[];
+  status: CircularStatus;
+  pinned: boolean;
+  publishedAt?: string;
+  expiresAt?: string;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+}
+
+export const CIRCULAR_CATEGORIES: CircularCategory[] = [
+  'Geral',
+  'Salários',
+  'Manutenção',
+  'RH',
+  'Urgente',
+];
+
+export const CIRCULAR_AUDIENCES: CircularAudienceType[] = [
+  'Todos',
+  'Departamentos',
+  'Colaboradores',
+];
+
+export const CIRCULAR_STATUSES: CircularStatus[] = ['Rascunho', 'Publicado', 'Arquivado'];
+
+export const MOCK_CIRCULARS: Circular[] = [
+  {
+    id: 'circular-1',
+    title: 'Manutenção do escritório no próximo sábado',
+    category: 'Manutenção',
+    summary: 'O escritório estará fechado no sábado para manutenção elétrica.',
+    bodyHtml:
+      '<p><strong>Informamos</strong> que o escritório estará <em>fechado</em> no próximo sábado para manutenção elétrica.</p><p style="text-align: center;"><strong>Pedimos a todos que guardem os equipamentos na sexta-feira.</strong></p>',
+    bodyText:
+      'Informamos que o escritório estará fechado no próximo sábado para manutenção elétrica. Pedimos a todos que guardem os equipamentos na sexta-feira.',
+    audienceType: 'Todos',
+    audienceDepartments: [],
+    audienceEmployeeIds: [],
+    status: 'Publicado',
+    pinned: true,
+    publishedAt: '2026-12-02T09:00:00.000Z',
+    authorId: 'rh@kima.ao',
+    authorName: 'Equipa de RH',
+    createdAt: '2026-12-02T08:45:00.000Z',
+  },
+  {
+    id: 'circular-2',
+    title: 'Atualização do calendário de pagamentos',
+    category: 'Salários',
+    summary: 'O processamento dos salários de dezembro será antecipado.',
+    bodyHtml:
+      '<p>O processamento dos salários de dezembro será <strong>antecipado para o dia 20</strong>.</p><p>Qualquer dúvida, contacte o departamento de RH.</p>',
+    bodyText:
+      'O processamento dos salários de dezembro será antecipado para o dia 20. Qualquer dúvida, contacte o departamento de RH.',
+    audienceType: 'Todos',
+    audienceDepartments: [],
+    audienceEmployeeIds: [],
+    status: 'Publicado',
+    pinned: false,
+    publishedAt: '2026-12-01T10:30:00.000Z',
+    authorId: 'rh@kima.ao',
+    authorName: 'Equipa de RH',
+    createdAt: '2026-12-01T10:00:00.000Z',
+  },
+];
+
 export interface PayrollEntry {
   id: string;
   /** Funcionário associado (fonte do salário base). */
@@ -819,7 +1163,7 @@ export interface ActivityEntry {
   at: string;
   actor: string;
   message: string;
-  kind: 'employee' | 'leave' | 'attendance' | 'payroll' | 'org' | 'event' | 'settings';
+  kind: 'employee' | 'leave' | 'attendance' | 'payroll' | 'org' | 'event' | 'circular' | 'settings';
 }
 
 export interface CompanySettings {

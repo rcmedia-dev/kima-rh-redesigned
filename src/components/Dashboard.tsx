@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import {
   Users,
+  Megaphone,
   UserPlus,
   Calendar,
   ClipboardCheck,
@@ -101,6 +102,7 @@ const ACTIVITY_META: Record<ActivityEntry['kind'], { icon: LucideIcon; color: st
   payroll: { icon: Clock3, color: 'text-ds-brand' },
   org: { icon: Users, color: 'text-ds-brand' },
   event: { icon: Calendar, color: 'text-ds-info' },
+  circular: { icon: Megaphone, color: 'text-ds-brand' },
   settings: { icon: Settings, color: 'text-ds-subtle' },
 };
 

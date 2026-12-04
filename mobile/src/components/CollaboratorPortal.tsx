@@ -1,0 +1,446 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { formatMoney } from '../lib/money';
+import { payrollNet } from '../lib/types';
+import type { Circular } from '../lib/types';
+import type { AuthSession } from '../lib/session';
+import { cn } from '../lib/utils';
+import { usePortal } from '../lib/usePortal';
+import { PortalAttendance } from './PortalAttendance';
+import { PortalHome } from './PortalHome';
+import { PortalLeave } from './PortalLeave';
+import { PortalPayslips } from './PortalPayslips';
+import { PortalProfile } from './PortalProfile';
+import { CircularReader } from './PortalCirculars';
+import { PortalShifts } from './PortalShifts';
+import { PortalNotifications } from './PortalNotifications';
+import { AgendaSheet, LeaveSheet, PayslipSheet } from './PortalSheets';
+import { usePortalNotifications } from '../lib/usePortalNotifications';
+import { MdIcon, PortalButton } from './portalUi';
+import type { ActionResultLike, LeaveInput, PortalData, PortalTab } from './portalTypes';
+import { initials, localIsoDate, periodLabel, workedMinutesFor } from './portalUtils';
+
+type PortalSheetName = 'leave' | 'payslip' | 'agenda' | 'notifications';
+
+const TABS: { id: PortalTab; label: string; icon: string }[] = [
+  { id: 'inicio', label: 'Início', icon: 'fa-house' },
+  { id: 'ponto', label: 'Ponto', icon: 'fa-clock' },
+  { id: 'escalas', label: 'Escalas', icon: 'fa-calendar-check' },
+  { id: 'ferias', label: 'Férias', icon: 'fa-calendar-days' },
+  { id: 'recibos', label: 'Recibos', icon: 'fa-wallet' },
+];
+
+interface CollaboratorPortalProps {
+  session: AuthSession;
+  onLogout: () => void;
+  onActivate: () => void;
+}
+
+export function CollaboratorPortal({ session, onLogout, onActivate }: CollaboratorPortalProps) {
+  const { snapshot, loading, error, notLinked, reload, punch, requestLeave, loadCircular } =
+    usePortal(session);
+  const portalNotifications = usePortalNotifications(snapshot);
+
+  const [tab, setTab] = useState<PortalTab>('inicio');
+  const [now, setNow] = useState(() => new Date());
+  const [dark, setDark] = useState(false);
+  const [notifications, setNotifications] = useState(true);
+  const [sheet, setSheet] = useState<PortalSheetName | null>(null);
+  const [agendaTab, setAgendaTab] = useState<'agenda' | 'circulars'>('agenda');
+  const [selectedCircular, setSelectedCircular] = useState<Circular | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const contentRef = useRef<HTMLElement>(null);
+  const phoneRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [tab]);
+
+  // O foco/drag das sheets pode deslocar o contentor principal; ao fechar, volta a zero.
+  useEffect(() => {
+    if (sheet !== null) return;
+
+    if (phoneRef.current) phoneRef.current.scrollTop = 0;
+    window.scrollTo({ top: 0 });
+    document.scrollingElement?.scrollTo({ top: 0 });
+  }, [sheet]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const today = localIsoDate(now);
+
+  const todayRecord = useMemo(
+    () => snapshot?.attendance.find((record) => record.date === today),
+    [snapshot, today]
+  );
+
+  const data: PortalData | null = snapshot
+    ? {
+        employee: snapshot.employee,
+        today,
+        todayRecord,
+        attendance: snapshot.attendance,
+        leaveRequests: snapshot.leaveRequests,
+        payroll: snapshot.payroll,
+        events: snapshot.events,
+        circulars: snapshot.circulars,
+        shifts: snapshot.shifts,
+        shiftAssignments: snapshot.shiftAssignments,
+        balance: snapshot.balance,
+        workedMinutes: workedMinutesFor(todayRecord, now),
+      }
+    : null;
+
+  const showToast = (message: string) => setToast(message);
+
+  const openAgenda = (tab: 'agenda' | 'circulars' = 'agenda') => {
+    setAgendaTab(tab);
+    setSheet('agenda');
+  };
+
+  const openCircular = (circular: Circular) => {
+    setSheet(null);
+    setSelectedCircular(circular);
+  };
+
+  const handlePunch = async () => {
+    const result = await punch();
+    showToast(result.message);
+  };
+
+  const handleRequestLeave = async (input: LeaveInput): Promise<ActionResultLike> => {
+    const result = await requestLeave(input);
+
+    if (result.ok) {
+      setSheet(null);
+      setTab('ferias');
+      showToast(`Pedido de ${input.type.toLowerCase()} enviado para aprovação.`);
+    }
+
+    return result;
+  };
+
+  const handleDownload = (period: string) => {
+    if (!snapshot) return;
+
+    const entry = snapshot.payroll.find((item) => item.period === period);
+    if (!entry) return;
+
+    const lines = [
+      'Kima RH — Recibo de vencimento',
+      `Colaborador: ${snapshot.employee.name}`,
+      `Período: ${periodLabel(entry.period)}`,
+      '',
+      `Salário base: ${formatMoney(entry.salary)} AOA`,
+      `Subsídios: ${formatMoney(entry.allowances)} AOA`,
+      `Horas extra: ${formatMoney(entry.overtime)} AOA`,
+      `Descontos: - ${formatMoney(entry.deductions)} AOA`,
+      `Faltas: - ${formatMoney(entry.absenceDeductions)} AOA`,
+      '',
+      `Valor líquido: ${formatMoney(payrollNet(entry))} AOA`,
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `recibo-${entry.period}.txt`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    showToast('Download do recibo iniciado.');
+  };
+
+  const openNotification = (notification: (typeof portalNotifications.items)[number]) => {
+    setSheet(null);
+
+    if (notification.circularId) {
+      const circular = snapshot?.circulars.find((item) => item.id === notification.circularId);
+      if (circular) {
+        setSelectedCircular(circular);
+        return;
+      }
+    }
+
+    if (notification.kind === 'event') {
+      setAgendaTab('agenda');
+      setSheet('agenda');
+      return;
+    }
+
+    if (notification.tab) setTab(notification.tab);
+  };
+
+  const openPayslip = (period: string) => {
+    setSelectedPeriod(period);
+    setSheet('payslip');
+  };
+
+  const handleToggleDark = (value: boolean) => {
+    setDark(value);
+    showToast(value ? 'Tema escuro ativado.' : 'Tema claro ativado.');
+  };
+
+  const handleToggleNotifications = (value: boolean) => {
+    setNotifications(value);
+    showToast(value ? 'Notificações ativadas.' : 'Notificações desativadas.');
+  };
+
+  const selectedPayslip = selectedPeriod
+    ? snapshot?.payroll.find((entry) => entry.period === selectedPeriod)
+    : undefined;
+
+  if (loading) {
+    return (
+      <div className={cn(dark && 'dark')}>
+        <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-ds-canvas">
+          <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-ds-brand text-[14px] font-semibold text-white">
+            RH
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 animate-bounce rounded-full bg-ds-brand" />
+            <span
+              className="h-2 w-2 animate-bounce rounded-full bg-ds-brand"
+              style={{ animationDelay: '150ms' }}
+            />
+            <span
+              className="h-2 w-2 animate-bounce rounded-full bg-ds-brand"
+              style={{ animationDelay: '300ms' }}
+            />
+          </div>
+          <p className="text-[12.5px] text-ds-muted">A carregar os seus dados…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || notLinked || !data) {
+    return (
+      <div className={cn(dark && 'dark')}>
+        <div className="flex min-h-[100dvh] items-center justify-center bg-ds-canvas p-6">
+          <div className="w-full max-w-sm rounded-ds-xl border border-ds-line bg-ds-surface p-6 text-center">
+            <h1 className="text-[20px] font-semibold text-ds-ink">
+              {error ? 'Sem ligação aos dados' : 'Conta sem colaborador associado'}
+            </h1>
+            <p className="mt-1.5 text-[12.5px] text-ds-muted">
+              {error ??
+                'Peça ao RH para ligar esta conta a um colaborador da empresa e tente novamente.'}
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              {!error && notLinked && (
+                <PortalButton onClick={onActivate}>
+                  <MdIcon name="fa-key" className="text-[18px]" />
+                  Tenho um código de convite
+                </PortalButton>
+              )}
+              <PortalButton variant={error ? 'primary' : 'secondary'} onClick={() => void reload()}>
+                <MdIcon name="fa-rotate-right" className="text-[18px]" />
+                Tentar novamente
+              </PortalButton>
+              <PortalButton variant="ghost" onClick={onLogout}>
+                Terminar sessão
+              </PortalButton>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn(dark && 'dark')}>
+      <div className="flex h-[100dvh] justify-center bg-ds-canvas text-ds-body">
+        <div
+          ref={phoneRef}
+          className="relative flex h-[100dvh] w-full max-w-[520px] flex-col overflow-hidden bg-ds-canvas"
+          style={{ overflow: 'clip' }}
+        >
+          <header className="relative z-[5] flex shrink-0 items-center justify-between gap-3 bg-ds-canvas px-[18px] pb-3.5 pt-[calc(32px+env(safe-area-inset-top))]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-ds-brand text-[13px] font-semibold tracking-[-0.01em] text-white">
+                RH
+              </div>
+              <div className="min-w-0">
+                <p className="text-[16px] font-semibold leading-tight tracking-[0.1px] text-ds-ink">
+                  Kima RH
+                </p>
+                <p className="mt-px text-[11px] text-ds-muted">Portal do colaborador</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Notificações"
+                onClick={() => setSheet('notifications')}
+                className="relative grid h-10 w-10 place-items-center rounded-full bg-ds-surface-muted text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+              >
+                <MdIcon name="fa-bell" className="text-[21px]" />
+                {portalNotifications.unreadCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-ds-surface bg-ds-danger px-1 text-[9.5px] font-bold text-white">
+                    {portalNotifications.unreadCount > 9 ? '9+' : portalNotifications.unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label="Abrir perfil"
+                onClick={() => setTab('perfil')}
+                className="grid h-10 w-10 place-items-center rounded-full bg-ds-brand-soft text-[12px] font-semibold text-ds-brand-ink"
+              >
+                {initials(data.employee.name)}
+              </button>
+            </div>
+          </header>
+
+          <main
+            ref={contentRef}
+            className="flex-1 overflow-y-auto overflow-x-hidden px-[18px] pb-7 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{ overscrollBehavior: 'contain' }}
+          >
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24 }}
+            >
+              {tab === 'inicio' && (
+                <PortalHome
+                  data={data}
+                  now={now}
+                  onNavigate={setTab}
+                  onOpenAgenda={() => openAgenda('agenda')}
+                  onOpenLeave={() => {
+                    setTab('ferias');
+                    setSheet('leave');
+                  }}
+                  onOpenCirculars={() => openAgenda('circulars')}
+                  onOpenCircular={openCircular}
+                  onPunch={() => void handlePunch()}
+                />
+              )}
+              {tab === 'ponto' && (
+                <PortalAttendance data={data} now={now} onPunch={() => void handlePunch()} />
+              )}
+              {tab === 'escalas' && <PortalShifts data={data} />}
+              {tab === 'ferias' && (
+                <PortalLeave data={data} onNewRequest={() => setSheet('leave')} />
+              )}
+              {tab === 'recibos' && (
+                <PortalPayslips
+                  data={data}
+                  onOpenPayslip={openPayslip}
+                  onDownload={handleDownload}
+                />
+              )}
+              {tab === 'perfil' && (
+                <PortalProfile
+                  data={data}
+                  dark={dark}
+                  notifications={notifications}
+                  onToggleDark={handleToggleDark}
+                  onToggleNotifications={handleToggleNotifications}
+                  onLogout={onLogout}
+                />
+              )}
+            </motion.div>
+          </main>
+
+          <nav
+            aria-label="Navegação principal"
+            className="relative z-10 flex shrink-0 items-stretch justify-around gap-0.5 border-t border-ds-line bg-ds-surface px-3 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2"
+          >
+            {TABS.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex flex-1 flex-col items-center gap-1 px-0.5 py-0.5 text-ds-muted transition-colors',
+                    active ? 'text-ds-brand-ink' : 'hover:text-ds-body'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'grid h-[30px] w-full max-w-[58px] place-items-center rounded-full transition-colors',
+                      active && 'bg-ds-brand-tint'
+                    )}
+                  >
+                    <MdIcon name={item.icon} className="text-[22px]" />
+                  </span>
+                  <span
+                    className={cn(
+                      'text-[10.5px] font-medium tracking-[0.01em]',
+                      active && 'font-semibold'
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'absolute bottom-[92px] left-1/2 z-[80] flex max-w-[calc(100%_-_32px)] -translate-x-1/2 items-center gap-2 rounded-[16px] bg-[#322f37] px-[18px] py-[13px] text-[13px] font-medium text-white transition-all duration-200',
+              toast ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
+            )}
+          >
+            <MdIcon name="fa-circle-check" className="text-[17px] text-[#6ee7b7]" />
+            <span>{toast ?? 'Ação concluída.'}</span>
+          </div>
+
+          <LeaveSheet
+            open={sheet === 'leave'}
+            onClose={() => setSheet(null)}
+            onSubmit={handleRequestLeave}
+          />
+          <PayslipSheet
+            open={sheet === 'payslip'}
+            onClose={() => setSheet(null)}
+            entry={selectedPayslip}
+            onDownload={handleDownload}
+          />
+          <PortalNotifications
+            open={sheet === 'notifications'}
+            onClose={() => setSheet(null)}
+            items={portalNotifications.items}
+            unreadCount={portalNotifications.unreadCount}
+            isUnread={portalNotifications.isUnread}
+            onMarkAllRead={portalNotifications.markAllRead}
+            onDismiss={portalNotifications.dismiss}
+            onOpen={openNotification}
+          />
+          <AgendaSheet
+            open={sheet === 'agenda'}
+            onClose={() => setSheet(null)}
+            events={data.events}
+            circulars={data.circulars}
+            initialTab={agendaTab}
+            onOpenCircular={openCircular}
+          />
+          <CircularReader
+            circular={selectedCircular}
+            onClose={() => setSelectedCircular(null)}
+            loadBody={loadCircular}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

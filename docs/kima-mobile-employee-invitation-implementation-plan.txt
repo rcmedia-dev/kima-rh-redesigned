@@ -1,0 +1,127 @@
+Com base no que vi no código (desktop RH + mobile portal do colaborador, Appwrite multi-tenant, vinculação hoje feita por email/nome via  findEmployee ), aqui está o plano de implementação do fluxo de convite para o colaborador usar o app.
+
+Plano de implementação — Convite de colaborador ao portal mobile
+
+1. Objetivo
+
+Permitir que o RH convide um funcionário (já registado em  employees ) a ativar a sua conta no app mobile, de forma segura, com vinculação automática da conta Appwrite ao registo do funcionário e entrada na equipa (tenant) correta. Hoje isso é feito manualmente (criar utilizador no Appwrite, adicionar à equipa, esperar que o  findEmployee  coincida por email) — o que é frágil e inseguro.
+
+2. Atores
+
+- RH (admin) — desktop/web: cria/edita funcionários, envia/revoga convites.
+- Colaborador — mobile: recebe convite, ativa conta, define password.
+- Backend — Appwrite (Auth + Teams + Databases + Functions) com API key apenas server-side.
+
+3. Fluxo proposto (alto nível)
+
+1. RH abre a ficha de um funcionário ( employees ) e clica "Convidar para o portal".
+2. Sistema cria um convite (token único, hash guardado, validade 7 dias) vinculado a  employeeId  +  tenantId  + email do funcionário.
+3. RH envia o convite ao colaborador:
+- MVP: link/código copiável (RH envia por email/WhatsApp manualmente).
+- Fase 2: email automático via Appwrite Messaging/SMTP.
+4. Colaborador abre o link no app (deep link  kima-rh://invite?token=... ) ou cola o código na tela "Ativar conta".
+5. App valida o token (Appwrite Function server-side), cria a conta Appwrite (email + password escolhida pelo colaborador), adiciona-o à equipa do tenant, marca o convite como aceite e liga  accountUserId  ao  employee .
+6. Colaborador fica autenticado e entra no portal com os seus dados.
+
+4. Modelo de dados
+
+4.1 Nova coleção  invites  (Appwrite)
+
+┌──────────────────┬──────────┬────────────────────────────────────────────────┐
+│ Campo            │ Tipo     │ Notas                                          │
+├──────────────────┼──────────┼────────────────────────────────────────────────┤
+│ tenantId         │ string   │ isolamento                                     │
+│ employeeId       │ string   │ FK → employees                                 │
+│ email            │ email    │ email do funcionário                           │
+│ tokenHash        │ string   │ hash SHA-256 do token (nunca o token em claro) │
+│ status           │ enum     │ Pendente, Aceite, Expirado, Revogado           │
+│ expiresAt        │ datetime │ +7 dias                                        │
+│ createdBy        │ string   │ userId do RH                                   │
+│ createdAt        │ datetime │                                                │
+│ acceptedAt       │ datetime │                                                │
+│ acceptedByUserId │ string   │ $id da conta Appwrite criada                   │
+└──────────────────┴──────────┴────────────────────────────────────────────────┘
+
+Índices:  (tenantId, status) ,  (tenantId, employeeId) .
+
+4.2 Alteração a  employees 
+
+Adicionar atributo  accountUserId  (string, opcional) — ID da conta Appwrite vinculada. Permite  findEmployee  buscar por  accountUserId  primeiro (mais robusto que email/nome).
+
+4.3 Permissões
+
+- Coleção  invites :  create/update/delete  apenas equipa do tenant (RH); leitura pelo próprio colaborador não é necessária (validação via Function).
+- Coleção  employees : manter  team:<tenant>  para read/update; adicionar permissão para o próprio colaborador ler o seu registo (ou manter via team, já que o colaborador será membro da equipa).
+
+5. Backend — Appwrite Function  acceptInvite 
+
+Função Node (serverless) com a API key, exposta como endpoint executável. Responsabilidades:
+1. Receber  { token, password, name? } .
+2. Hash do token; procurar invite  Pendente  não expirado.
+3. Validar password (mesmas regras: ≥8 chars, letras+números).
+4. Criar utilizador Appwrite ( account.create  via Users API) com o email do invite.
+5. Adicionar o utilizador à equipa do tenant ( teams.createMembership ).
+6. Atualizar  employees.accountUserId = userId .
+7. Marcar invite  Aceite  com  acceptedAt / acceptedByUserId .
+8. Devolver  { userId, email }  (sem password).
+
+A Function é o único ponto que usa a API key; o mobile chama-a via  functions.createExecution .
+
+6. App mobile — mudanças
+
+- Nova tela "Ativar conta" (rota/estado no  Login ): campos token + password (+ confirmar). Chama a Function; em sucesso faz  signIn  automático com email+password e entra no portal.
+- Deep link: registar scheme  kima-rh://  (Tauri/Android intent) para abrir o app com o token pré-preenchido.
+-  findEmployee : tentar  accountUserId  (da sessão? a sessão só tem userId/email/name) — buscar por  Query.equal('accountUserId', session.userId)  primeiro, depois fallback email/name (retrocompatibilidade).
+- Estado  notLinked : continuar a mostrar "Conta sem colaborador associado", mas agora com CTA "Tenho um código de convite" → tela de ativação.
+- Multi-tenant (fase posterior): hoje  TENANT_ID  é fixo via env. O convite pode incluir  tenantId ; após aceite, o app deve persistir o tenant ativo. Para MVP, manter tenant fixo (uma app por empresa) e tratar multi-tenant no mobile como fase 2.
+
+7. App desktop (RH) — mudanças
+
+- No formulário/edição de funcionário: botão "Convidar para o portal" (só se  accountUserId  vazio).
+- Modal de convite: mostra token/código gerado, link, validade, botão "Copiar", "Reenviar" (revoga anterior + cria novo), "Revogar".
+- Lista de convites pendentes/expirados numa secção de Settings ou na própria ficha do funcionário.
+- Indicador visual no  Employees : ícone "portal ativo" quando  accountUserId  preenchido; "convite pendente" quando existe invite  Pendente .
+
+8. Segurança
+
+- Token: 32 bytes aleatórios (base64url), guardado apenas como hash SHA-256 na BD. Mostrado uma única vez ao RH.
+- Validade 7 dias; uso único (status muda para  Aceite ).
+- Revogação imediata pelo RH (status  Revogado ).
+- Password definida pelo próprio colaborador (nunca temporária).
+- Rate limit na Function (Appwrite limits + validação).
+- Colaborador adicionado à equipa do tenant apenas após aceite válido.
+- Auditoria: registar quem convidou, quando, e quem aceitou.
+
+9. Fases de implementação
+
+Fase 1 — Fundação (2–3 dias)
+- Adicionar coleção  invites  e atributo  accountUserId  a  employees  no  scripts/appwrite-setup.mjs .
+- Criar Appwrite Function  acceptInvite  (Node) com validação e membership.
+- Desktop: gerar token (crypto.randomUUID + hash), criar invite, UI de convite na ficha do funcionário (copiar link/código).
+
+Fase 2 — Ativação no mobile (2 dias)
+- Tela "Ativar conta" + chamada à Function + auto-login.
+- Deep link para pré-preencher token.
+- Atualizar  findEmployee  para usar  accountUserId .
+
+Fase 3 — Gestão e UX (1–2 dias)
+- Reenviar/revogar convites; indicadores no  Employees .
+- Tratamento de erros (token inválido/expirado, email já registado).
+- Testes manuais end-to-end em dispositivo.
+
+Fase 4 — Email automático (opcional, 1–2 dias)
+- Configurar SMTP no Appwrite Messaging e enviar convite por email a partir da Function/desktop.
+
+10. Decisões a confirmar antes de implementar
+
+1. Envio do convite: manual (RH copia/envia) no MVP, ou email automático desde já? (afeta se precisamos de SMTP configurado).
+2. Multi-tenant no mobile: manter uma app por empresa (tenant fixo via env) no MVP, ou suportar várias empresas por colaborador desde o início?
+3. Validade do convite: 7 dias (proposto) ou outro valor?
+4. Password policy: reutilizar a do desktop (≥8, letras+números) ou mais estrita?
+5. Quem pode convidar: apenas admin/RH, ou também gestores de departamento?
+
+11. Riscos
+
+- Appwrite Function requer deploy e gestão de segredos (API key na Function, nunca no bundle).
+- Deep links em Tauri/Android exigem configuração de intent filters (AndroidManifest) e scheme.
+- Retrocompatibilidade: colaboradores já vinculados por email continuam a funcionar via fallback no  findEmployee .

@@ -17,6 +17,7 @@ import SignUp from './components/SignUp';
 import ResetPassword from './components/ResetPassword';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HrProvider } from './store/hr';
+import { NotificationProvider } from './lib/notifications';
 import { useHashTab } from './lib/router';
 import { clearActiveTenant, setActiveTenant } from './lib/tenant';
 import {
@@ -208,8 +209,15 @@ function App() {
   };
 
   return (
-    <HrProvider key={user.tenantId} tenantId={user.tenantId} company={user.company}>
-      <div className="flex min-h-screen bg-ds-canvas">
+    <HrProvider
+      key={user.tenantId}
+      tenantId={user.tenantId}
+      company={user.company}
+      authorName={user.name}
+      authorId={user.email.slice(0, 36)}
+    >
+      <NotificationProvider key={user.tenantId} tenantId={user.tenantId}>
+        <div className="flex min-h-screen bg-ds-canvas">
         <Sidebar
           activeTab={activeTab === 'add-employee' ? 'employees' : activeTab}
           setActiveTab={navigate}
@@ -226,7 +234,8 @@ function App() {
             <ErrorBoundary key={activeTab}>{renderContent()}</ErrorBoundary>
           </div>
         </main>
-      </div>
+        </div>
+      </NotificationProvider>
     </HrProvider>
   );
 }

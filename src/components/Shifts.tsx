@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { Check, Clock, Download, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { SHIFT_DAYS, SHIFT_TIMES, shiftDefaults } from '../mockData';
@@ -375,13 +376,7 @@ export default function Shifts() {
   const [rosterShift, setRosterShift] = useState<Shift | null>(null);
   const [rosterDate, setRosterDate] = useState(today);
   const [assignmentEmployeeId, setAssignmentEmployeeId] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const visibleShifts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -475,18 +470,18 @@ export default function Shifts() {
     const result = editing ? updateShift(editing.id, data) : addShift(data);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar a escala.');
+      toast(result.error ?? 'Não foi possível guardar a escala.');
       return;
     }
 
-    setToast(editing ? 'Escala atualizada com sucesso.' : 'Escala criada com sucesso.');
+    toast(editing ? 'Escala atualizada com sucesso.' : 'Escala criada com sucesso.');
     closeForm();
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deleteShift(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `${deleteTarget.name} foi eliminada, incluindo o roster.`
         : result.error ?? 'Não foi possível eliminar a escala.'
@@ -499,24 +494,24 @@ export default function Shifts() {
 
     const result = addShiftAssignment(rosterShift.id, assignmentEmployeeId, rosterDate);
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível atribuir o colaborador.');
+      toast(result.error ?? 'Não foi possível atribuir o colaborador.');
       return;
     }
 
-    setToast('Colaborador atribuído ao roster.');
+    toast('Colaborador atribuído ao roster.');
     setAssignmentEmployeeId('');
   };
 
   const removeAssignment = (id: string) => {
     const result = removeShiftAssignment(id);
-    setToast(
+    toast(
       result.ok ? 'Atribuição removida do roster.' : result.error ?? 'Não foi possível remover.'
     );
   };
 
   const exportVisible = () => {
     if (visibleShifts.length === 0) {
-      setToast('Não há escalas para exportar.');
+      toast('Não há escalas para exportar.');
       return;
     }
 
@@ -533,7 +528,7 @@ export default function Shifts() {
       { header: 'Departamento', value: (shift) => shift.department },
       { header: 'Estado', value: (shift) => shift.status },
     ]);
-    setToast(`Exportadas ${visibleShifts.length} escala(s) em CSV.`);
+    toast(`Exportadas ${visibleShifts.length} escala(s) em CSV.`);
   };
 
   const clearFilters = () => {
@@ -907,17 +902,6 @@ export default function Shifts() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

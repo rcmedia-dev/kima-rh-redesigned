@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { CalendarCheck2, Check, ClipboardCheck, Clock, Download, Pencil, Plus, Search, Timer, Trash2, UserCheck } from 'lucide-react';
 import type { AttendanceRecord } from '../mockData';
@@ -275,13 +276,7 @@ export default function Attendance() {
   const [dateFilter, setDateFilter] = useState(today);
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AttendanceRecord | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const visibleRecords = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -346,11 +341,11 @@ export default function Attendance() {
     const result = editing ? updateAttendance(editing.id, data) : addAttendance(data);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar o registo.');
+      toast(result.error ?? 'Não foi possível guardar o registo.');
       return;
     }
 
-    setToast(
+    toast(
       editing
         ? 'Registo atualizado com sucesso.'
         : values.status === 'Atraso'
@@ -363,7 +358,7 @@ export default function Attendance() {
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deleteAttendance(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `Registo de ${deleteTarget.employee} eliminado.`
         : result.error ?? 'Não foi possível eliminar o registo.'
@@ -373,7 +368,7 @@ export default function Attendance() {
 
   const exportVisible = () => {
     if (visibleRecords.length === 0) {
-      setToast('Não há registos para exportar.');
+      toast('Não há registos para exportar.');
       return;
     }
 
@@ -393,7 +388,7 @@ export default function Attendance() {
       { header: 'Estado', value: (record) => record.status },
       { header: 'Observacoes', value: (record) => record.notes },
     ]);
-    setToast(`Exportados ${visibleRecords.length} registo(s) em CSV.`);
+    toast(`Exportados ${visibleRecords.length} registo(s) em CSV.`);
   };
 
   const clearFilters = () => {
@@ -694,17 +689,6 @@ export default function Attendance() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

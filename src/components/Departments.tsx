@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { Building2, Check, Download, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import type { Department } from '../mockData';
@@ -187,13 +188,7 @@ export default function Departments() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Department | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const visibleDepartments = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -240,18 +235,18 @@ export default function Departments() {
     const result = editing ? updateDepartment(editing.id, data) : addDepartment(data);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar o departamento.');
+      toast(result.error ?? 'Não foi possível guardar o departamento.');
       return;
     }
 
-    setToast(editing ? 'Departamento atualizado com sucesso.' : 'Departamento criado com sucesso.');
+    toast(editing ? 'Departamento atualizado com sucesso.' : 'Departamento criado com sucesso.');
     closeForm();
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deleteDepartment(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `${deleteTarget.name} foi eliminado.`
         : result.error ?? 'Não foi possível eliminar o departamento.'
@@ -261,7 +256,7 @@ export default function Departments() {
 
   const exportVisible = () => {
     if (visibleDepartments.length === 0) {
-      setToast('Não há departamentos para exportar.');
+      toast('Não há departamentos para exportar.');
       return;
     }
 
@@ -273,7 +268,7 @@ export default function Departments() {
       { header: 'Orcamento (AOA)', value: (department) => department.budget },
       { header: 'Estado', value: (department) => department.status },
     ]);
-    setToast(`Exportados ${visibleDepartments.length} departamento(s) em CSV.`);
+    toast(`Exportados ${visibleDepartments.length} departamento(s) em CSV.`);
   };
 
   const clearFilters = () => {
@@ -497,17 +492,6 @@ export default function Departments() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

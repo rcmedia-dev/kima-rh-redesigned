@@ -1,0 +1,319 @@
+import type {
+  ButtonHTMLAttributes,
+  HTMLAttributes,
+  ReactNode,
+} from 'react';
+import type { CalendarEvent, PayrollEntry, PayrollStatus } from '../lib/types';
+import { formatMoney } from '../lib/money';
+import { cn } from '../lib/utils';
+import { formatShortDate } from './portalUtils';
+
+/** Ícones Font Awesome (Material flat / Font Awesome do design system). */
+export function MdIcon({
+  name,
+  className,
+}: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <i aria-hidden="true" className={cn('fa-solid', name, 'text-[20px]', className)} />
+  );
+}
+
+export type PortalBadgeTone =
+  | 'neutral'
+  | 'brand'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'live';
+
+const BADGE_TONES: Record<PortalBadgeTone, string> = {
+  neutral: 'bg-ds-surface-muted text-ds-muted',
+  brand: 'bg-ds-brand-soft text-ds-brand-ink',
+  success: 'bg-ds-success-soft text-ds-success-ink',
+  warning: 'bg-ds-warning-soft text-ds-warning-ink',
+  danger: 'bg-ds-danger-soft text-ds-danger-ink',
+  info: 'bg-ds-info-soft text-ds-info-ink',
+  live: 'border-white/30 bg-white/20 text-white',
+};
+
+interface PortalBadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: PortalBadgeTone;
+  dot?: boolean;
+}
+
+export function PortalBadge({
+  tone = 'neutral',
+  dot = false,
+  className,
+  children,
+  ...props
+}: PortalBadgeProps) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[5px] text-[11px] font-semibold',
+        BADGE_TONES[tone],
+        className
+      )}
+      {...props}
+    >
+      {dot && <span className="h-[5px] w-[5px] rounded-full bg-current" />}
+      {children}
+    </span>
+  );
+}
+
+type PortalButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type PortalButtonSize = 'sm' | 'md' | 'lg';
+
+const BUTTON_VARIANTS: Record<PortalButtonVariant, string> = {
+  primary: 'bg-ds-brand text-white hover:brightness-105',
+  secondary:
+    'border border-ds-line-strong bg-ds-surface text-ds-body hover:border-ds-line-strong hover:bg-ds-surface-muted',
+  ghost: 'bg-ds-brand-soft text-ds-brand-ink hover:brightness-[0.98]',
+  danger: 'bg-ds-danger-soft text-ds-danger-ink',
+};
+
+const BUTTON_SIZES: Record<PortalButtonSize, string> = {
+  sm: 'h-9 px-4 text-[13px]',
+  md: 'h-11 px-5 text-[14px]',
+  lg: 'h-12 px-5 text-[14px]',
+};
+
+interface PortalButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: PortalButtonVariant;
+  size?: PortalButtonSize;
+  block?: boolean;
+}
+
+export function PortalButton({
+  variant = 'secondary',
+  size = 'md',
+  block = false,
+  className,
+  type = 'button',
+  ...props
+}: PortalButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn(
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent font-semibold transition-[filter,background-color,border-color] disabled:pointer-events-none disabled:opacity-55',
+        BUTTON_SIZES[size],
+        BUTTON_VARIANTS[variant],
+        block && 'w-full',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export type IconTone = 'brand' | 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+
+const ICON_TONES: Record<IconTone, string> = {
+  brand: 'bg-ds-brand-soft text-ds-brand',
+  info: 'bg-ds-info-soft text-ds-info',
+  success: 'bg-ds-success-soft text-ds-success',
+  warning: 'bg-ds-warning-soft text-ds-warning',
+  danger: 'bg-ds-danger-soft text-ds-danger-ink',
+  neutral: 'bg-ds-surface-muted text-ds-muted',
+};
+
+interface IconTileProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: IconTone;
+}
+
+export function IconTile({ tone = 'brand', className, children, ...props }: IconTileProps) {
+  return (
+    <span
+      className={cn(
+        'grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[13px]',
+        ICON_TONES[tone],
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </span>
+  );
+}
+
+interface SectionHeadProps {
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+}
+
+export function SectionHead({ title, hint, action }: SectionHeadProps) {
+  return (
+    <div className="mx-0.5 mb-3 mt-6 flex items-center justify-between gap-2.5">
+      <h2 className="text-[16px] font-semibold text-ds-ink">{title}</h2>
+      {action ?? (hint ? <span className="text-[11.5px] text-ds-muted">{hint}</span> : null)}
+    </div>
+  );
+}
+
+interface PageHeadProps {
+  title: string;
+  description: string;
+}
+
+export function PageHead({ title, description }: PageHeadProps) {
+  return (
+    <div className="mb-4 mt-2">
+      <h1 className="text-[24px] font-semibold tracking-[-0.3px] text-ds-ink">{title}</h1>
+      <p className="mt-1 text-[13px] leading-normal text-ds-muted">{description}</p>
+    </div>
+  );
+}
+
+interface PortalSwitchProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}
+
+export function PortalSwitch({ checked, onChange, label }: PortalSwitchProps) {
+  return (
+    <label className="relative h-[26px] w-11 shrink-0 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        aria-label={label}
+        className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+      />
+      <span className="block h-[26px] w-11 rounded-full bg-ds-line-strong transition-colors peer-checked:bg-ds-brand peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ds-brand" />
+      <span className="pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-[18px]" />
+    </label>
+  );
+}
+
+interface PortalSheetProps {
+  open: boolean;
+  onClose: () => void;
+  labelledBy?: string;
+  children: ReactNode;
+}
+
+export function PortalSheet({ open, onClose, labelledBy, children }: PortalSheetProps) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={labelledBy}
+      aria-hidden={!open}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className={cn(
+        'absolute inset-0 z-[70] flex items-end bg-[#322f37]/40 transition-opacity duration-200',
+        open ? 'opacity-100' : 'pointer-events-none opacity-0'
+      )}
+      style={{ bottom: 'var(--ds-kb-inset, 0px)' }}
+    >
+      <div
+        className={cn(
+          'max-h-[90%] w-full overflow-y-auto overscroll-contain rounded-t-[28px] bg-ds-surface px-5 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2.5 transition-transform duration-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          open ? 'translate-y-0' : 'translate-y-full'
+        )}
+      >
+        <div className="mx-auto mb-3.5 mt-1 h-1 w-10 rounded-full bg-ds-line-strong" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const EVENT_ACCENTS: Record<CalendarEvent['type'], string> = {
+  Formação: 'bg-ds-brand',
+  Reunião: 'bg-ds-info',
+  Entrevista: 'bg-ds-warning',
+  'Evento interno': 'bg-ds-success',
+  Avaliação: 'bg-ds-success',
+};
+
+const EVENT_TONES: Record<CalendarEvent['type'], PortalBadgeTone> = {
+  Formação: 'brand',
+  Reunião: 'info',
+  Entrevista: 'info',
+  'Evento interno': 'brand',
+  Avaliação: 'warning',
+};
+
+export function EventRow({ event, showDate = false }: { event: CalendarEvent; showDate?: boolean }) {
+  return (
+    <div className="flex items-start gap-3 rounded-[18px] border border-ds-line bg-ds-surface p-3.5">
+      <div className="w-[42px] shrink-0 pt-px text-[13px] font-bold tabular-nums text-ds-ink">
+        {event.startTime}
+        <small className="mt-0.5 block text-[10px] font-medium text-ds-subtle">
+          {event.endTime}
+        </small>
+      </div>
+      <span className={cn('w-[3px] self-stretch rounded-full', EVENT_ACCENTS[event.type])} />
+      <div className="min-w-0 flex-1">
+        <strong className="block text-[13px] font-semibold leading-snug text-ds-ink">
+          {event.title}
+        </strong>
+        <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-ds-muted">
+          <MdIcon name="fa-location-dot" className="text-[11px]" />
+          <span className="truncate">
+            {event.location}
+            {showDate ? ` · ${formatShortDate(event.date)}` : ''}
+          </span>
+        </span>
+      </div>
+      <PortalBadge tone={EVENT_TONES[event.type]}>{event.type}</PortalBadge>
+    </div>
+  );
+}
+
+const PAYROLL_TONES: Record<PayrollStatus, PortalBadgeTone> = {
+  Rascunho: 'neutral',
+  'Em revisão': 'warning',
+  Aprovado: 'info',
+  Pago: 'success',
+  Fechado: 'success',
+};
+
+export function PayrollStatusBadge({ status }: { status: PayrollStatus }) {
+  return (
+    <PortalBadge tone={PAYROLL_TONES[status]} dot>
+      {status}
+    </PortalBadge>
+  );
+}
+
+export function PayslipBreakdown({ entry }: { entry: PayrollEntry }) {
+  const rows = [
+    { label: 'Salário base', value: entry.salary },
+    { label: 'Subsídios', value: entry.allowances },
+    { label: 'Horas extra', value: entry.overtime },
+    { label: 'Descontos', value: -entry.deductions },
+    { label: 'Faltas', value: -entry.absenceDeductions },
+  ].filter((row) => row.value !== 0);
+
+  return (
+    <div className="mt-4 flex flex-col gap-2 border-t border-ds-line-soft pt-3.5">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-center justify-between text-[12px] text-ds-body">
+          <span>{row.label}</span>
+          <span
+            className={cn(
+              'font-semibold tabular-nums text-ds-ink',
+              row.value < 0 && 'text-ds-danger-ink'
+            )}
+          >
+            {row.value < 0 ? '- ' : '+ '}
+            {formatMoney(row.value)} AOA
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

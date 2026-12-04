@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Seed</title>
+  </head>
+  <body>
+    <script type="module">
+      import { seedSnapshot } from '/src/lib/db/snapshot.ts';
+      import { snapshotKeyFor, tenantIdForEmail } from '/src/lib/tenant.ts';
+
+      const email = 'joao.silva@empresa.com';
+      const tenantId = tenantIdForEmail(email);
+      const session = {
+        email,
+        name: 'Kima Demo',
+        role: 'admin',
+        tenantId,
+        company: { name: 'Kima Demo', nif: '', email },
+      };
+
+      localStorage.setItem('kima-rh-user', JSON.stringify(session));
+      localStorage.setItem('kima-rh-active-tenant', tenantId);
+      localStorage.setItem(snapshotKeyFor(tenantId), JSON.stringify(seedSnapshot()));
+
+      location.replace('/#/portal');
+    </script>
+  </body>
+</html>

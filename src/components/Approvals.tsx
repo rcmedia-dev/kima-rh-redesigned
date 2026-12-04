@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import {
   Banknote,
   CalendarDays,
@@ -44,13 +45,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
     status: 'Aprovada' | 'Rejeitada';
   } | null>(null);
   const [note, setNote] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2800);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const pendingLeave = useMemo(
     () =>
@@ -96,11 +91,11 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
     const result = decideLeave(decision.request.id, decision.status, note);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível decidir o pedido.');
+      toast(result.error ?? 'Não foi possível decidir o pedido.');
       return;
     }
 
-    setToast(
+    toast(
       decision.status === 'Aprovada'
         ? `Pedido de ${decision.request.employee} aprovado.`
         : `Pedido de ${decision.request.employee} rejeitado.`
@@ -116,7 +111,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
     if (!next) return;
 
     const result = setPayrollStatus(id, next);
-    setToast(
+    toast(
       result.ok
         ? `${employee}: ${entry.status} → ${next}.`
         : result.error ?? 'Não foi possível alterar o estado.'
@@ -331,17 +326,6 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
           />
         </DsField>
       </DsDialog>
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

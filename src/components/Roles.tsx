@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { Check, Download, Pencil, Plus, Search, Shield, Trash2, Users } from 'lucide-react';
 import { ROLE_LEVELS } from '../mockData';
@@ -207,13 +208,7 @@ export default function Roles() {
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const visibleRoles = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -266,18 +261,18 @@ export default function Roles() {
     const result = editing ? updateRole(editing.id, data) : addRole(data);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar o cargo.');
+      toast(result.error ?? 'Não foi possível guardar o cargo.');
       return;
     }
 
-    setToast(editing ? 'Cargo atualizado com sucesso.' : 'Cargo criado com sucesso.');
+    toast(editing ? 'Cargo atualizado com sucesso.' : 'Cargo criado com sucesso.');
     closeForm();
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deleteRole(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `${deleteTarget.name} foi eliminado.`
         : result.error ?? 'Não foi possível eliminar o cargo.'
@@ -287,7 +282,7 @@ export default function Roles() {
 
   const exportVisible = () => {
     if (visibleRoles.length === 0) {
-      setToast('Não há cargos para exportar.');
+      toast('Não há cargos para exportar.');
       return;
     }
 
@@ -299,7 +294,7 @@ export default function Roles() {
       { header: 'Salario base (AOA)', value: (role) => role.salary },
       { header: 'Estado', value: (role) => role.status },
     ]);
-    setToast(`Exportados ${visibleRoles.length} cargo(s) em CSV.`);
+    toast(`Exportados ${visibleRoles.length} cargo(s) em CSV.`);
   };
 
   const clearFilters = () => {
@@ -531,17 +526,6 @@ export default function Roles() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

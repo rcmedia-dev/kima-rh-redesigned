@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#6750a4" />
+<title>Kima RH — Login (redesign)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+<style>
+  :root {
+    --canvas: #f7f5fb;
+    --surface: #ffffff;
+    --surface-muted: #f2eff7;
+    --line: #eeedf2;
+    --line-soft: #f7f6f9;
+    --line-strong: #e4e1e9;
+
+    --ink: #201a24;
+    --body: #494450;
+    --muted: #716b78;
+    --subtle: #928b99;
+    --faint: #aaa3b0;
+
+    --brand: #6750a4;
+    --brand-strong: #4f378b;
+    --brand-ink: #4f378b;
+    --brand-soft: #eee8f8;
+    --brand-tint: #e3d8f5;
+    --on-brand: #ffffff;
+
+    --success: #25856a;
+    --success-ink: #17634f;
+    --success-soft: #dff4eb;
+    --info: #456a9b;
+    --info-ink: #315781;
+    --info-soft: #e3effc;
+    --warning: #956000;
+    --warning-ink: #765000;
+    --warning-soft: #fff0d3;
+    --danger: #ba1a1a;
+    --danger-ink: #9b1717;
+    --danger-soft: #ffdad6;
+
+    /* Conteúdo sobre o hero (marca) */
+    --hero-ink: #ffffff;
+    --hero-soft: rgba(255, 255, 255, 0.82);
+    --hero-eyebrow: rgba(255, 255, 255, 0.8);
+    --hero-chip: rgba(255, 255, 255, 0.14);
+
+    --r-sm: 12px;
+    --r: 16px;
+    --r-lg: 20px;
+    --r-xl: 28px;
+  }
+
+  .dark {
+    --canvas: #141218;
+    --surface: #1d1b20;
+    --surface-muted: #211f26;
+    --line: #322f37;
+    --line-soft: #2a272f;
+    --line-strong: #49454f;
+
+    --ink: #e6e0e9;
+    --body: #cac4d0;
+    --muted: #938f99;
+    --subtle: #79747e;
+    --faint: #605d66;
+
+    --brand: #d0bcff;
+    --brand-strong: #b69df8;
+    --brand-ink: #d0bcff;
+    --brand-soft: #2b2438;
+    --brand-tint: #4f378b;
+    --on-brand: #201a24;
+
+    --success: #7dd3b8;
+    --success-ink: #a7f3d8;
+    --success-soft: #173b32;
+    --info: #a9c7ea;
+    --info-ink: #c7ddf7;
+    --info-soft: #1b2b3d;
+    --warning: #f5cf8a;
+    --warning-ink: #ffe0a8;
+    --warning-soft: #3a2c12;
+    --danger: #ffb4ab;
+    --danger-ink: #ffdad6;
+    --danger-soft: #4a1f1c;
+
+    --hero-ink: #201a24;
+    --hero-soft: rgba(32, 26, 36, 0.76);
+    --hero-eyebrow: rgba(32, 26, 36, 0.7);
+    --hero-chip: rgba(32, 26, 36, 0.09);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: Roboto, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    color: var(--body);
+    background: #efecf4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  svg { display: block; }
+
+  /* Palco de pré-visualização */
+  .stage {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 26px 20px;
+    background:
+      radial-gradient(700px 420px at 15% 0%, rgba(103, 80, 164, 0.10), transparent 62%),
+      radial-gradient(700px 420px at 90% 100%, rgba(98, 91, 155, 0.08), transparent 62%),
+      #efecf4;
+  }
+  .preview-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 460px;
+    color: #494450;
+  }
+  .pn-dot {
+    width: 9px; height: 9px; border-radius: 999px;
+    background: #6750a4;
+    flex: 0 0 auto;
+  }
+  .preview-note strong { display: block; font-size: 14px; font-weight: 600; color: #201a24; }
+  .preview-note small { display: block; font-size: 12px; color: #716b78; margin-top: 1px; }
+  .theme-switch {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #e4e1e9;
+  }
+  .theme-switch button {
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    color: #716b78;
+  }
+  .theme-switch button.active { background: #6750a4; color: #ffffff; }
+
+  .device {
+    padding: 8px;
+    border-radius: 48px;
+    background: #29252e;
+  }
+  .phone {
+    position: relative;
+    width: 412px;
+    height: min(880px, calc(100dvh - 120px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 40px;
+    background: var(--canvas);
+    color: var(--body);
+  }
+
+  /* Barra de estado só para pré-visualização */
+  .statusbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 22px 2px;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .statusbar .sb-icons { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+
+  .screen {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 0 18px 24px;
+    scrollbar-width: none;
+  }
+  .screen::-webkit-scrollbar { width: 0; }
+
+  /* App bar */
+  .appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: 13px; font-weight: 600; letter-spacing: -0.01em;
+    flex: 0 0 auto;
+  }
+  .brand-name { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+  .brand-sub { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
+  .icon-btn {
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    color: var(--body);
+    font-size: 20px;
+    transition: background-color .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--brand-soft); color: var(--brand-ink); }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: 20px;
+    background: var(--brand);
+    color: var(--hero-ink);
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    top: -74px; right: -54px;
+    width: 184px; height: 184px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    bottom: -58px; left: -34px;
+    width: 132px; height: 132px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    position: relative; z-index: 1;
+    display: block;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.07em; text-transform: uppercase;
+    color: var(--hero-eyebrow);
+  }
+  .hero h1 {
+    position: relative; z-index: 1;
+    margin: 8px 0 0;
+    font-size: 27px; font-weight: 600;
+    line-height: 1.12; letter-spacing: -0.4px;
+  }
+  .hero p {
+    position: relative; z-index: 1;
+    margin: 8px 0 0;
+    max-width: 290px;
+    font-size: 13px; line-height: 1.5;
+    color: var(--hero-soft);
+  }
+  .hero-tags {
+    position: relative; z-index: 1;
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 16px;
+  }
+  .hero-tags span {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 11px;
+    border-radius: 999px;
+    background: var(--hero-chip);
+    color: var(--hero-ink);
+    font-size: 11px; font-weight: 500;
+  }
+  .hero-tags i { font-size: 13px; }
+
+  /* Formulário */
+  .form-head { margin: 24px 2px 16px; }
+  .form-head h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.3px; color: var(--ink); }
+  .form-head p { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+  .field { display: block; margin-bottom: 14px; }
+  .field-label {
+    display: block;
+    margin: 0 2px 7px;
+    font-size: 12px; font-weight: 600;
+    color: var(--body);
+  }
+  .control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--surface-muted);
+    border: 1px solid transparent;
+    transition: border-color .15s, background-color .15s;
+  }
+  .control:focus-within {
+    background: var(--surface);
+    border-color: var(--brand);
+  }
+  .control > .fa-solid {
+    position: absolute;
+    left: 16px;
+    font-size: 18px;
+    color: var(--subtle);
+    pointer-events: none;
+  }
+  .control input {
+    width: 100%;
+    height: 100%;
+    padding: 0 16px 0 46px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+    outline: none;
+  }
+  .control input::placeholder { color: var(--faint); }
+  .control.has-action input { padding-right: 56px; }
+  .control .action {
+    position: absolute;
+    right: 6px;
+    width: 44px; height: 44px;
+    display: grid; place-items: center;
+    border: 0; border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 18px;
+    transition: background-color .15s, color .15s;
+  }
+  .control .action:hover { background: var(--brand-soft); color: var(--brand-ink); }
+
+  .form-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 2px 18px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .form-meta i { font-size: 12px; color: var(--subtle); }
+
+  .btn-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    height: 52px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: 15px;
+    font-weight: 600;
+    transition: filter .15s, transform .1s;
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-primary:active { transform: scale(0.995); }
+  .btn-primary .fa-solid { font-size: 17px; }
+  .btn-primary .fa-spinner { display: none; }
+  .btn-primary.is-busy { pointer-events: none; opacity: 0.85; }
+  .btn-primary.is-busy .fa-spinner { display: inline-block; }
+  .btn-primary.is-busy .fa-arrow-right-to-bracket { display: none; }
+
+  .help-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 18px;
+    padding: 14px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .help-card > .fa-solid {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: 13px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 17px;
+    flex: 0 0 auto;
+  }
+  .help-card strong { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  .help-card p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+
+  .foot {
+    margin: 18px 0 0;
+    padding: 0 6px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--subtle);
+  }
+
+  /* Ecrã pequeno: app a sério, sem moldura */
+  @media (max-width: 560px) {
+    body { background: var(--canvas); }
+    .stage { padding: 0; display: block; min-height: 100dvh; background: var(--canvas); }
+    .preview-note { display: none; }
+    .device { padding: 0; border-radius: 0; background: none; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; }
+    .screen { padding-left: 18px; padding-right: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="preview-note">
+      <span class="pn-dot" aria-hidden="true"></span>
+      <div>
+        <strong>Kima RH — Entrar</strong>
+        <small>Redesign mobile · Material 3 flat</small>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Pré-visualizar tema">
+        <button type="button" data-theme="light" class="active">Claro</button>
+        <button type="button" data-theme="dark">Escuro</button>
+      </div>
+    </div>
+
+    <div class="device">
+      <div class="phone" id="phone">
+        <div class="statusbar" aria-hidden="true">
+          <span>09:41</span>
+          <span class="sb-icons">
+            <i class="fa-solid fa-signal"></i>
+            <i class="fa-solid fa-wifi"></i>
+            <i class="fa-solid fa-battery-full"></i>
+          </span>
+        </div>
+
+        <main class="screen">
+          <header class="appbar">
+            <div class="brand">
+              <div class="brand-mark">RH</div>
+              <div>
+                <p class="brand-name">Kima RH</p>
+                <p class="brand-sub">App do colaborador</p>
+              </div>
+            </div>
+            <button type="button" class="icon-btn" aria-label="Ajuda">
+              <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+            </button>
+          </header>
+
+          <section class="hero">
+            <span class="hero-eyebrow">Portal do colaborador</span>
+            <h1>O seu dia,<br />num só lugar.</h1>
+            <p>Registe o ponto, peça férias e consulte os recibos — os dados que o RH vê.</p>
+            <div class="hero-tags" aria-hidden="true">
+              <span><i class="fa-solid fa-clock"></i>Ponto</span>
+              <span><i class="fa-solid fa-calendar-days"></i>Férias</span>
+              <span><i class="fa-solid fa-wallet"></i>Recibos</span>
+            </div>
+          </section>
+
+          <div class="form-head">
+            <h2>Entrar</h2>
+            <p>Use as credenciais que o RH criou para si.</p>
+          </div>
+
+          <form id="loginForm" novalidate>
+            <label class="field" for="email">
+              <span class="field-label">E-mail</span>
+              <span class="control">
+                <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="nome@empresa.com" />
+              </span>
+            </label>
+
+            <label class="field" for="password">
+              <span class="field-label">Palavra-passe</span>
+              <span class="control has-action">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+                <button type="button" class="action" id="togglePassword" aria-label="Mostrar palavra-passe" aria-pressed="false">
+                  <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                </button>
+              </span>
+            </label>
+
+            <p class="form-meta">
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+              O acesso é só seu. O RH nunca vê a sua palavra-passe.
+            </p>
+
+            <button type="submit" class="btn-primary" id="submitBtn">
+              <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+              <span id="submitLabel">Entrar</span>
+              <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>
+            </button>
+          </form>
+
+          <div class="help-card">
+            <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+            <div>
+              <strong>Ainda não tem acesso?</strong>
+              <p>Peça ao RH para criar as suas credenciais de colaborador.</p>
+            </div>
+          </div>
+
+          <p class="foot">Esqueceu-se da palavra-passe? O RH pode redefini-la por si.</p>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const phone = document.getElementById('phone');
+    const themeButtons = document.querySelectorAll('.theme-switch button');
+
+    const setTheme = (theme) => {
+      const isDark = theme === 'dark';
+      phone.classList.toggle('dark', isDark);
+      themeButtons.forEach((item) =>
+        item.classList.toggle('active', item.dataset.theme === theme)
+      );
+    };
+
+    themeButtons.forEach((button) => {
+      button.addEventListener('click', () => setTheme(button.dataset.theme));
+    });
+
+    // Permite pré-visualizar diretamente: ?theme=dark
+    setTheme(new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light');
+
+    const password = document.getElementById('password');
+    const toggle = document.getElementById('togglePassword');
+
+    toggle.addEventListener('click', () => {
+      const show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.setAttribute('aria-label', show ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe');
+      toggle.innerHTML = `<i class="fa-solid ${show ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i>`;
+    });
+
+    // Simulação visual do estado "a entrar" — sem navegação.
+    const form = document.getElementById('loginForm');
+    const submit = document.getElementById('submitBtn');
+    const submitLabel = document.getElementById('submitLabel');
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submit.classList.add('is-busy');
+      submitLabel.textContent = 'A entrar…';
+      window.setTimeout(() => {
+        submit.classList.remove('is-busy');
+        submitLabel.textContent = 'Entrar';
+      }, 1400);
+    });
+  </script>
+</body>
+</html>

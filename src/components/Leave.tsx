@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { CalendarDays, Check, CheckCircle2, Clock, Download, Paperclip, Pencil, Plus, Search, Trash2, X, XCircle } from 'lucide-react';
 import { LEAVE_TYPES } from '../mockData';
@@ -265,13 +266,7 @@ export default function Leave() {
     status: 'Aprovada' | 'Rejeitada';
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const visibleRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -329,11 +324,11 @@ export default function Leave() {
     const result = editing ? updateLeave(editing.id, data) : addLeave(data);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar o pedido.');
+      toast(result.error ?? 'Não foi possível guardar o pedido.');
       return;
     }
 
-    setToast(editing ? 'Pedido atualizado com sucesso.' : 'Pedido criado com sucesso.');
+    toast(editing ? 'Pedido atualizado com sucesso.' : 'Pedido criado com sucesso.');
     closeForm();
   };
 
@@ -348,11 +343,11 @@ export default function Leave() {
     const result = decideLeave(decision.request.id, decision.status, decisionNote);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível atualizar o pedido.');
+      toast(result.error ?? 'Não foi possível atualizar o pedido.');
       return;
     }
 
-    setToast(
+    toast(
       decision.status === 'Aprovada'
         ? `Pedido de ${decision.request.employee} aprovado. A frequência foi atualizada.`
         : `Pedido de ${decision.request.employee} rejeitado.`
@@ -364,7 +359,7 @@ export default function Leave() {
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deleteLeave(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `Pedido de ${deleteTarget.employee} eliminado.`
         : result.error ?? 'Não foi possível eliminar o pedido.'
@@ -374,7 +369,7 @@ export default function Leave() {
 
   const exportVisible = () => {
     if (visibleRequests.length === 0) {
-      setToast('Não há pedidos para exportar.');
+      toast('Não há pedidos para exportar.');
       return;
     }
 
@@ -391,7 +386,7 @@ export default function Leave() {
       { header: 'Anexo', value: (request) => request.attachmentName },
       { header: 'Nota de decisao', value: (request) => request.decisionNote ?? '' },
     ]);
-    setToast(`Exportados ${visibleRequests.length} pedido(s) em CSV.`);
+    toast(`Exportados ${visibleRequests.length} pedido(s) em CSV.`);
   };
 
   const clearFilters = () => {
@@ -742,17 +737,6 @@ export default function Leave() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

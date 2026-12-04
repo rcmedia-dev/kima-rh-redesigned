@@ -1,84 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Banknote,
   Bell,
   Calendar,
-  Check,
-  Clock,
   ClipboardCheck,
   LogOut,
+  Megaphone,
   Settings as SettingsIcon,
   User,
   UserPlus,
 } from 'lucide-react';
-import { CURRENT_PERIOD } from '../mockData';
-import type { ActivityEntry } from '../mockData';
-import { formatDateRange } from '../lib/dates';
+import { toast } from 'sonner';
 import { cn } from '../lib/utils';
-import { useHr } from '../store/hr';
+import { useNotifications } from '../lib/notifications';
+import type { NotificationKind } from '../lib/notifications';
 import { DsAvatar, DsCard } from './ds';
 
-interface Notification {
-  id: string;
-  title: string;
-  description: string;
-  time: string;
-  unread: boolean;
-  icon: React.ElementType;
-  tab: string;
-}
+const NOTIFICATION_ICONS: Record<NotificationKind, React.ElementType> = {
+  attendance: ClipboardCheck,
+  leave: Calendar,
+  payroll: Banknote,
+  activity: UserPlus,
+};
+
+const ACTIVITY_ICON_OVERRIDES: Partial<Record<string, React.ElementType>> = {
+  Evento: Calendar,
+  Comunicado: Megaphone,
+  Configurações: SettingsIcon,
+  Folha: Banknote,
+  Frequência: ClipboardCheck,
+  Licença: Calendar,
+  Organização: UserPlus,
+  Colaborador: UserPlus,
+};
 
 interface User {
   email: string;
   name: string;
   role: 'admin' | 'employee';
 }
-
-const ACTIVITY_TITLES: Record<ActivityEntry['kind'], string> = {
-  employee: 'Colaborador',
-  leave: 'Licença',
-  attendance: 'Frequência',
-  payroll: 'Folha',
-  org: 'Organização',
-  event: 'Evento',
-  settings: 'Configurações',
-};
-
-const ACTIVITY_ICONS: Record<ActivityEntry['kind'], React.ElementType> = {
-  employee: UserPlus,
-  leave: Calendar,
-  attendance: ClipboardCheck,
-  payroll: Banknote,
-  org: UserPlus,
-  event: Calendar,
-  settings: SettingsIcon,
-};
-
-const ACTIVITY_TABS: Record<ActivityEntry['kind'], string> = {
-  employee: 'employees',
-  leave: 'leave',
-  attendance: 'attendance',
-  payroll: 'payroll',
-  org: 'departments',
-  event: 'events-schedule',
-  settings: 'settings',
-};
-
-const relativeTime = (iso: string) => {
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return '—';
-
-  const minutes = Math.floor((Date.now() - then) / 60000);
-  if (minutes < 1) return 'agora';
-  if (minutes < 60) return `há ${minutes} min`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `há ${hours} h`;
-
-  const days = Math.floor(hours / 24);
-  return `há ${days} dia${days === 1 ? '' : 's'}`;
-};
-
 
 interface HeaderProps {
   onNavigate: (tab: string) => void;
@@ -88,104 +48,11 @@ interface HeaderProps {
 }
 
 export default function Header({ onNavigate, title, user, onLogout }: HeaderProps) {
-  const { attendance, leaveRequests, payroll, activity } = useHr();
+  const { items: notifications, unreadCount, isUnread, markAllRead, dismiss } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const [read, setRead] = useState<string[]>([]);
-  const [toast, setToast] = useState<string | null>(null);
-
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
-
-  // Notificações derivadas do domínio: nada aqui é inventado.
-  const notifications = useMemo<Notification[]>(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    const items: Notification[] = [];
-
-    attendance
-      .filter(
-        (record) =>
-          record.date === today && (record.status === 'Atraso' || record.status === 'Ausente')
-      )
-      .slice(0, 2)
-      .forEach((record) => {
-        items.push({
-          id: `attendance-${record.id}`,
-          title: record.status === 'Atraso' ? 'Atraso registado' : 'Ausência registada',
-          description:
-            record.status === 'Atraso'
-              ? `${record.employee} entrou às ${record.entry} (${record.department}).`
-              : `${record.employee} está ausente hoje (${record.department}).`,
-          time: 'hoje',
-          unread: true,
-          icon: Clock,
-          tab: 'attendance',
-        });
-      });
-
-    leaveRequests
-      .filter((request) => request.status === 'Pendente')
-      .slice(0, 3)
-      .forEach((request) => {
-        items.push({
-          id: `leave-${request.id}`,
-          title: 'Pedido de licença pendente',
-          description: `${request.employee} — ${request.type} · ${formatDateRange(
-            request.startDate,
-            request.endDate
-          )}.`,
-          time: 'aguarda decisão',
-          unread: true,
-          icon: Calendar,
-          tab: 'leave',
-        });
-      });
-
-    payroll
-      .filter(
-        (entry) =>
-          entry.period === CURRENT_PERIOD &&
-          (entry.status === 'Rascunho' || entry.status === 'Em revisão')
-      )
-      .slice(0, 2)
-      .forEach((entry) => {
-        items.push({
-          id: `payroll-${entry.id}`,
-          title: 'Folha por processar',
-          description: `${entry.employee} ainda não foi processado em ${entry.period}.`,
-          time: 'por processar',
-          unread: false,
-          icon: Banknote,
-          tab: 'payroll',
-        });
-      });
-
-    activity
-      .filter((entry) =>
-        ['employee', 'org', 'event', 'settings'].includes(entry.kind)
-      )
-      .slice(0, 2)
-      .forEach((entry) => {
-        items.push({
-          id: `activity-${entry.id}`,
-          title: ACTIVITY_TITLES[entry.kind],
-          description: `${entry.actor} ${entry.message}`,
-          time: relativeTime(entry.at),
-          unread: false,
-          icon: ACTIVITY_ICONS[entry.kind],
-          tab: ACTIVITY_TABS[entry.kind],
-        });
-      });
-
-    return items;
-  }, [attendance, leaveRequests, payroll, activity]);
-
-  const visibleNotifications = notifications.filter((item) => !dismissed.includes(item.id));
-  const unreadCount = visibleNotifications.filter(
-    (item) => item.unread && !read.includes(item.id)
-  ).length;
-
 
   useEffect(() => {
     if (!notifOpen && !userOpen) return;
@@ -215,18 +82,8 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
     };
   }, [notifOpen, userOpen]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
-  const markAllRead = () => {
-    setRead((prev) => Array.from(new Set([...prev, ...visibleNotifications.map((item) => item.id)])));
-  };
-
   const dismissNotification = (id: string) => {
-    setDismissed((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    dismiss(id);
   };
 
   const handleLogout = () => {
@@ -234,7 +91,7 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
     if (onLogout) {
       onLogout();
     } else {
-      setToast('Sessão terminada com sucesso.');
+      toast('Sessão terminada com sucesso.');
     }
   };
 
@@ -289,15 +146,19 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
                     </div>
 
                     <div className="max-h-[360px] overflow-y-auto">
-                      {visibleNotifications.length === 0 ? (
+                      {notifications.length === 0 ? (
                         <div className="px-4 py-10 text-center">
                           <p className="text-ds-label text-ds-muted">Sem notificações.</p>
                         </div>
                       ) : (
                         <div>
-                          {visibleNotifications.map((notification) => {
-                            const Icon = notification.icon;
-                            const isUnread = notification.unread && !read.includes(notification.id);
+                          {notifications.map((notification) => {
+                            const Icon =
+                              notification.kind === 'activity'
+                                ? (ACTIVITY_ICON_OVERRIDES[notification.title] ??
+                                  NOTIFICATION_ICONS.activity)
+                                : NOTIFICATION_ICONS[notification.kind];
+                            const unread = isUnread(notification.id);
                             return (
                               <div
                                 key={notification.id}
@@ -319,7 +180,7 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
                                 <div
                                   className={cn(
                                     'mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-ds-sm',
-                                    isUnread
+                                    unread
                                       ? 'bg-ds-brand-soft text-ds-brand-ink'
                                       : 'bg-ds-surface-muted text-ds-muted'
                                   )}
@@ -331,7 +192,7 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
                                     <p className="text-ds-label font-semibold text-ds-ink">
                                       {notification.title}
                                     </p>
-                                    {isUnread && (
+                                    {unread && (
                                       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ds-brand" />
                                     )}
                                   </div>
@@ -428,16 +289,6 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
         </div>
       </header>
 
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </>
   );
 }

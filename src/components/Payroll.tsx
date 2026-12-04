@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import {
   Banknote,
@@ -21,7 +22,7 @@ import {
   payrollNet,
 } from '../mockData';
 import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
-import { csvFilename, exportCsv } from '../lib/csv';
+import { exportExcel } from '../lib/excel';
 import { formatPeriod } from '../lib/dates';
 import { formatMoney, parseMoney } from '../lib/money';
 import { useHr } from '../store/hr';
@@ -329,13 +330,7 @@ export default function Payroll() {
   const [statusFilter, setStatusFilter] = useState('');
   const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
   const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const periodEntries = useMemo(
     () => entries.filter((entry) => entry.period === periodFilter),
@@ -374,7 +369,7 @@ export default function Payroll() {
 
   const openEdit = (entry: PayrollEntry) => {
     if (!isPayrollEditable(entry.status)) {
-      setToast(`Lançamentos em estado "${entry.status}" são imutáveis.`);
+      toast(`Lançamentos em estado "${entry.status}" são imutáveis.`);
       return;
     }
     setEditing(entry);
@@ -384,7 +379,7 @@ export default function Payroll() {
 
   const requestDelete = (entry: PayrollEntry) => {
     if (!isPayrollEditable(entry.status)) {
-      setToast(`Não é possível eliminar um lançamento em estado "${entry.status}".`);
+      toast(`Não é possível eliminar um lançamento em estado "${entry.status}".`);
       return;
     }
     setDeleteTarget(entry);
@@ -416,22 +411,22 @@ export default function Payroll() {
     const result = editing ? updatePayrollEntry(editing.id, draft) : addPayrollEntry(draft);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar o lançamento.');
+      toast(result.error ?? 'Não foi possível guardar o lançamento.');
       return;
     }
 
-    setToast(editing ? 'Lançamento atualizado com sucesso.' : 'Lançamento criado com sucesso.');
+    toast(editing ? 'Lançamento atualizado com sucesso.' : 'Lançamento criado com sucesso.');
     closeForm();
   };
 
   const runGeneration = () => {
     const result = generatePayroll(periodFilter);
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível gerar a folha.');
+      toast(result.error ?? 'Não foi possível gerar a folha.');
       return;
     }
 
-    setToast(
+    toast(
       result.created > 0
         ? `${result.created} rascunho(s) gerados para ${formatPeriod(periodFilter)}.`
         : result.error ?? 'Nada a gerar neste período.'
@@ -443,39 +438,55 @@ export default function Payroll() {
     if (!next) return;
 
     const result = setPayrollStatus(entry.id, next);
-    setToast(
+    toast(
       result.ok
         ? `${entry.employee}: ${entry.status} → ${next}.`
         : result.error ?? 'Não foi possível alterar o estado.'
     );
   };
 
-  const exportVisible = () => {
+  const exportVisible = async () => {
     if (visibleEntries.length === 0) {
-      setToast('Não há lançamentos para exportar.');
+      toast('Não há lançamentos para exportar.');
       return;
     }
 
-    exportCsv(csvFilename(`folha-${periodFilter}`), visibleEntries, [
-      { header: 'Colaborador', value: (entry) => entry.employee },
-      { header: 'Cargo', value: (entry) => entry.role },
-      { header: 'Departamento', value: (entry) => entry.department },
-      { header: 'Periodo', value: (entry) => entry.period },
-      { header: 'Salario base (AOA)', value: (entry) => entry.salary },
-      { header: 'Subsídios (AOA)', value: (entry) => entry.allowances },
-      { header: 'Horas extra (AOA)', value: (entry) => entry.overtime },
-      { header: 'Descontos (AOA)', value: (entry) => entry.deductions },
-      { header: 'Faltas (AOA)', value: (entry) => entry.absenceDeductions },
-      { header: 'Liquido (AOA)', value: (entry) => payrollNet(entry) },
-      { header: 'Estado', value: (entry) => entry.status },
-    ]);
-    setToast(`Exportados ${visibleEntries.length} lançamento(s) em CSV.`);
+    try {
+      const saved = await exportExcel({
+        filename: `kima-folha-${periodFilter}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+        sheetName: `Folha ${formatPeriod(periodFilter)}`,
+        rows: visibleEntries,
+        columns: [
+          { header: 'Colaborador', width: 28, value: (entry) => entry.employee },
+          { header: 'Cargo', width: 24, value: (entry) => entry.role },
+          { header: 'Departamento', width: 22, value: (entry) => entry.department },
+          { header: 'Período', width: 12, value: (entry) => entry.period },
+          { header: 'Salário base (AOA)', width: 20, value: (entry) => entry.salary },
+          { header: 'Subsídios (AOA)', width: 18, value: (entry) => entry.allowances },
+          { header: 'Horas extra (AOA)', width: 18, value: (entry) => entry.overtime },
+          { header: 'Descontos (AOA)', width: 18, value: (entry) => entry.deductions },
+          { header: 'Faltas (AOA)', width: 16, value: (entry) => entry.absenceDeductions },
+          { header: 'Líquido (AOA)', width: 18, value: (entry) => payrollNet(entry) },
+          { header: 'Estado', width: 14, value: (entry) => entry.status },
+        ],
+      });
+
+      if (saved) {
+        toast(`Exportados ${visibleEntries.length} lançamento(s) para Excel.`);
+      }
+    } catch (error) {
+      toast(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível exportar a folha para Excel.'
+      );
+    }
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deletePayrollEntry(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `Lançamento de ${deleteTarget.employee} eliminado.`
         : result.error ?? 'Não foi possível eliminar o lançamento.'
@@ -764,17 +775,6 @@ export default function Payroll() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

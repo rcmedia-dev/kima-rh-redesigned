@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { CalendarDays, Check, CheckCircle2, Clock, Download, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { EVENT_TYPES } from '../mockData';
@@ -7,6 +8,7 @@ import { csvFilename, exportCsv } from '../lib/csv';
 import { formatDateHuman } from '../lib/dates';
 import { cn } from '../lib/utils';
 import { useHr } from '../store/hr';
+import { Circulars } from './Circulars';
 import {
   DsBadge,
   DsButton,
@@ -331,19 +333,14 @@ function EventForm({ event, onSubmit, onCancel }: EventFormProps) {
 
 export default function Events() {
   const { events, addEvent, updateEvent, deleteEvent } = useHr();
+  const [section, setSection] = useState<'events' | 'circulars'>('events');
   const [view, setView] = useState<'list' | 'form'>('list');
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<CalendarEvent | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const visibleEvents = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -411,18 +408,18 @@ export default function Events() {
     const result = editing ? updateEvent(editing.id, data) : addEvent(data);
 
     if (!result.ok) {
-      setToast(result.error ?? 'Não foi possível guardar o evento.');
+      toast(result.error ?? 'Não foi possível guardar o evento.');
       return;
     }
 
-    setToast(editing ? 'Evento atualizado com sucesso.' : 'Evento criado com sucesso.');
+    toast(editing ? 'Evento atualizado com sucesso.' : 'Evento criado com sucesso.');
     closeForm();
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deleteEvent(deleteTarget.id);
-    setToast(
+    toast(
       result.ok
         ? `${deleteTarget.title} foi eliminado.`
         : result.error ?? 'Não foi possível eliminar o evento.'
@@ -432,7 +429,7 @@ export default function Events() {
 
   const exportVisible = () => {
     if (visibleEvents.length === 0) {
-      setToast('Não há eventos para exportar.');
+      toast('Não há eventos para exportar.');
       return;
     }
 
@@ -447,7 +444,7 @@ export default function Events() {
       { header: 'Participantes', value: (event) => event.participants },
       { header: 'Estado', value: (event) => event.status },
     ]);
-    setToast(`Exportados ${visibleEvents.length} evento(s) em CSV.`);
+    toast(`Exportados ${visibleEvents.length} evento(s) em CSV.`);
   };
 
   const clearFilters = () => {
@@ -455,6 +452,10 @@ export default function Events() {
     setTypeFilter('');
     setStatusFilter('');
   };
+
+  if (section === 'circulars') {
+    return <Circulars onBackToEvents={() => setSection('events')} />;
+  }
 
   if (view === 'form') {
     return (
@@ -465,6 +466,20 @@ export default function Events() {
             editing
               ? `Atualize a informação de ${editing.title}.`
               : 'Defina o tipo, a data, o horário e os responsáveis.'
+          }
+          actions={
+            <DsSegmented
+              name="eventos-secao"
+              value="events"
+              options={[
+                { value: 'events', label: 'Eventos' },
+                { value: 'circulars', label: 'Comunicados' },
+              ]}
+              onChange={(value) => {
+                if (value === 'circulars') setSection('circulars');
+              }}
+              ariaLabel="Secção de eventos e comunicados"
+            />
           }
         />
         <EventForm event={editing} onSubmit={saveEvent} onCancel={closeForm} />
@@ -479,6 +494,18 @@ export default function Events() {
         description="Planeie formações, reuniões, entrevistas e eventos internos da empresa."
         actions={
           <>
+            <DsSegmented
+              name="eventos-secao"
+              value="events"
+              options={[
+                { value: 'events', label: 'Eventos' },
+                { value: 'circulars', label: 'Comunicados' },
+              ]}
+              onChange={(value) => {
+                if (value === 'circulars') setSection('circulars');
+              }}
+              ariaLabel="Secção de eventos e comunicados"
+            />
             <DsButton variant="secondary" size="md" onClick={exportVisible}>
               <Download className="h-4 w-4" />
               Exportar
@@ -687,17 +714,6 @@ export default function Events() {
           </>
         }
       />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[80] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-[#0f172a] px-4 py-2.5 text-ds-sm font-medium text-white"
-        >
-          <Check className="h-3.5 w-3.5 text-emerald-300" />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

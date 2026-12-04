@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { toast } from 'sonner';
 import { Building2, Info, Lock, Upload, Check, CalendarDays, Database } from 'lucide-react';
 import { cn } from '../lib/utils';
 import type { CompanySettings } from '../mockData';
@@ -47,39 +48,6 @@ const SIZE_OPTIONS = [
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LOGO_BYTES = 1024 * 1024;
-
-/* ── Toast ── */
-function Toast({
-  message,
-  tone,
-  onDone,
-}: {
-  message: string;
-  tone: 'success' | 'info';
-  onDone: () => void;
-}) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ds-ink px-4 py-2.5 text-ds-sm font-medium text-white shadow-lg"
-    >
-      {tone === 'success' ? (
-        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-      ) : (
-        <Info className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-      )}
-      {message}
-      <button
-        type="button"
-        onClick={onDone}
-        className="ml-1 text-ds-xs font-semibold text-white/70 hover:text-white"
-      >
-        Fechar
-      </button>
-    </div>
-  );
-}
 
 /* ── Empresa panel ── */
 interface EmpresaForm {
@@ -610,11 +578,9 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
 /* ── Main component ── */
 export default function Settings() {
   const [active, setActive] = useState<Panel>('empresa');
-  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'info' } | null>(null);
-
   function showToast(message: string, tone: 'success' | 'info') {
-    setToast({ message, tone });
-    window.setTimeout(() => setToast(null), 3200);
+    if (tone === 'success') toast.success(message);
+    else toast.info(message);
   }
 
   return (
@@ -663,8 +629,6 @@ export default function Settings() {
           {active === 'senha'     && <PanelSenha   onSave={showToast} />}
         </div>
       </div>
-
-      {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
     </div>
   );
 }

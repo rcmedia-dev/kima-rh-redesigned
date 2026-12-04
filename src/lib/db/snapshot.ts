@@ -2,6 +2,7 @@ import {
   CURRENT_PERIOD,
   DEFAULT_SETTINGS,
   MOCK_ATTENDANCE,
+  MOCK_CIRCULARS,
   MOCK_DEPARTMENTS,
   MOCK_EMPLOYEES,
   MOCK_EVENTS,
@@ -15,6 +16,7 @@ import type {
   ActivityEntry,
   AttendanceRecord,
   CalendarEvent,
+  Circular,
   CompanySettings,
   Department,
   Employee,
@@ -35,7 +37,7 @@ import { getActiveTenant, LEGACY_SNAPSHOT_KEY, snapshotKeyFor } from '../tenant'
  * é persistido em localStorage e espelhado no SQLite (funcionários e folha).
  * A versão permite migrar snapshots de esquemas antigos sem perder dados.
  */
-export const SNAPSHOT_VERSION = 5;
+export const SNAPSHOT_VERSION = 7;
 
 /** Dados legais da empresa, usados para arrancar um tenant novo. */
 export interface SnapshotCompany {
@@ -56,6 +58,7 @@ export interface DomainSnapshot {
   shifts: Shift[];
   shiftAssignments: ShiftAssignment[];
   events: CalendarEvent[];
+  circulars: Circular[];
   departments: Department[];
   roles: Role[];
   settings: CompanySettings;
@@ -100,6 +103,11 @@ export function seedSnapshot(): DomainSnapshot {
     shifts: MOCK_SHIFTS.map((shift) => ({ ...shift, employeeIds: [...shift.employeeIds] })),
     shiftAssignments: [],
     events: MOCK_EVENTS.map((event) => ({ ...event, participantIds: [...event.participantIds] })),
+    circulars: MOCK_CIRCULARS.map((circular) => ({
+      ...circular,
+      audienceDepartments: [...circular.audienceDepartments],
+      audienceEmployeeIds: [...circular.audienceEmployeeIds],
+    })),
     departments: MOCK_DEPARTMENTS.map((department) => ({ ...department })),
     roles: MOCK_ROLES.map((role) => ({ ...role })),
     settings: { ...DEFAULT_SETTINGS },
@@ -121,6 +129,7 @@ export function emptySnapshot(company?: SnapshotCompany): DomainSnapshot {
     shifts: [],
     shiftAssignments: [],
     events: [],
+    circulars: [],
     departments: [],
     roles: [],
     settings: {
@@ -226,6 +235,10 @@ function normalizeSnapshot(parsed: Record<string, unknown>): DomainSnapshot | nu
     ? (parsed.shiftAssignments as ShiftAssignment[])
     : [];
 
+  const circulars = Array.isArray(parsed.circulars)
+    ? (parsed.circulars as Circular[])
+    : [];
+
   return {
     version: SNAPSHOT_VERSION,
     employees,
@@ -235,6 +248,7 @@ function normalizeSnapshot(parsed: Record<string, unknown>): DomainSnapshot | nu
     shifts,
     shiftAssignments,
     events: parsed.events as CalendarEvent[],
+    circulars,
     departments: parsed.departments as Department[],
     roles: parsed.roles as Role[],
     settings: {
@@ -284,7 +298,13 @@ export function readSnapshot(tenantId: string = getActiveTenant()): DomainSnapsh
 
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
-    if (parsed.version !== 4 && parsed.version !== SNAPSHOT_VERSION) return null;
+    if (
+      parsed.version !== 4 &&
+      parsed.version !== 5 &&
+      parsed.version !== 6 &&
+      parsed.version !== SNAPSHOT_VERSION
+    )
+      return null;
 
     return normalizeSnapshot(parsed);
   } catch (error) {

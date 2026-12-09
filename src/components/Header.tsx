@@ -14,6 +14,10 @@ import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 import { useNotifications } from '../lib/notifications';
 import type { NotificationKind } from '../lib/notifications';
+import { mediaSrc } from '../lib/media';
+import { useHr } from '../store/hr';
+import { useSyncStatus } from '../store/useSyncStatus';
+import type { SyncState } from '../store/useSyncStatus';
 import { DsAvatar, DsCard } from './ds';
 
 const NOTIFICATION_ICONS: Record<NotificationKind, React.ElementType> = {
@@ -34,6 +38,56 @@ const ACTIVITY_ICON_OVERRIDES: Partial<Record<string, React.ElementType>> = {
   Colaborador: UserPlus,
 };
 
+const SYNC_LABELS: Record<SyncState, string> = {
+  disabled: 'Local',
+  idle: 'A ligar…',
+  syncing: 'A sincronizar',
+  synced: 'Sincronizado',
+  error: 'Sem ligação',
+};
+
+const SYNC_DOTS: Record<SyncState, string> = {
+  disabled: 'bg-ds-subtle',
+  idle: 'bg-ds-warning',
+  syncing: 'bg-ds-brand animate-pulse',
+  synced: 'bg-ds-success',
+  error: 'bg-ds-danger',
+};
+
+/** Indicador do estado da sincronização com o Appwrite. */
+function SyncIndicator() {
+  const { state, lastSuccessAt, lastError } = useSyncStatus();
+
+  const time = lastSuccessAt
+    ? new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit' }).format(
+        new Date(lastSuccessAt)
+      )
+    : null;
+
+  const detail =
+    state === 'disabled'
+      ? 'Appwrite não configurado — os dados ficam apenas neste dispositivo.'
+      : state === 'syncing'
+        ? 'A enviar e receber alterações do servidor…'
+        : state === 'error'
+          ? `Sem ligação ao servidor.${lastError ? ` ${lastError}` : ''}`
+          : state === 'synced'
+            ? `Sincronizado${time ? ` às ${time}` : ''}.`
+            : 'A ligar ao servidor…';
+
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      title={detail}
+      className="hidden items-center gap-1.5 rounded-full border border-ds-line-soft bg-ds-surface-muted px-2.5 py-1 text-ds-xs font-semibold text-ds-muted sm:flex"
+    >
+      <span className={cn('h-1.5 w-1.5 rounded-full', SYNC_DOTS[state])} />
+      {SYNC_LABELS[state]}
+    </span>
+  );
+}
+
 interface User {
   email: string;
   name: string;
@@ -49,6 +103,8 @@ interface HeaderProps {
 
 export default function Header({ onNavigate, title, user, onLogout }: HeaderProps) {
   const { items: notifications, unreadCount, isUnread, markAllRead, dismiss } = useNotifications();
+  const { settings } = useHr();
+  const logoSrc = mediaSrc(settings.logoUrl);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -100,12 +156,21 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
       <header className="sticky top-0 z-40 border-b border-ds-line bg-ds-surface">
         <div className="flex h-16 items-center justify-between gap-4 px-4 lg:px-7">
           <div className="flex min-w-0 items-center gap-2 text-ds-sm">
-            <span className="font-semibold text-ds-muted">Kima RH</span>
+            {logoSrc && (
+              <img
+                src={logoSrc}
+                alt={settings.name}
+                className="h-6 w-6 shrink-0 rounded object-contain"
+              />
+            )}
+            <span className="truncate font-semibold text-ds-muted">{settings.name || 'Kima RH'}</span>
             <span className="text-ds-subtle">/</span>
             <span className="truncate font-semibold text-ds-ink">{title}</span>
           </div>
 
           <div className="flex items-center gap-2">
+            <SyncIndicator />
+
             {/* Notificações */}
             <div className="relative" ref={notifRef}>
               <button

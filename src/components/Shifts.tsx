@@ -2,12 +2,23 @@ import { toast } from 'sonner';
 import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
 import { Check, Clock, Download, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
-import { SHIFT_DAYS, SHIFT_TIMES, shiftDefaults } from '../mockData';
-import type { Shift } from '../mockData';
+import {
+  COMPANY_WIDE_DEPARTMENT,
+  SHIFT_DAYS,
+  SHIFT_TIMES,
+  shiftDefaults,
+} from '../mockData';
+import type { Employee, Shift } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
 import { formatDateShort, weekdayLabel } from '../lib/dates';
 import { cn } from '../lib/utils';
 import { useHr } from '../store/hr';
+import {
+  isCompanyWideShift,
+  shiftHours,
+  shiftRequiredHeadcount,
+  shiftScopeEmployees,
+} from '../lib/shifts';
 import {
   DsBadge,
   DsButton,
@@ -32,6 +43,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 interface FormValues {
   name: string;
   department: string;
+  coverage: 'count' | 'company';
   shift: Shift['shift'];
   days: string[];
   employeeIds: string[];
@@ -48,22 +60,27 @@ type FormErrors = Partial<
   Record<'name' | 'department' | 'days' | 'startTime' | 'endTime' | 'requiredHeadcount', string>
 >;
 
-const toFormValues = (shift: Shift | null): FormValues => {
+const toFormValues = (shift: Shift | null, employees: Employee[]): FormValues => {
   const defaults = shiftDefaults(shift?.shift ?? 'Manhã');
+  const activeEmployees = employees.filter((employee) => employee.status === 'Ativo');
+  const companyWide = shift ? isCompanyWideShift(shift) : true;
 
   return {
-    name: shift?.name ?? '',
-    department: shift?.department ?? '',
+    name: shift?.name ?? 'Escala Normal',
+    department: shift?.department ?? COMPANY_WIDE_DEPARTMENT,
+    coverage: companyWide ? 'company' : 'count',
     shift: shift?.shift ?? 'Manhã',
     days: shift?.days ?? ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'],
-    employeeIds: shift?.employeeIds ?? [],
+    employeeIds: shift?.employeeIds ?? activeEmployees.map((employee) => employee.id),
     notes: shift?.notes ?? '',
     active: shift ? shift.status === 'Ativa' : true,
     startTime: shift?.startTime ?? defaults.startTime,
     endTime: shift?.endTime ?? defaults.endTime,
     breakMinutes: String(shift?.breakMinutes ?? defaults.breakMinutes),
     toleranceMinutes: String(shift?.toleranceMinutes ?? defaults.toleranceMinutes),
-    requiredHeadcount: String(shift?.requiredHeadcount ?? 1),
+    requiredHeadcount: String(
+      shift?.requiredHeadcount ?? Math.max(1, activeEmployees.length)
+    ),
   };
 };
 
@@ -75,11 +92,76 @@ interface ShiftFormProps {
 
 function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
   const { employees, departments } = useHr();
-  const [values, setValues] = useState<FormValues>(() => toFormValues(shift));
+  const [values, setValues] = useState<FormValues>(() => toFormValues(shift, employees));
   const [errors, setErrors] = useState<FormErrors>({});
+
+  const activeEmployees = useMemo(
+    () => employees.filter((employee) => employee.status === 'Ativo'),
+    [employees]
+  );
+  const companyWide = values.coverage === 'company';
+  const teamCount = activeEmployees.filter(
+    (employee) => employee.department === values.department
+  ).length;
+  const hours = shiftHours({
+    startTime: values.startTime,
+    endTime: values.endTime,
+    breakMinutes: Math.max(0, Number(values.breakMinutes) || 0),
+    days: values.days,
+  });
+  const formatHours = (value: number) => Number(value.toFixed(2)).toString();
+  const departmentOptions = [
+    { value: COMPANY_WIDE_DEPARTMENT, label: COMPANY_WIDE_DEPARTMENT },
+    ...departments
+      .filter((department) => department.name !== COMPANY_WIDE_DEPARTMENT)
+      .map((department) => ({ value: department.name, label: department.name })),
+  ];
+  const teamOptions = departmentOptions.filter(
+    (option) => option.value !== COMPANY_WIDE_DEPARTMENT
+  );
 
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const changeDepartment = (value: string) => {
+    const company = value === COMPANY_WIDE_DEPARTMENT;
+    const teamIds = company
+      ? activeEmployees.map((employee) => employee.id)
+      : activeEmployees
+          .filter((employee) => employee.department === value)
+          .map((employee) => employee.id);
+
+    setValues((prev) => ({
+      ...prev,
+      department: value,
+      coverage: company ? 'company' : 'count',
+      employeeIds: teamIds,
+      requiredHeadcount: company
+        ? String(Math.max(1, activeEmployees.length))
+        : prev.requiredHeadcount,
+    }));
+  };
+
+  const changeCoverage = (next: 'count' | 'company') => {
+    if (next === 'company') {
+      setValues((prev) => ({
+        ...prev,
+        coverage: 'company',
+        department: COMPANY_WIDE_DEPARTMENT,
+        employeeIds: activeEmployees.map((employee) => employee.id),
+        requiredHeadcount: String(Math.max(1, activeEmployees.length)),
+      }));
+      return;
+    }
+
+    setValues((prev) => ({
+      ...prev,
+      coverage: 'count',
+      department: prev.department === COMPANY_WIDE_DEPARTMENT ? '' : prev.department,
+      employeeIds:
+        prev.department === COMPANY_WIDE_DEPARTMENT ? [] : prev.employeeIds,
+    }));
   };
 
   const changeShift = (next: Shift['shift']) => {
@@ -99,24 +181,20 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
     }));
   };
 
-  const toggleEmployee = (employeeId: string) => {
-    setValues((prev) => ({
-      ...prev,
-      employeeIds: prev.employeeIds.includes(employeeId)
-        ? prev.employeeIds.filter((item) => item !== employeeId)
-        : [...prev.employeeIds, employeeId],
-    }));
-  };
-
   const validate = (): FormErrors => {
     const next: FormErrors = {};
 
     if (values.name.trim().length < 3) next.name = 'Indique o nome da escala.';
-    if (!values.department) next.department = 'Selecione um departamento.';
+    if (!companyWide && !values.department) {
+      next.department = 'Selecione um departamento ou escolha «Toda a empresa».';
+    }
     if (values.days.length === 0) next.days = 'Selecione pelo menos um dia de trabalho.';
     if (!values.startTime) next.startTime = 'Indique a hora de início.';
     if (!values.endTime) next.endTime = 'Indique a hora de fim.';
-    if (Number(values.requiredHeadcount) < 1) {
+    if (values.startTime && values.endTime && hours.dailyMinutes <= 0) {
+      next.endTime = 'A duração do turno tem de ser superior à pausa.';
+    }
+    if (!companyWide && Number(values.requiredHeadcount) < 1) {
       next.requiredHeadcount = 'Indique pelo menos uma pessoa necessária.';
     }
 
@@ -156,14 +234,20 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
                 />
               </DsField>
 
-              <DsField label="Departamento" htmlFor="shift-department" required error={errors.department} hint="Área abrangida pela escala.">
+              <DsField
+                label="Departamento"
+                htmlFor="shift-department"
+                required={!companyWide}
+                error={errors.department}
+                hint="Área abrangida. Escolha «Toda a empresa» para abranger todo o quadro."
+              >
                 <DsSelect
                   id="shift-department"
                   value={values.department}
-                  onChange={(event) => update('department', event.target.value)}
+                  onChange={(event) => changeDepartment(event.target.value)}
                   invalid={Boolean(errors.department)}
                   placeholder="Selecionar departamento"
-                  options={departments.map((department) => ({ value: department.name, label: department.name }))}
+                  options={departmentOptions}
                 />
               </DsField>
 
@@ -225,20 +309,41 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
 
               <DsField
                 label="Pessoas necessárias por dia"
-                htmlFor="shift-requiredHeadcount"
                 required
                 error={errors.requiredHeadcount}
                 hint="Base da comparação entre cobertura necessária e alocada."
                 className="md:col-span-2"
               >
-                <DsInput
-                  id="shift-requiredHeadcount"
-                  type="number"
-                  min={1}
-                  value={values.requiredHeadcount}
-                  onChange={(event) => update('requiredHeadcount', event.target.value)}
-                  invalid={Boolean(errors.requiredHeadcount)}
-                />
+                <div className="space-y-3">
+                  <DsSegmented
+                    name="shift-coverage"
+                    value={values.coverage}
+                    onChange={(value) => changeCoverage(value as FormValues['coverage'])}
+                    options={[
+                      { value: 'count', label: 'Número de pessoas' },
+                      { value: 'company', label: 'Toda a empresa' },
+                    ]}
+                    ariaLabel="Cobertura necessária"
+                  />
+
+                  {companyWide ? (
+                    <p className="text-ds-sm text-ds-body">
+                      <strong className="text-ds-ink">{activeEmployees.length}</strong>{' '}
+                      colaborador(es) ativo(s). A cobertura acompanha automaticamente o quadro da
+                      empresa.
+                    </p>
+                  ) : (
+                    <DsInput
+                      id="shift-requiredHeadcount"
+                      type="number"
+                      min={1}
+                      value={values.requiredHeadcount}
+                      onChange={(event) => update('requiredHeadcount', event.target.value)}
+                      invalid={Boolean(errors.requiredHeadcount)}
+                      className="max-w-[180px]"
+                    />
+                  )}
+                </div>
               </DsField>
 
               <DsField label="Dias de trabalho" required error={errors.days} hint="Selecione pelo menos um dia." className="md:col-span-2">
@@ -278,40 +383,38 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
               </DsField>
 
               <DsField
-                label="Equipa do template"
-                optional
-                hint="Pessoas previstas em todos os dias de trabalho. O roster por dia é gerido na lista."
+                label="Equipa"
+                htmlFor={companyWide ? undefined : 'shift-team'}
+                required={!companyWide}
+                optional={companyWide}
+                error={errors.department}
+                hint={
+                  companyWide
+                    ? 'A escala abrange todos os colaboradores ativos da empresa.'
+                    : 'O template inclui os colaboradores ativos desta equipa. O roster por dia continua a ser gerido na lista.'
+                }
                 className="md:col-span-2"
               >
-                {employees.length === 0 ? (
-                  <p className="text-ds-sm text-ds-muted">Ainda não existem colaboradores.</p>
+                {companyWide ? (
+                  <p className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5 text-ds-label font-semibold text-ds-ink">
+                    Toda a empresa
+                  </p>
                 ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {employees.map((employee) => {
-                      const checked = values.employeeIds.includes(employee.id);
-
-                      return (
-                        <label key={employee.id} className="relative cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleEmployee(employee.id)}
-                            className="peer sr-only"
-                          />
-                          <span
-                            className={cn(
-                              'inline-flex h-[30px] items-center justify-center rounded-ds-sm border px-2.5 text-ds-sm font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ds-ring',
-                              checked
-                                ? 'border-ds-brand-tint bg-ds-brand-soft text-ds-brand-ink'
-                                : 'border-ds-line-strong bg-ds-surface text-ds-muted'
-                            )}
-                          >
-                            {employee.name}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <>
+                    <DsSelect
+                      id="shift-team"
+                      value={values.department}
+                      onChange={(event) => changeDepartment(event.target.value)}
+                      invalid={Boolean(errors.department)}
+                      placeholder="Selecionar equipa ou departamento"
+                      options={teamOptions}
+                    />
+                    <p className="mt-1.5 text-ds-xs text-ds-muted">
+                      {employees.length === 0
+                        ? 'Ainda não existem colaboradores. Pode criar a escala e alocar a equipa depois.'
+                        : `${teamCount} colaborador(es) ativo(s) desta equipa entram no template.`}
+                    </p>
+                  </>
                 )}
               </DsField>
 
@@ -325,6 +428,37 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
                 />
               </DsField>
             </div>
+          </section>
+
+          <section className="mt-6 border-t border-ds-line-soft pt-5">
+            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Impacto na folha</h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
+                <p className="text-ds-micro font-bold uppercase text-ds-muted">Jornada efetiva</p>
+                <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
+                  {formatHours(hours.dailyHours)} h/dia
+                </p>
+              </div>
+              <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
+                <p className="text-ds-micro font-bold uppercase text-ds-muted">Horário semanal</p>
+                <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
+                  {formatHours(hours.weeklyHours)} h/semana
+                </p>
+              </div>
+              <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
+                <p className="text-ds-micro font-bold uppercase text-ds-muted">Tolerância</p>
+                <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
+                  {Math.max(0, Number(values.toleranceMinutes) || 0)} min
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-ds-sm text-ds-body">
+              Salário/hora = salário mensal × 12 ÷ (52 ×{' '}
+              <strong className="text-ds-ink">{formatHours(hours.weeklyHours) || '0'}</strong>).
+              Faltas e atrasos são descontados ao minuto com esta base na folha.
+            </p>
           </section>
 
           <section className="mt-6 border-t border-ds-line-soft pt-5">
@@ -398,9 +532,12 @@ export default function Shifts() {
     return {
       total: shifts.length,
       active: active.length,
-      employees: active.reduce((sum, shift) => sum + shift.employees, 0),
+      employees: active.reduce(
+        (sum, shift) => sum + shiftScopeEmployees(shift, employees).length,
+        0
+      ),
     };
-  }, [shifts]);
+  }, [shifts, employees]);
 
   const rosterAssignments = useMemo(
     () =>
@@ -419,14 +556,19 @@ export default function Shifts() {
   );
 
   const rosterTemplate = useMemo(() => {
-    if (!rosterShift) return [];
-    return rosterShift.days.includes(weekdayLabel(rosterDate)) ? rosterShift.employeeIds : [];
-  }, [rosterShift, rosterDate]);
+    if (!rosterShift || !rosterShift.days.includes(weekdayLabel(rosterDate))) return [];
+    return shiftScopeEmployees(rosterShift, employees).map((employee) => employee.id);
+  }, [rosterShift, rosterDate, employees]);
 
   const coveredPeople = useMemo(() => {
     if (!rosterShift) return 0;
     return new Set([...rosterTemplate, ...rosterAssignments.map((item) => item.employeeId)]).size;
   }, [rosterShift, rosterTemplate, rosterAssignments]);
+
+  const rosterRequired = useMemo(
+    () => (rosterShift ? shiftRequiredHeadcount(rosterShift, employees) : 0),
+    [rosterShift, employees]
+  );
 
   const openCreate = () => {
     setEditing(null);
@@ -452,17 +594,27 @@ export default function Shifts() {
   };
 
   const saveShift = (values: FormValues) => {
+    const activeEmployees = employees.filter((employee) => employee.status === 'Ativo');
+    const companyWide = values.coverage === 'company';
+    const teamIds = companyWide
+      ? activeEmployees.map((employee) => employee.id)
+      : activeEmployees
+          .filter((employee) => employee.department === values.department)
+          .map((employee) => employee.id);
+
     const data = {
       name: values.name.trim(),
       shift: values.shift,
       days: SHIFT_DAYS.filter((day) => values.days.includes(day)),
-      department: values.department,
-      employeeIds: values.employeeIds,
+      department: companyWide ? COMPANY_WIDE_DEPARTMENT : values.department,
+      employeeIds: teamIds,
       startTime: values.startTime,
       endTime: values.endTime,
       breakMinutes: Number(values.breakMinutes) || 0,
       toleranceMinutes: Number(values.toleranceMinutes) || 0,
-      requiredHeadcount: Math.max(1, Number(values.requiredHeadcount) || 1),
+      requiredHeadcount: companyWide
+        ? Math.max(1, activeEmployees.length)
+        : Math.max(1, Number(values.requiredHeadcount) || 1),
       notes: values.notes.trim(),
       status: (values.active ? 'Ativa' : 'Inativa') as Shift['status'],
     };
@@ -522,8 +674,8 @@ export default function Shifts() {
       { header: 'Fim', value: (shift) => shift.endTime },
       { header: 'Pausa (min)', value: (shift) => shift.breakMinutes },
       { header: 'Tolerancia (min)', value: (shift) => shift.toleranceMinutes },
-      { header: 'Necessarios', value: (shift) => shift.requiredHeadcount },
-      { header: 'Alocados', value: (shift) => shift.employees },
+      { header: 'Necessarios', value: (shift) => shiftRequiredHeadcount(shift, employees) },
+      { header: 'Alocados', value: (shift) => shiftScopeEmployees(shift, employees).length },
       { header: 'Dias', value: (shift) => shift.days.join(', ') },
       { header: 'Departamento', value: (shift) => shift.department },
       { header: 'Estado', value: (shift) => shift.status },
@@ -641,7 +793,9 @@ export default function Shifts() {
                 </thead>
                 <tbody>
                   {visibleShifts.map((shift) => {
-                    const short = shift.employees < shift.requiredHeadcount;
+                    const covered = shiftScopeEmployees(shift, employees).length;
+                    const required = shiftRequiredHeadcount(shift, employees);
+                    const short = covered < required;
 
                     return (
                       <tr
@@ -672,11 +826,11 @@ export default function Shifts() {
                             )}
                           >
                             <Users aria-hidden="true" className="h-3.5 w-3.5" />
-                            {shift.employees} / {shift.requiredHeadcount}
+                            {covered} / {required}
                           </span>
                           {short && (
                             <span className="mt-0.5 block text-ds-xs text-ds-warning-ink">
-                              faltam {shift.requiredHeadcount - shift.employees}
+                              faltam {required - covered}
                             </span>
                           )}
                         </td>
@@ -826,12 +980,12 @@ export default function Shifts() {
               <span
                 className={cn(
                   'font-semibold tabular-nums',
-                  coveredPeople >= (rosterShift?.requiredHeadcount ?? 0)
+                  coveredPeople >= rosterRequired
                     ? 'text-ds-success-ink'
                     : 'text-ds-warning-ink'
                 )}
               >
-                {coveredPeople} de {rosterShift?.requiredHeadcount ?? 0} necessários
+                {coveredPeople} de {rosterRequired} necessários
               </span>
             </div>
             <p className="mt-0.5 text-ds-xs text-ds-muted">
@@ -866,16 +1020,22 @@ export default function Shifts() {
               <p className="mb-1.5 text-ds-micro font-bold uppercase text-ds-muted">
                 Previstos pelo template
               </p>
-              <div className="flex flex-wrap gap-1.5">
-                {rosterTemplate.map((employeeId) => {
-                  const employee = employees.find((item) => item.id === employeeId);
-                  return (
-                    <DsBadge key={employeeId} tone="neutral">
-                      {employee?.name ?? '—'}
-                    </DsBadge>
-                  );
-                })}
-              </div>
+              {rosterShift && isCompanyWideShift(rosterShift) ? (
+                <p className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2 text-ds-sm font-semibold text-ds-ink">
+                  Toda a empresa · {rosterTemplate.length} colaborador(es) ativo(s)
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {rosterTemplate.map((employeeId) => {
+                    const employee = employees.find((item) => item.id === employeeId);
+                    return (
+                      <DsBadge key={employeeId} tone="neutral">
+                        {employee?.name ?? '—'}
+                      </DsBadge>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -6,6 +6,7 @@ import type { Circular } from '../lib/types';
 import type { AuthSession } from '../lib/session';
 import { cn } from '../lib/utils';
 import { usePortal } from '../lib/usePortal';
+import { getCompanyBranding, type CompanyBranding } from '../lib/appwrite/repository';
 import { PortalAttendance } from './PortalAttendance';
 import { PortalHome } from './PortalHome';
 import { PortalLeave } from './PortalLeave';
@@ -40,6 +41,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
   const { snapshot, loading, error, notLinked, reload, punch, requestLeave, loadCircular } =
     usePortal(session);
   const portalNotifications = usePortalNotifications(snapshot);
+  const [branding, setBranding] = useState<CompanyBranding>({ name: 'Kima RH', logoUrl: '' });
 
   const [tab, setTab] = useState<PortalTab>('inicio');
   const [now, setNow] = useState(() => new Date());
@@ -48,6 +50,16 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
   const [sheet, setSheet] = useState<PortalSheetName | null>(null);
   const [agendaTab, setAgendaTab] = useState<'agenda' | 'circulars'>('agenda');
   const [selectedCircular, setSelectedCircular] = useState<Circular | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getCompanyBranding().then((next) => {
+      if (!cancelled) setBranding(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const contentRef = useRef<HTMLElement>(null);
@@ -97,6 +109,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
         shifts: snapshot.shifts,
         shiftAssignments: snapshot.shiftAssignments,
         balance: snapshot.balance,
+        pointSettings: snapshot.pointSettings,
         workedMinutes: workedMinutesFor(todayRecord, now),
       }
     : null;
@@ -266,12 +279,20 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
         >
           <header className="relative z-[5] flex shrink-0 items-center justify-between gap-3 bg-ds-canvas px-[18px] pb-3.5 pt-[calc(32px+env(safe-area-inset-top))]">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-ds-brand text-[13px] font-semibold tracking-[-0.01em] text-white">
-                RH
-              </div>
+              {branding.logoUrl ? (
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.name}
+                  className="h-10 w-10 shrink-0 rounded-[12px] bg-ds-surface-muted object-contain p-1"
+                />
+              ) : (
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-ds-brand text-[13px] font-semibold tracking-[-0.01em] text-white">
+                  RH
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-[16px] font-semibold leading-tight tracking-[0.1px] text-ds-ink">
-                  Kima RH
+                  {branding.name}
                 </p>
                 <p className="mt-px text-[11px] text-ds-muted">Portal do colaborador</p>
               </div>
@@ -294,9 +315,17 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 type="button"
                 aria-label="Abrir perfil"
                 onClick={() => setTab('perfil')}
-                className="grid h-10 w-10 place-items-center rounded-full bg-ds-brand-soft text-[12px] font-semibold text-ds-brand-ink"
+                className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-ds-brand-soft text-[12px] font-semibold text-ds-brand-ink"
               >
-                {initials(data.employee.name)}
+                {data.employee.photoUrl ? (
+                  <img
+                    src={data.employee.photoUrl}
+                    alt={data.employee.name}
+                    className="h-10 w-10 object-cover"
+                  />
+                ) : (
+                  initials(data.employee.name)
+                )}
               </button>
             </div>
           </header>
@@ -324,7 +353,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                   }}
                   onOpenCirculars={() => openAgenda('circulars')}
                   onOpenCircular={openCircular}
-                  onPunch={() => void handlePunch()}
+                  onPunch={() => setTab('ponto')}
                 />
               )}
               {tab === 'ponto' && (

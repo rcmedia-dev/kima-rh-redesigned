@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Settings2,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -25,8 +26,11 @@ import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
 import { exportExcel } from '../lib/excel';
 import { formatPeriod } from '../lib/dates';
 import { formatMoney, parseMoney } from '../lib/money';
+import { mediaSrc } from '../lib/media';
 import { useHr } from '../store/hr';
 import type { PayrollDraft } from '../store/hr';
+import PayrollDetail from './PayrollDetail';
+import PayrollSettings from './PayrollSettings';
 import {
   DsAvatar,
   DsBadge,
@@ -324,12 +328,21 @@ export default function Payroll() {
     generatePayroll,
     setPayrollStatus,
   } = useHr();
-  const [view, setView] = useState<'list' | 'form'>('list');
+  const [view, setView] = useState<'list' | 'form' | 'settings' | 'detail'>('list');
+  const [origin, setOrigin] = useState<'list' | 'detail'>('list');
   const [editing, setEditing] = useState<PayrollEntry | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
   const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
+
+  const selected = entries.find((entry) => entry.id === selectedId) ?? null;
+  const employeeById = useMemo(
+    () => new Map(employees.map((employee) => [employee.id, employee])),
+    [employees]
+  );
+  const selectedEmployee = selected ? employeeById.get(selected.employeeId) ?? null : null;
 
 
   const periodEntries = useMemo(
@@ -362,6 +375,7 @@ export default function Payroll() {
   );
 
   const openCreate = () => {
+    setOrigin('list');
     setEditing(null);
     setView('form');
     window.scrollTo({ top: 0 });
@@ -372,8 +386,15 @@ export default function Payroll() {
       toast(`Lançamentos em estado "${entry.status}" são imutáveis.`);
       return;
     }
+    setOrigin(view === 'detail' ? 'detail' : 'list');
     setEditing(entry);
     setView('form');
+    window.scrollTo({ top: 0 });
+  };
+
+  const openDetail = (entry: PayrollEntry) => {
+    setSelectedId(entry.id);
+    setView('detail');
     window.scrollTo({ top: 0 });
   };
 
@@ -387,7 +408,13 @@ export default function Payroll() {
 
   const closeForm = () => {
     setEditing(null);
+    setView(origin === 'detail' && selectedId !== null ? 'detail' : 'list');
+  };
+
+  const closeDetail = () => {
+    setSelectedId(null);
     setView('list');
+    window.scrollTo({ top: 0 });
   };
 
   const saveEntry = (values: FormValues) => {
@@ -491,6 +518,10 @@ export default function Payroll() {
         ? `Lançamento de ${deleteTarget.employee} eliminado.`
         : result.error ?? 'Não foi possível eliminar o lançamento.'
     );
+    if (result.ok && deleteTarget.id === selectedId) {
+      setSelectedId(null);
+      setView('list');
+    }
     setDeleteTarget(null);
   };
 
@@ -498,6 +529,33 @@ export default function Payroll() {
     setSearch('');
     setStatusFilter('');
   };
+
+  const deleteDialog = (
+    <DsDialog
+      open={deleteTarget !== null}
+      title="Eliminar lançamento"
+      onClose={() => setDeleteTarget(null)}
+      description={
+        <>
+          Tem a certeza de que quer eliminar o lançamento de{' '}
+          <strong className="text-ds-ink">
+            {deleteTarget?.employee} ({formatMoney(deleteTarget ? payrollNet(deleteTarget) : 0)} AOA)
+          </strong>
+          ? Esta ação não pode ser desfeita.
+        </>
+      }
+      footer={
+        <>
+          <DsButton variant="secondary" size="md" onClick={() => setDeleteTarget(null)}>
+            Cancelar
+          </DsButton>
+          <DsButton variant="danger" size="md" onClick={confirmDelete}>
+            Eliminar
+          </DsButton>
+        </>
+      }
+    />
+  );
 
   if (view === 'form') {
     return (
@@ -509,6 +567,7 @@ export default function Payroll() {
               ? `Atualize o lançamento de ${editing.employee}.`
               : 'Indique o colaborador e as variáveis do período.'
           }
+          onBack={closeForm}
         />
         <PayrollForm
           entry={editing}
@@ -521,6 +580,26 @@ export default function Payroll() {
     );
   }
 
+  if (view === 'settings') {
+    return <PayrollSettings onBack={() => setView('list')} />;
+  }
+
+  if (view === 'detail' && selected) {
+    return (
+      <>
+        <PayrollDetail
+          entry={selected}
+          employee={selectedEmployee}
+          onBack={closeDetail}
+          onAdvance={() => advance(selected)}
+          onEdit={() => openEdit(selected)}
+          onDelete={() => requestDelete(selected)}
+        />
+        {deleteDialog}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <DsPageHeader
@@ -528,6 +607,10 @@ export default function Payroll() {
         description="Gere a folha por período, revise variáveis, aprove, pague e feche. Períodos fechados ficam bloqueados."
         actions={
           <>
+            <DsButton variant="ghost" size="md" onClick={() => setView('settings')}>
+              <Settings2 className="h-4 w-4" />
+              Configurações
+            </DsButton>
             <DsButton variant="secondary" size="md" onClick={exportVisible}>
               <Download className="h-4 w-4" />
               Exportar
@@ -589,7 +672,12 @@ export default function Payroll() {
 
         {visibleEntries.length > 0 ? (
           <>
-            <div className="overflow-x-auto">
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabela de lançamentos da folha de pagamento"
+            >
               <table className="w-full text-left" aria-label="Lançamentos da folha de pagamento">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
@@ -609,15 +697,29 @@ export default function Payroll() {
                   {visibleEntries.map((entry) => {
                     const editable = isPayrollEditable(entry.status);
                     const next = nextPayrollStatus(entry.status);
+                    const entryEmployee = employeeById.get(entry.employeeId);
 
                     return (
                       <tr
                         key={entry.id}
-                        className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
+                        onClick={() => openDetail(entry)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openDetail(entry);
+                          }
+                        }}
+                        tabIndex={0}
+                        aria-label={`Ver detalhes da folha de ${entry.employee}`}
+                        className="cursor-pointer border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft focus-visible:bg-ds-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ds-brand"
                       >
                         <td className="px-5 py-2.5">
                           <div className="flex min-w-[200px] items-center gap-2.5">
-                            <DsAvatar name={entry.employee} size="md" />
+                            <DsAvatar
+                              name={entry.employee}
+                              src={mediaSrc(entryEmployee?.photoUrl)}
+                              size="md"
+                            />
                             <div className="min-w-0">
                               <p className="truncate text-ds-label font-semibold text-ds-ink">{entry.employee}</p>
                               <p className="truncate text-ds-xs text-ds-muted">{entry.department}</p>
@@ -649,7 +751,11 @@ export default function Payroll() {
                           </DsBadge>
                         </td>
                         <td className="px-5 py-2.5">
-                          <div className="flex items-center justify-end gap-1">
+                          <div
+                            className="flex items-center justify-end gap-1"
+                            onClick={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => event.stopPropagation()}
+                          >
                             {next && (
                               <button
                                 type="button"
@@ -751,30 +857,7 @@ export default function Payroll() {
         )}
       </DsCard>
 
-      <DsDialog
-        open={deleteTarget !== null}
-        title="Eliminar lançamento"
-        onClose={() => setDeleteTarget(null)}
-        description={
-          <>
-            Tem a certeza de que quer eliminar o lançamento de{' '}
-            <strong className="text-ds-ink">
-              {deleteTarget?.employee} ({formatMoney(deleteTarget ? payrollNet(deleteTarget) : 0)} AOA)
-            </strong>
-            ? Esta ação não pode ser desfeita.
-          </>
-        }
-        footer={
-          <>
-            <DsButton variant="secondary" size="md" onClick={() => setDeleteTarget(null)}>
-              Cancelar
-            </DsButton>
-            <DsButton variant="danger" size="md" onClick={confirmDelete}>
-              Eliminar
-            </DsButton>
-          </>
-        }
-      />
+      {deleteDialog}
     </div>
   );
 }

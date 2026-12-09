@@ -8,6 +8,24 @@
 /** Dias de férias por ano, igual ao valor por omissão do desktop. */
 export const VACATION_DAYS_PER_YEAR = 22;
 
+/** Valor de `department` das escalas que abrangem toda a empresa. */
+export const COMPANY_WIDE_DEPARTMENT = 'Toda a empresa';
+
+/** Método de registo de ponto configurado pelo RH no desktop. */
+export type AttendanceMethod = 'Biométrico' | 'QR Code';
+
+export interface AttendancePointSettings {
+  method: AttendanceMethod;
+  qrValiditySeconds: number;
+  autoDeductions: boolean;
+}
+
+export const DEFAULT_ATTENDANCE_POINT_SETTINGS: AttendancePointSettings = {
+  method: 'QR Code',
+  qrValiditySeconds: 60,
+  autoDeductions: true,
+};
+
 export interface Employee {
   id: string;
   employeeNumber: string;
@@ -25,6 +43,8 @@ export interface Employee {
   notes: string;
   /** Conta Appwrite ligada ao colaborador (definida ao aceitar o convite). */
   accountUserId?: string;
+  /** URL da foto de perfil carregada pelo RH (bucket `media`). */
+  photoUrl?: string;
 }
 
 export interface AttendanceRecord {

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="mark" x1="0" y1="287" x2="0" y2="737" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#F3ECFF"/>
+    </linearGradient>
+  </defs>
+  <!-- Foreground do ícone adaptativo do Android: só a marca, sem fundo,
+       desenhada dentro da zona segura (66dp de 108dp). -->
+  <g fill="none" stroke="url(#mark)" stroke-width="123" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M310.6 287.3 L310.6 736.7"/>
+    <path d="M713.4 287.3 L338.2 512 L713.4 736.7"/>
+  </g>
+</svg>

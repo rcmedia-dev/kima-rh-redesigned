@@ -1,5 +1,6 @@
 import type { Employee, PayrollEntry } from '../../mockData';
 import { CURRENT_PERIOD } from '../../mockData';
+import type { PayrollCalculationResult } from '../payroll/types';
 import { newId } from '../id';
 import { getActiveTenant } from '../tenant';
 import { getDatabase, isDesktop } from './client';
@@ -45,6 +46,7 @@ interface PayrollRow {
   approved_at: string | null;
   paid_at: string | null;
   locked_at: string | null;
+  calculation_json: string | null;
 }
 
 const toEmployee = (row: EmployeeRow): Employee => ({
@@ -64,6 +66,16 @@ const toEmployee = (row: EmployeeRow): Employee => ({
   notes: row.notes,
 });
 
+const parseCalculation = (raw: string | null): PayrollCalculationResult | undefined => {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as PayrollCalculationResult;
+  } catch (error) {
+    console.error('[Kima RH] cálculo salarial inválido na base local.', error);
+    return undefined;
+  }
+};
+
 const toPayrollEntry = (row: PayrollRow): PayrollEntry => ({
   id: row.id,
   employeeId: row.employee_id,
@@ -81,6 +93,7 @@ const toPayrollEntry = (row: PayrollRow): PayrollEntry => ({
   approvedAt: row.approved_at ?? undefined,
   paidAt: row.paid_at ?? undefined,
   lockedAt: row.locked_at ?? undefined,
+  calculation: parseCalculation(row.calculation_json),
 });
 
 // ── Leitura ──────────────────────────────────────────────────────────────────
@@ -193,8 +206,8 @@ export async function upsertPayrollEntry(entry: PayrollEntry, { queue = true }: 
 
   await db.execute(
     `INSERT INTO payroll_entries
-       (id, tenant_id, employee_id, period, employee, role, department, salary, allowances, deductions, overtime, absence_deductions, status, notes, approved_at, paid_at, locked_at, created_at, updated_at, version)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 1)
+       (id, tenant_id, employee_id, period, employee, role, department, salary, allowances, deductions, overtime, absence_deductions, status, notes, approved_at, paid_at, locked_at, calculation_json, created_at, updated_at, version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, 1)
      ON CONFLICT (id) DO UPDATE SET
        employee_id = excluded.employee_id,
        period = excluded.period,
@@ -211,6 +224,7 @@ export async function upsertPayrollEntry(entry: PayrollEntry, { queue = true }: 
        approved_at = excluded.approved_at,
        paid_at = excluded.paid_at,
        locked_at = excluded.locked_at,
+       calculation_json = excluded.calculation_json,
        updated_at = excluded.updated_at,
        deleted_at = NULL,
        version = payroll_entries.version + 1`,
@@ -232,6 +246,7 @@ export async function upsertPayrollEntry(entry: PayrollEntry, { queue = true }: 
       entry.approvedAt ?? null,
       entry.paidAt ?? null,
       entry.lockedAt ?? null,
+      entry.calculation ? JSON.stringify(entry.calculation) : null,
       now,
       now,
     ]

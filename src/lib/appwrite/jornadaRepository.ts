@@ -1,4 +1,4 @@
-import { AppwriteException, Permission, Query, Role } from 'appwrite';
+import { AppwriteException, Query } from 'appwrite';
 import type {
   AttendanceRecord,
   CalendarEvent,
@@ -8,15 +8,10 @@ import type {
 } from '../../mockData';
 import { getDeviceId } from '../device';
 import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
 const TENANT = APPWRITE_TENANT_ID;
-
-const documentPermissions = [
-  Permission.read(Role.team(TENANT)),
-  Permission.update(Role.team(TENANT)),
-  Permission.delete(Role.team(TENANT)),
-];
 
 const nowIso = () => new Date().toISOString();
 const dateOnly = (value: unknown) => String(value ?? '').slice(0, 10);
@@ -245,11 +240,13 @@ async function upsertDocument(
   id: string,
   data: Record<string, unknown>
 ) {
+  const permissions = await buildDocumentPermissions();
+
   try {
-    await databases.updateDocument(DB, collection, id, data, documentPermissions);
+    await databases.updateDocument(DB, collection, id, data, permissions);
   } catch (error) {
     if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, collection, id, data, documentPermissions);
+    await databases.createDocument(DB, collection, id, data, permissions);
   }
 }
 
@@ -317,7 +314,7 @@ export async function softDeleteJornada(collection: JornadaCollection, id: strin
       collection,
       id,
       { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      documentPermissions
+      await buildDocumentPermissions()
     );
   } catch (error) {
     if (!isNotFound(error)) throw error;

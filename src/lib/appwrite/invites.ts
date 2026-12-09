@@ -1,10 +1,11 @@
-import { ID, Permission, Query, Role } from 'appwrite';
+import { ID, Query } from 'appwrite';
 import {
   APPWRITE_DATABASE_ID,
   APPWRITE_TENANT_ID,
   account,
   databases,
 } from './client';
+import { buildDocumentPermissions } from './permissions';
 
 const COLLECTION = 'invites';
 const INVITE_TTL_DAYS = 7;
@@ -33,12 +34,6 @@ export interface CreatedInvite {
 }
 
 type RemoteDocument = Record<string, unknown> & { $id: string };
-
-const documentPermissions = [
-  Permission.read(Role.team(APPWRITE_TENANT_ID)),
-  Permission.update(Role.team(APPWRITE_TENANT_ID)),
-  Permission.delete(Role.team(APPWRITE_TENANT_ID)),
-];
 
 const toInvite = (doc: RemoteDocument): EmployeeInvite => ({
   id: doc.$id,
@@ -113,7 +108,7 @@ export async function createInvite(employee: {
       createdBy: user.$id,
       createdAt: now.toISOString(),
     },
-    permissions: documentPermissions,
+    permissions: await buildDocumentPermissions(),
   });
 
   return {

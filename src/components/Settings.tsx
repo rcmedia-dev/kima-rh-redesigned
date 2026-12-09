@@ -10,6 +10,7 @@ import { DsPageHeader } from './ds/PageHeader';
 import { DsField, DsInput, DsSelect } from './ds/Form';
 import { DsButton } from './ds/Button';
 import { readSnapshot } from '../lib/db/snapshot';
+import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 
 /* ── Types ── */
 type Panel = 'empresa' | 'politicas' | 'dados' | 'senha';
@@ -47,7 +48,6 @@ const SIZE_OPTIONS = [
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_LOGO_BYTES = 1024 * 1024;
 
 /* ── Empresa panel ── */
 interface EmpresaForm {
@@ -60,7 +60,7 @@ interface EmpresaForm {
   country: string;
   phone: string;
   email: string;
-  logoDataUrl: string;
+  logoUrl: string;
 }
 
 type EmpresaErrors = Partial<Record<'name' | 'email' | 'logo', string>>;
@@ -75,7 +75,7 @@ const toEmpresaForm = (settings: CompanySettings): EmpresaForm => ({
   country: settings.country,
   phone: settings.phone,
   email: settings.email,
-  logoDataUrl: settings.logoDataUrl,
+  logoUrl: settings.logoUrl,
 });
 
 function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'info') => void }) {
@@ -91,33 +91,22 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
     }
   };
 
-  function handleLogo(event: ChangeEvent<HTMLInputElement>) {
+  async function handleLogo(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setErrors((prev) => ({ ...prev, logo: 'Selecione um ficheiro de imagem (PNG, JPG ou SVG).' }));
-      return;
+    try {
+      // Guardado em ficheiro no desktop (o snapshot só recebe o caminho).
+      const reference = await saveImage(file, { folder: 'logo', maxSize: 512, format: 'png' });
+      setForm((prev) => ({ ...prev, logoUrl: reference }));
+      setErrors((prev) => ({ ...prev, logo: undefined }));
+    } catch (error) {
+      setErrors((prev) => ({
+        ...prev,
+        logo: error instanceof MediaError ? error.message : 'Não foi possível carregar o logótipo.',
+      }));
     }
-
-    if (file.size > MAX_LOGO_BYTES) {
-      setErrors((prev) => ({ ...prev, logo: 'O logótipo não pode exceder 1 MB.' }));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      if (result) {
-        setForm((prev) => ({ ...prev, logoDataUrl: result }));
-        setErrors((prev) => ({ ...prev, logo: undefined }));
-      }
-    };
-    reader.onerror = () => {
-      setErrors((prev) => ({ ...prev, logo: 'Não foi possível ler o ficheiro.' }));
-    };
-    reader.readAsDataURL(file);
   }
 
   function handleSave() {
@@ -142,7 +131,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
       country: form.country.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
-      logoDataUrl: form.logoDataUrl,
+      logoUrl: form.logoUrl,
     });
 
     if (!result.ok) {
@@ -150,15 +139,25 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
       return;
     }
 
+    // O ficheiro anterior deixa de ser referenciado: não fica a ocupar espaço.
+    if (settings.logoUrl && settings.logoUrl !== form.logoUrl) {
+      void deleteImage(settings.logoUrl);
+    }
+
     onSave('Dados da empresa guardados com sucesso.', 'success');
   }
 
   function handleCancel() {
+    // Logótipo carregado mas não guardado: não deixa o ficheiro órfão.
+    if (isOwnedMedia(form.logoUrl) && form.logoUrl !== settings.logoUrl) {
+      void deleteImage(form.logoUrl);
+    }
     setForm(toEmpresaForm(settings));
     setErrors({});
   }
 
   const initial = form.name.trim().charAt(0).toUpperCase() || 'K';
+  const logoSrc = mediaSrc(form.logoUrl);
 
   return (
     <div className="flex flex-col gap-5">
@@ -172,9 +171,9 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
 
         {/* Logo */}
         <div className="flex items-center gap-4 border-b border-ds-line-soft px-5 py-4">
-          {form.logoDataUrl ? (
+          {logoSrc ? (
             <img
-              src={form.logoDataUrl}
+              src={logoSrc}
               alt="Logótipo da empresa"
               className="h-[60px] w-[60px] shrink-0 rounded-ds border border-ds-line object-contain"
             />
@@ -185,7 +184,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
           )}
           <div>
             <p className="text-ds-label font-semibold text-ds-ink">Logótipo</p>
-            <p className="mt-0.5 text-ds-xs text-ds-muted">PNG, JPG ou SVG, máx. 1 MB.</p>
+            <p className="mt-0.5 text-ds-xs text-ds-muted">PNG, JPG ou SVG, máx. 5 MB.</p>
             {errors.logo && <p className="mt-1 text-ds-xs text-ds-danger-ink">{errors.logo}</p>}
             <div className="mt-2 flex gap-2">
               <input
@@ -193,7 +192,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
                 type="file"
                 accept="image/png,image/jpeg,image/svg+xml"
                 className="hidden"
-                onChange={handleLogo}
+                onChange={(event) => void handleLogo(event)}
               />
               <DsButton variant="secondary" size="sm" onClick={() => logoInputRef.current?.click()}>
                 <Upload className="h-3.5 w-3.5" />
@@ -202,8 +201,8 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
               <DsButton
                 variant="ghost"
                 size="sm"
-                disabled={!form.logoDataUrl}
-                onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
+                disabled={!form.logoUrl}
+                onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
                 className="text-ds-danger-ink hover:bg-ds-danger-soft disabled:opacity-50"
               >
                 Remover

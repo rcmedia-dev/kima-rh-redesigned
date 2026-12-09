@@ -1,4 +1,5 @@
 import { weekdayLabel } from '../lib/dates';
+import { COMPANY_WIDE_DEPARTMENT } from '../lib/types';
 import type { AttendanceRecord, Shift, ShiftAssignment } from '../lib/types';
 
 const MONTHS_LONG = [
@@ -154,7 +155,7 @@ export const assiduity = (records: AttendanceRecord[]) => {
   return Math.round((present / considered.length) * 100);
 };
 
-/** Turno previsto para uma data: roster explícito ou template semanal. */
+/** Turno previsto para uma data: roster explícito, template ou escala da empresa. */
 export const resolveShiftForDate = (
   shifts: Shift[],
   assignments: ShiftAssignment[],
@@ -170,10 +171,17 @@ export const resolveShiftForDate = (
   }
 
   const weekday = weekdayLabel(date);
-  return shifts.find(
-    (shift) =>
-      shift.status === 'Ativa' &&
-      shift.days.includes(weekday) &&
-      shift.employeeIds.includes(employeeId)
+  const active = shifts.filter((shift) => shift.status === 'Ativa');
+
+  return (
+    active.find(
+      (shift) =>
+        shift.days.includes(weekday) &&
+        shift.department !== COMPANY_WIDE_DEPARTMENT &&
+        shift.employeeIds.includes(employeeId)
+    ) ??
+    active.find(
+      (shift) => shift.department === COMPANY_WIDE_DEPARTMENT && shift.days.includes(weekday)
+    )
   );
 };

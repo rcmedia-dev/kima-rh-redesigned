@@ -1,0 +1,1959 @@
+<!doctype html>
+<html lang="pt" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Configurações da folha — Protótipo</title>
+<style>
+  :root {
+    --ds-canvas: #f4f5f9;
+    --ds-surface: #ffffff;
+    --ds-surface-muted: #fbfcfe;
+    --ds-line: #e6e8ef;
+    --ds-line-soft: #f2f4f9;
+    --ds-line-strong: #d7dce6;
+    --ds-ink: #0f172a;
+    --ds-body: #334155;
+    --ds-muted: #64748b;
+    --ds-subtle: #94a3b8;
+    --ds-faint: #a3aec0;
+    --ds-brand: #7c3aed;
+    --ds-brand-strong: #6d28d9;
+    --ds-brand-ink: #5b21b6;
+    --ds-brand-soft: #f5f3ff;
+    --ds-brand-tint: #ede9fe;
+    --ds-success: #10b981;
+    --ds-success-ink: #047857;
+    --ds-success-soft: #ecfdf5;
+    --ds-info: #3b82f6;
+    --ds-info-ink: #1d4ed8;
+    --ds-info-soft: #eff6ff;
+    --ds-warning: #f59e0b;
+    --ds-warning-ink: #b45309;
+    --ds-warning-soft: #fffbeb;
+    --ds-danger: #f43f5e;
+    --ds-danger-ink: #be123c;
+    --ds-danger-soft: #fff1f2;
+    --ds-ring: rgba(124, 58, 237, 0.14);
+    --ds-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -32px rgba(15, 23, 42, 0.35);
+  }
+
+  [data-theme="dark"] {
+    --ds-canvas: #0b1120;
+    --ds-surface: #0f172a;
+    --ds-surface-muted: #111c30;
+    --ds-line: #243044;
+    --ds-line-soft: #1b2638;
+    --ds-line-strong: #334155;
+    --ds-ink: #f8fafc;
+    --ds-body: #cbd5e1;
+    --ds-muted: #94a3b8;
+    --ds-subtle: #64748b;
+    --ds-faint: #475569;
+    --ds-brand: #8b5cf6;
+    --ds-brand-strong: #7c3aed;
+    --ds-brand-ink: #c4b5fd;
+    --ds-brand-soft: #1e1b4b;
+    --ds-brand-tint: #2e1065;
+    --ds-success: #34d399;
+    --ds-success-ink: #6ee7b7;
+    --ds-success-soft: #052e22;
+    --ds-info: #60a5fa;
+    --ds-info-ink: #93c5fd;
+    --ds-info-soft: #0c2340;
+    --ds-warning: #fbbf24;
+    --ds-warning-ink: #fcd34d;
+    --ds-warning-soft: #2c1f06;
+    --ds-danger: #fb7185;
+    --ds-danger-ink: #fda4af;
+    --ds-danger-soft: #3b0d18;
+    --ds-ring: rgba(139, 92, 246, 0.28);
+    --ds-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -28px rgba(0, 0, 0, 0.7);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13.5px; line-height: 1.5; color: var(--ds-body);
+    background:
+      radial-gradient(1100px 560px at 88% -12%, rgba(124, 58, 237, 0.08), transparent 62%),
+      radial-gradient(900px 480px at -8% 8%, rgba(59, 130, 246, 0.07), transparent 58%),
+      var(--ds-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; }
+  button { cursor: pointer; }
+  .ic { width: 18px; height: 18px; flex: none; }
+  .tiny { font-size: 11.5px; }
+  .muted { color: var(--ds-muted); }
+  .subtle { color: var(--ds-subtle); }
+  .strong { color: var(--ds-ink); font-weight: 700; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 14px;
+    height: 62px; padding: 0 22px;
+    background: color-mix(in srgb, var(--ds-surface) 90%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--ds-line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    color: #fff; font-weight: 800; font-size: 16px;
+    background: linear-gradient(140deg, var(--ds-brand) 0%, var(--ds-brand-strong) 100%);
+    box-shadow: 0 6px 16px -8px var(--ds-brand);
+  }
+  .brand-txt { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-txt strong { color: var(--ds-ink); font-size: 13.5px; letter-spacing: -0.01em; }
+  .brand-txt small { color: var(--ds-subtle); font-size: 10.5px; }
+  .top-sep { width: 1px; height: 26px; background: var(--ds-line); }
+  .crumbs { display: flex; align-items: center; gap: 6px; color: var(--ds-subtle); font-size: 12px; min-width: 0; }
+  .crumbs .ic { width: 13px; height: 13px; }
+  .crumbs strong { color: var(--ds-body); font-weight: 600; white-space: nowrap; }
+  .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+    background: var(--ds-success-soft); color: var(--ds-success-ink);
+    border: 1px solid color-mix(in srgb, var(--ds-success) 24%, transparent);
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .status-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-success); }
+  .icon-btn {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    border: 1px solid var(--ds-line); border-radius: 10px;
+    background: var(--ds-surface); color: var(--ds-muted); transition: 140ms ease;
+  }
+  .icon-btn:hover { color: var(--ds-brand); border-color: color-mix(in srgb, var(--ds-brand) 34%, var(--ds-line)); background: var(--ds-brand-soft); }
+
+  .shell {
+    display: grid; grid-template-columns: 238px minmax(0, 1fr) 346px; gap: 22px;
+    max-width: 1560px; margin: 0 auto; padding: 22px 22px 60px; align-items: start;
+  }
+  .side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 14px; }
+  .main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+
+  .steps {
+    display: flex; flex-direction: column; gap: 3px;
+    background: var(--ds-surface); border: 1px solid var(--ds-line);
+    border-radius: 16px; padding: 8px; box-shadow: var(--ds-shadow);
+  }
+  .steps-label { padding: 8px 10px 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--ds-faint); }
+  .step {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
+    border: 0; border-radius: 11px; background: transparent; color: var(--ds-muted); text-align: left; transition: 140ms ease;
+  }
+  .step:hover { background: var(--ds-surface-muted); color: var(--ds-body); }
+  .step .step-ic {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none;
+    background: var(--ds-surface-muted); color: var(--ds-subtle); border: 1px solid var(--ds-line-soft); transition: 140ms ease;
+  }
+  .step .step-ic .ic { width: 16px; height: 16px; }
+  .step .step-txt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .step .step-txt strong { font-size: 12.5px; font-weight: 650; color: inherit; }
+  .step .step-txt small { font-size: 10.5px; color: var(--ds-subtle); }
+  .step.is-active { background: var(--ds-brand-soft); color: var(--ds-brand-ink); }
+  .step.is-active .step-ic { background: var(--ds-brand); color: #fff; border-color: transparent; box-shadow: 0 6px 14px -8px var(--ds-brand); }
+  .step.is-active .step-txt small { color: color-mix(in srgb, var(--ds-brand-ink) 66%, var(--ds-muted)); }
+
+  .help-card {
+    border-radius: 16px; padding: 14px;
+    background: linear-gradient(160deg, var(--ds-brand-soft), var(--ds-surface) 78%);
+    border: 1px solid color-mix(in srgb, var(--ds-brand) 18%, var(--ds-line));
+  }
+  .help-card .hc-ic {
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--ds-surface); color: var(--ds-brand);
+    border: 1px solid color-mix(in srgb, var(--ds-brand) 22%, transparent); margin-bottom: 9px;
+  }
+  .help-card strong { display: block; color: var(--ds-ink); font-size: 12.5px; }
+  .help-card p { margin: 4px 0 10px; font-size: 11.5px; color: var(--ds-muted); }
+  .link-btn {
+    border: 0; background: none; padding: 0; color: var(--ds-brand-ink);
+    font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .link-btn:hover { text-decoration: underline; }
+
+  .card {
+    background: var(--ds-surface); border: 1px solid var(--ds-line);
+    border-radius: 16px; box-shadow: var(--ds-shadow);
+  }
+  .card-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--ds-line-soft); }
+  .card-h h3 { margin: 1px 0 0; font-size: 15px; color: var(--ds-ink); letter-spacing: -0.01em; }
+  .card-h p { margin: 3px 0 0; font-size: 11.5px; color: var(--ds-muted); }
+  .card-b { padding: 18px; }
+  .card-f { padding: 13px 18px; border-top: 1px solid var(--ds-line-soft); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--ds-brand); }
+  .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 2px 0; }
+  .sec-head h2 { margin: 3px 0 0; font-size: 19px; color: var(--ds-ink); letter-spacing: -0.02em; }
+  .sec-head p { margin: 4px 0 0; max-width: 64ch; color: var(--ds-muted); font-size: 12.5px; }
+  .sec-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .section { display: flex; flex-direction: column; gap: 14px; animation: rise 260ms ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .page-title h1 { margin: 2px 0 0; font-size: 23px; letter-spacing: -0.03em; color: var(--ds-ink); }
+  .page-title p { margin: 5px 0 0; max-width: 72ch; color: var(--ds-muted); font-size: 12.5px; }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent;
+    font-size: 12.5px; font-weight: 650; white-space: nowrap; transition: 140ms ease;
+  }
+  .btn .ic { width: 16px; height: 16px; }
+  .btn.primary { color: #fff; background: linear-gradient(140deg, var(--ds-brand) 0%, var(--ds-brand-strong) 100%); box-shadow: 0 8px 18px -12px var(--ds-brand); }
+  .btn.primary:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .btn.primary:active { transform: none; }
+  .btn.secondary { background: var(--ds-surface); border-color: var(--ds-line-strong); color: var(--ds-body); }
+  .btn.secondary:hover { border-color: color-mix(in srgb, var(--ds-brand) 40%, var(--ds-line-strong)); color: var(--ds-brand-ink); background: var(--ds-brand-soft); }
+  .btn.ghost { background: transparent; color: var(--ds-muted); }
+  .btn.ghost:hover { background: var(--ds-surface-muted); color: var(--ds-body); }
+  .btn.danger { background: transparent; color: var(--ds-danger-ink); }
+  .btn.danger:hover { background: var(--ds-danger-soft); }
+  .btn.small { height: 32px; padding: 0 11px; font-size: 11.5px; border-radius: 9px; }
+  .btn:disabled { opacity: .48; cursor: not-allowed; transform: none; filter: none; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field > label, .field-label { font-size: 11.5px; font-weight: 650; color: var(--ds-body); }
+  .field .hint { font-size: 11px; color: var(--ds-subtle); line-height: 1.35; }
+  .input, .select, .textarea {
+    width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--ds-line-strong); border-radius: 10px;
+    background: var(--ds-surface); color: var(--ds-ink); font-size: 12.5px; font-variant-numeric: tabular-nums;
+    transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+  }
+  .textarea { height: auto; min-height: 72px; padding: 9px 11px; resize: vertical; line-height: 1.5; }
+  .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--ds-brand); box-shadow: 0 0 0 3px var(--ds-ring); }
+  .select {
+    appearance: none; padding-right: 30px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ds-subtle) 50%), linear-gradient(135deg, var(--ds-subtle) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  .input-affix { position: relative; }
+  .input-affix .input { padding-right: 42px; }
+  .input-affix .suffix { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-size: 11.5px; color: var(--ds-subtle); pointer-events: none; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+  .seg { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--ds-line-strong); border-radius: 10px; background: var(--ds-surface-muted); }
+  .seg button { border: 0; background: transparent; color: var(--ds-muted); padding: 6px 11px; border-radius: 7px; font-size: 11.5px; font-weight: 650; white-space: nowrap; transition: 130ms ease; }
+  .seg button:hover { color: var(--ds-body); }
+  .seg button.on { background: var(--ds-surface); color: var(--ds-brand-ink); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+  .seg.small button { padding: 5px 8px; font-size: 10.5px; }
+
+  .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch .track { width: 38px; height: 22px; border-radius: 999px; background: var(--ds-line-strong); position: relative; transition: 160ms ease; flex: none; }
+  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.28); transition: 160ms ease; }
+  .switch input:checked + .track { background: var(--ds-brand); }
+  .switch input:checked + .track::after { transform: translateX(16px); }
+  .switch input:focus-visible + .track { box-shadow: 0 0 0 3px var(--ds-ring); }
+  .switch .sw-txt { font-size: 12px; color: var(--ds-body); font-weight: 600; }
+
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; border: 1px solid transparent; }
+  .pill.soft { background: var(--ds-surface-muted); color: var(--ds-muted); border-color: var(--ds-line); }
+  .pill.brand { background: var(--ds-brand-soft); color: var(--ds-brand-ink); border-color: color-mix(in srgb, var(--ds-brand) 20%, transparent); }
+  .pill.good { background: var(--ds-success-soft); color: var(--ds-success-ink); border-color: color-mix(in srgb, var(--ds-success) 24%, transparent); }
+  .pill.warn { background: var(--ds-warning-soft); color: var(--ds-warning-ink); border-color: color-mix(in srgb, var(--ds-warning) 26%, transparent); }
+  .pill.bad { background: var(--ds-danger-soft); color: var(--ds-danger-ink); border-color: color-mix(in srgb, var(--ds-danger) 24%, transparent); }
+
+  .dirty {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 14px;
+    background: linear-gradient(120deg, var(--ds-warning-soft), var(--ds-surface) 72%);
+    border: 1px solid color-mix(in srgb, var(--ds-warning) 30%, var(--ds-line));
+  }
+  .dirty-txt { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .dirty-txt .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--ds-warning); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ds-warning) 18%, transparent); flex: none; }
+  .dirty-txt strong { color: var(--ds-ink); font-size: 12.5px; display: block; }
+  .dirty-txt small { color: var(--ds-muted); font-size: 11px; }
+  .dirty-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .callout { display: flex; gap: 11px; padding: 12px 14px; border-radius: 12px; border: 1px solid; font-size: 12px; }
+  .callout .ic { margin-top: 1px; }
+  .callout strong { color: var(--ds-ink); }
+  .callout ul { margin: 5px 0 0; padding-left: 18px; }
+  .callout li + li { margin-top: 2px; }
+  .callout.info { background: var(--ds-info-soft); border-color: color-mix(in srgb, var(--ds-info) 26%, transparent); color: var(--ds-info-ink); }
+  .callout.success { background: var(--ds-success-soft); border-color: color-mix(in srgb, var(--ds-success) 26%, transparent); color: var(--ds-success-ink); }
+  .callout.warn { background: var(--ds-warning-soft); border-color: color-mix(in srgb, var(--ds-warning) 30%, transparent); color: var(--ds-warning-ink); }
+  .callout.danger { background: var(--ds-danger-soft); border-color: color-mix(in srgb, var(--ds-danger) 26%, transparent); color: var(--ds-danger-ink); }
+
+  details.help { margin-top: 12px; border-top: 1px dashed var(--ds-line); padding-top: 10px; }
+  details.help summary { list-style: none; display: flex; align-items: center; gap: 7px; cursor: pointer; color: var(--ds-brand-ink); font-size: 11.5px; font-weight: 700; }
+  details.help summary::-webkit-details-marker { display: none; }
+  details.help summary .ic { width: 15px; height: 15px; }
+  details.help .help-body { margin-top: 7px; font-size: 11.5px; color: var(--ds-muted); line-height: 1.55; }
+  details.help .help-body p { margin: 0 0 6px; }
+  details.help .help-body code { background: var(--ds-surface-muted); border: 1px solid var(--ds-line); padding: 1px 5px; border-radius: 5px; font-size: 11px; color: var(--ds-brand-ink); }
+
+  .hero {
+    display: flex; align-items: stretch; gap: 22px; padding: 22px 24px;
+    background:
+      radial-gradient(500px 240px at 100% 0%, color-mix(in srgb, var(--ds-brand) 11%, transparent), transparent 70%),
+      linear-gradient(135deg, var(--ds-surface) 0%, var(--ds-surface-muted) 100%);
+    border: 1px solid color-mix(in srgb, var(--ds-brand) 14%, var(--ds-line)); overflow: hidden;
+  }
+  .hero-copy { flex: 1 1 auto; min-width: 0; }
+  .hero-copy h2 { margin: 4px 0 0; font-size: 24px; line-height: 1.15; letter-spacing: -0.035em; color: var(--ds-ink); }
+  .hero-copy .lead { margin: 9px 0 0; max-width: 62ch; color: var(--ds-muted); font-size: 12.5px; line-height: 1.6; }
+  .hero-copy .lead strong { color: var(--ds-body); }
+  .hero-actions { display: flex; gap: 8px; margin-top: 15px; flex-wrap: wrap; }
+  .hero-flow {
+    flex: 0 0 240px; display: flex; flex-direction: column; justify-content: center; gap: 6px;
+    padding: 14px; border-radius: 14px; background: var(--ds-surface);
+    border: 1px solid var(--ds-line); box-shadow: 0 12px 30px -26px rgba(15,23,42,.4);
+  }
+  .mini { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--ds-surface-muted); }
+  .mini span { font-size: 10.5px; color: var(--ds-subtle); font-weight: 650; text-transform: uppercase; letter-spacing: .05em; }
+  .mini strong { font-size: 12.5px; color: var(--ds-ink); font-variant-numeric: tabular-nums; }
+  .mini.net { background: var(--ds-brand-soft); }
+  .mini.net strong { color: var(--ds-brand-ink); }
+  .mini-arrow { text-align: center; color: var(--ds-faint); font-size: 11px; font-weight: 800; line-height: 1; }
+
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .stat { padding: 14px 16px; border-radius: 14px; background: var(--ds-surface); border: 1px solid var(--ds-line); box-shadow: var(--ds-shadow); }
+  .stat .s-label { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-faint); }
+  .stat .s-label .ic { width: 13px; height: 13px; }
+  .stat .s-value { margin-top: 5px; font-size: 17px; font-weight: 750; color: var(--ds-ink); letter-spacing: -0.02em; line-height: 1.2; }
+  .stat .s-sub { margin-top: 3px; font-size: 11px; color: var(--ds-muted); }
+  .delta-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 7px; border-radius: 999px; background: var(--ds-brand-soft); color: var(--ds-brand-ink); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .flow li { display: flex; gap: 12px; padding: 10px 4px; position: relative; }
+  .flow li + li { border-top: 1px solid var(--ds-line-soft); }
+  .flow-n { width: 25px; height: 25px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--ds-brand-soft); color: var(--ds-brand-ink); font-size: 11px; font-weight: 800; }
+  .flow strong { color: var(--ds-ink); font-size: 12.5px; }
+  .flow p { margin: 2px 0 0; font-size: 11.5px; color: var(--ds-muted); }
+  .flow .tag { margin-left: auto; align-self: flex-start; }
+
+  .diff-list { display: flex; flex-direction: column; }
+  .diff-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; flex-wrap: wrap; }
+  .diff-row + .diff-row { border-top: 1px solid var(--ds-line-soft); }
+  .diff-label { flex: 1 1 160px; color: var(--ds-body); font-size: 12px; font-weight: 600; min-width: 0; }
+  .diff-from { color: var(--ds-muted); font-size: 11.5px; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ds-danger) 44%, transparent); font-variant-numeric: tabular-nums; }
+  .diff-arrow { color: var(--ds-faint); font-size: 11px; }
+  .diff-to { color: var(--ds-brand-ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 7px; padding: 22px 16px; }
+  .empty .empty-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--ds-success-soft); color: var(--ds-success-ink); }
+  .empty strong { color: var(--ds-ink); font-size: 12.5px; }
+  .empty p { margin: 0; color: var(--ds-muted); font-size: 11.5px; max-width: 46ch; }
+  .checks { display: flex; flex-direction: column; }
+  .check-row { display: flex; gap: 10px; padding: 9px 2px; align-items: flex-start; }
+  .check-row + .check-row { border-top: 1px solid var(--ds-line-soft); }
+  .check-ic { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex: none; }
+  .check-ic.ok { background: var(--ds-success-soft); color: var(--ds-success-ink); }
+  .check-ic.warn { background: var(--ds-warning-soft); color: var(--ds-warning-ink); }
+  .check-ic.bad { background: var(--ds-danger-soft); color: var(--ds-danger-ink); }
+  .check-ic .ic { width: 13px; height: 13px; }
+  .check-row strong { display: block; color: var(--ds-body); font-size: 12px; }
+  .check-row span { display: block; color: var(--ds-subtle); font-size: 11px; margin-top: 1px; }
+
+  .inss-visual { margin: 14px 0 4px; }
+  .split { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--ds-line-soft); }
+  .split .worker { background: linear-gradient(90deg, var(--ds-brand), var(--ds-brand-strong)); }
+  .split .company { background: var(--ds-info); opacity: .8; }
+  .split-legend { display: flex; justify-content: space-between; gap: 10px; margin-top: 7px; font-size: 11px; color: var(--ds-muted); flex-wrap: wrap; }
+  .split-legend b { color: var(--ds-ink); }
+  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 5px; }
+  .example-card { background: linear-gradient(140deg, var(--ds-surface), var(--ds-surface-muted)); }
+  .calc-lines { display: flex; flex-direction: column; }
+  .calc-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; font-size: 12px; }
+  .calc-line + .calc-line { border-top: 1px solid var(--ds-line-soft); }
+  .calc-line span { color: var(--ds-muted); }
+  .calc-line strong { color: var(--ds-ink); font-variant-numeric: tabular-nums; }
+  .calc-line.total { margin-top: 4px; border-top: 1.5px solid var(--ds-line); padding-top: 10px; }
+  .calc-line.total span { color: var(--ds-ink); font-weight: 700; }
+  .calc-line.total strong { color: var(--ds-brand-ink); font-size: 14px; }
+  .calc-line .neg { color: var(--ds-danger-ink); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--ds-line); border-radius: 12px; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  thead th { text-align: left; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-faint); background: var(--ds-surface-muted); padding: 9px 10px; border-bottom: 1px solid var(--ds-line); white-space: nowrap; }
+  thead th.num { text-align: right; }
+  tbody td { padding: 7px 8px; border-bottom: 1px solid var(--ds-line-soft); vertical-align: middle; }
+  tbody td:first-child { min-width: 158px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.is-active { background: color-mix(in srgb, var(--ds-brand) 6%, transparent); }
+  tbody tr.is-active td:first-child { box-shadow: inset 3px 0 0 var(--ds-brand); }
+  .cell-input { height: 33px; font-size: 12px; padding: 0 8px; border-radius: 8px; }
+  .cell-input.num { text-align: right; }
+  .table-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+
+  .comp-list { display: flex; flex-direction: column; }
+  .comp { display: flex; align-items: center; gap: 14px; padding: 12px 2px; flex-wrap: wrap; }
+  .comp + .comp { border-top: 1px solid var(--ds-line-soft); }
+  .comp-main { flex: 1 1 260px; min-width: 0; }
+  .comp-main .c-name { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; color: var(--ds-ink); font-size: 12.5px; font-weight: 650; }
+  .comp-main .code { font-size: 9.5px; color: var(--ds-faint); font-weight: 600; letter-spacing: .02em; }
+  .comp-main .c-desc { margin: 2px 0 0; font-size: 11px; color: var(--ds-muted); }
+  .comp-controls { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+  .mini-field { display: flex; flex-direction: column; gap: 3px; }
+  .mini-field > span { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-faint); }
+  .mini-field .select { height: 32px; font-size: 11.5px; min-width: 128px; background-position: calc(100% - 15px) 13px, calc(100% - 10px) 13px; }
+  .limit-editor { display: flex; flex-direction: column; gap: 4px; }
+  .limit-editor .limit-row { display: flex; align-items: center; gap: 5px; }
+  .limit-editor .input { height: 32px; font-size: 11.5px; width: 112px; }
+  .legend { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 4px; }
+  .legend .pill { font-weight: 650; }
+
+  .inherit { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+  .inherit-node { padding: 5px 11px; border-radius: 9px; background: var(--ds-surface); border: 1px solid var(--ds-line-strong); font-size: 11.5px; font-weight: 650; color: var(--ds-body); }
+  .inherit-node.active { background: var(--ds-brand-soft); border-color: color-mix(in srgb, var(--ds-brand) 30%, transparent); color: var(--ds-brand-ink); }
+  .inherit-arrow { color: var(--ds-faint); font-weight: 800; }
+  .ov-list { display: flex; flex-direction: column; }
+  .ov-item { display: flex; align-items: flex-start; gap: 11px; padding: 11px 2px; flex-wrap: wrap; }
+  .ov-item + .ov-item { border-top: 1px solid var(--ds-line-soft); }
+  .ov-main { flex: 1 1 220px; min-width: 0; }
+  .ov-main strong { color: var(--ds-ink); font-size: 12.5px; }
+  .ov-main p { margin: 2px 0 0; font-size: 11px; color: var(--ds-muted); }
+  .form-block { margin-top: 14px; border-top: 1px solid var(--ds-line); padding-top: 14px; }
+  .form-block h4 { margin: 0 0 3px; color: var(--ds-ink); font-size: 13px; }
+  .form-block .form-sub { margin: 0 0 12px; font-size: 11.5px; color: var(--ds-muted); }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+  .sim { position: sticky; top: 84px; overflow: hidden; }
+  .sim-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 15px 16px 0; }
+  .sim-head h3 { margin: 2px 0 0; font-size: 15.5px; color: var(--ds-ink); letter-spacing: -0.01em; }
+  .sim-sub { margin: 4px 16px 0; font-size: 11px; color: var(--ds-muted); }
+  .sim-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 13px 16px; }
+  .sim-fields .field { gap: 3px; }
+  .sim-fields .field-label { font-size: 10.5px; }
+  .sim-fields .input { height: 34px; font-size: 12px; }
+  .sim-fields .input-affix .suffix { font-size: 10.5px; }
+  .sim-fields details { grid-column: 1 / -1; }
+  .sim-fields details summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--ds-brand-ink); font-size: 11px; font-weight: 700; padding: 2px 0; }
+  .sim-fields details summary::-webkit-details-marker { display: none; }
+  .sim-fields details[open] summary { margin-bottom: 8px; }
+  .sim-advanced { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .sim-results { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 9px; }
+  .sim-card { border: 1px solid var(--ds-line); border-radius: 12px; overflow: hidden; background: var(--ds-surface); }
+  .sim-card.draft { border-color: color-mix(in srgb, var(--ds-brand) 30%, var(--ds-line)); box-shadow: 0 10px 24px -22px var(--ds-brand); }
+  .sim-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; background: var(--ds-surface-muted); border-bottom: 1px solid var(--ds-line-soft); }
+  .sim-card.draft .sim-card-h { background: var(--ds-brand-soft); }
+  .sim-card-h .sc-label { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 750; color: var(--ds-muted); }
+  .sim-card.draft .sc-label { color: var(--ds-brand-ink); }
+  .sim-card-h .sc-net { font-size: 14px; font-weight: 800; color: var(--ds-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .sim-card.draft .sc-net { color: var(--ds-brand-ink); }
+  .sim-card-b { padding: 8px 12px 10px; }
+  .sim-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 11px; }
+  .sim-row span { color: var(--ds-muted); }
+  .sim-row strong { color: var(--ds-body); font-variant-numeric: tabular-nums; font-weight: 650; }
+  .sim-row strong.neg { color: var(--ds-danger-ink); }
+  .sim-delta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; border-bottom: 1px solid var(--ds-line-soft); }
+  .sim-delta.pos { background: var(--ds-success-soft); color: var(--ds-success-ink); }
+  .sim-delta.neg { background: var(--ds-danger-soft); color: var(--ds-danger-ink); }
+  .sim-delta.same { background: var(--ds-surface-muted); color: var(--ds-muted); }
+  .sim-note { margin: 0; padding: 0 16px 14px; font-size: 10.5px; color: var(--ds-subtle); line-height: 1.45; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center;
+    padding: 6vh 16px 40px; background: rgba(15, 23, 42, 0.46); backdrop-filter: blur(5px); overflow: auto;
+    animation: fade 160ms ease both;
+  }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .modal { width: min(660px, 100%); background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: 18px; box-shadow: 0 40px 80px -30px rgba(15, 23, 42, 0.55); animation: pop 200ms cubic-bezier(.2,.8,.3,1) both; }
+  .modal.wide { width: min(760px, 100%); }
+  .modal.small { width: min(440px, 100%); }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  .modal-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; }
+  .modal-h h3 { margin: 2px 0 0; font-size: 18px; color: var(--ds-ink); letter-spacing: -0.02em; }
+  .modal-h p { margin: 4px 0 0; font-size: 11.5px; color: var(--ds-muted); }
+  .modal-b { padding: 6px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .modal-f { padding: 14px 20px 18px; border-top: 1px solid var(--ds-line-soft); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .modal-f .f-note { font-size: 11px; color: var(--ds-muted); }
+  .modal-b h4 { margin: 4px 0 0; font-size: 12px; color: var(--ds-ink); }
+  .modal-close { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--ds-line); background: var(--ds-surface); color: var(--ds-muted); }
+  .modal-close:hover { background: var(--ds-surface-muted); color: var(--ds-ink); }
+  .pub-summary { border: 1px solid var(--ds-line); border-radius: 12px; padding: 4px 12px; }
+  .history-list { display: flex; flex-direction: column; }
+  .history-item { display: flex; gap: 12px; padding: 12px 2px; }
+  .history-item + .history-item { border-top: 1px solid var(--ds-line-soft); }
+  .v-badge { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--ds-brand-soft); color: var(--ds-brand-ink); font-weight: 800; font-size: 12px; }
+  .history-item.current .v-badge { background: var(--ds-brand); color: #fff; }
+  .history-main { flex: 1; min-width: 0; }
+  .history-main .h-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .history-main .h-top strong { color: var(--ds-ink); font-size: 12.5px; }
+  .history-main p { margin: 2px 0 0; font-size: 11px; color: var(--ds-muted); }
+  .history-main .h-just { margin-top: 4px; font-style: italic; }
+
+  .toasts { position: fixed; right: 18px; bottom: 18px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 36px)); }
+  .toast { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--ds-surface); border: 1px solid var(--ds-line-strong); border-left: 3px solid var(--ds-brand); box-shadow: 0 18px 40px -22px rgba(15,23,42,.5); animation: toastIn 220ms cubic-bezier(.2,.8,.3,1) both; }
+  .toast.out { animation: toastOut 200ms ease both; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(6px); } }
+  .toast.success { border-left-color: var(--ds-success); }
+  .toast.error { border-left-color: var(--ds-danger); }
+  .toast.warning { border-left-color: var(--ds-warning); }
+  .toast-ic { width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ds-brand-soft); color: var(--ds-brand-ink); }
+  .toast.success .toast-ic { background: var(--ds-success-soft); color: var(--ds-success-ink); }
+  .toast.error .toast-ic { background: var(--ds-danger-soft); color: var(--ds-danger-ink); }
+  .toast.warning .toast-ic { background: var(--ds-warning-soft); color: var(--ds-warning-ink); }
+  .toast-ic .ic { width: 14px; height: 14px; }
+  .toast-txt { flex: 1; min-width: 0; }
+  .toast-txt strong { display: block; color: var(--ds-ink); font-size: 12px; font-weight: 650; line-height: 1.4; }
+  .toast-x { border: 0; background: transparent; color: var(--ds-subtle); padding: 2px; border-radius: 5px; }
+  .toast-x:hover { color: var(--ds-body); }
+  .toast-x .ic { width: 13px; height: 13px; }
+  .proto-note { margin-top: 6px; text-align: center; font-size: 10.5px; color: var(--ds-faint); }
+
+  @media (max-width: 1320px) {
+    .shell { grid-template-columns: 224px minmax(0, 1fr); }
+    .sim { position: static; grid-column: 1 / -1; }
+    .sim-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .sim-fields details, .sim-advanced { grid-column: 1 / -1; }
+    .sim-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sim-note { grid-column: 1 / -1; }
+  }
+  @media (max-width: 980px) {
+    .topbar { padding: 0 14px; }
+    .brand-txt small { display: none; }
+    .crumbs span, .crumbs .ic { display: none; }
+    .shell { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 50px; gap: 14px; }
+    .side { position: static; }
+    .steps { flex-direction: row; overflow-x: auto; padding: 6px; }
+    .steps-label { display: none; }
+    .step { width: auto; flex: 0 0 auto; padding: 7px 10px; }
+    .step .step-ic { width: 26px; height: 26px; }
+    .step .step-txt small { display: none; }
+    .help-card { display: none; }
+    .hero { flex-direction: column; }
+    .hero-flow { flex: none; width: 100%; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; }
+    .mini { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .comp { align-items: flex-start; }
+    .comp-controls { width: 100%; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 13px; }
+    .topbar { height: 56px; }
+    .status-chip { display: none; }
+    .page-title h1 { font-size: 20px; }
+    .hero { padding: 18px; }
+    .hero-copy h2 { font-size: 21px; }
+    .hero-flow { grid-template-columns: 1fr; }
+    .mini { flex-direction: row; align-items: center; }
+    .stats { grid-template-columns: 1fr; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .sim-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .sim-results { grid-template-columns: 1fr; }
+    .modal-f { flex-direction: column; align-items: stretch; }
+    .modal-f .btn { width: 100%; }
+    .toasts { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
+    .flow .tag { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   Kima RH — protótipo funcional do redesign das configurações da folha.
+   HTML/CSS/JS puro, sem dependências. Os dados ficam no localStorage.
+   ════════════════════════════════════════════════════════════════════════ */
+
+const STORAGE_KEY = 'kima-payroll-settings-prototype-v1';
+const SCHEMA = 1;
+
+const ICONS = {
+  summary: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+  tax: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  chevron: '<path d="m9 18 6-6-6-6"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11"/>',
+  calc: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+  wallet: '<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>'
+};
+
+function icon(name, cls) {
+  return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+}
+
+/* ── Defaults ──────────────────────────────────────────────────────────── */
+
+const DEFAULT_BRACKETS = [
+  { id: 'irt-2026-01', label: 'Até 150.000 Kz', upTo: 150000, lowerLimit: 0, fixed: 0, rate: 0 },
+  { id: 'irt-2026-02', label: '150.001 – 200.000 Kz', upTo: 200000, lowerLimit: 150000, fixed: 12500, rate: 16 },
+  { id: 'irt-2026-03', label: '200.001 – 300.000 Kz', upTo: 300000, lowerLimit: 200000, fixed: 31250, rate: 18 },
+  { id: 'irt-2026-04', label: '300.001 – 500.000 Kz', upTo: 500000, lowerLimit: 300000, fixed: 49250, rate: 19 },
+  { id: 'irt-2026-05', label: '500.001 – 1.000.000 Kz', upTo: 1000000, lowerLimit: 500000, fixed: 87250, rate: 20 },
+  { id: 'irt-2026-06', label: '1.000.001 – 1.500.000 Kz', upTo: 1500000, lowerLimit: 1000000, fixed: 187250, rate: 21 },
+  { id: 'irt-2026-07', label: '1.500.001 – 2.000.000 Kz', upTo: 2000000, lowerLimit: 1500000, fixed: 292250, rate: 22 },
+  { id: 'irt-2026-08', label: '2.000.001 – 2.500.000 Kz', upTo: 2500000, lowerLimit: 2000000, fixed: 402250, rate: 23 },
+  { id: 'irt-2026-09', label: '2.500.001 – 5.000.000 Kz', upTo: 5000000, lowerLimit: 2500000, fixed: 517250, rate: 24 },
+  { id: 'irt-2026-10', label: '5.000.001 – 10.000.000 Kz', upTo: 10000000, lowerLimit: 5000000, fixed: 1117250, rate: 24.5 },
+  { id: 'irt-2026-11', label: 'Acima de 10.000.000 Kz', upTo: null, lowerLimit: 10000000, fixed: 2342250, rate: 25 }
+];
+
+const COMPONENT_CATALOG = [
+  { code: 'baseSalary', label: 'Salário-base', desc: 'O vencimento base mensal combinado com o colaborador.', inss: 'subject', irt: 'subject' },
+  { code: 'mealAllowance', label: 'Subsídio de alimentação', desc: 'Ajuda para refeições. Por regra, isenta de IRT até 30.000 Kz por mês.', inss: 'subject', irt: 'exemptUpTo', limit: { type: 'fixed', amount: 30000, period: 'month' } },
+  { code: 'transportAllowance', label: 'Subsídio de transporte', desc: 'Ajuda para deslocações. Por regra, isenta de IRT até 30.000 Kz por mês.', inss: 'subject', irt: 'exemptUpTo', limit: { type: 'fixed', amount: 30000, period: 'month' } },
+  { code: 'vacationAllowance', label: 'Subsídio de férias', desc: 'Subsídio de férias. Isento de INSS e sujeito a IRT.', inss: 'exempt', irt: 'subject' },
+  { code: 'christmasAllowance', label: 'Subsídio de Natal', desc: 'Subsídio de Natal. Sujeito a INSS e IRT.', inss: 'subject', irt: 'subject' },
+  { code: 'overtime', label: 'Horas extraordinárias', desc: 'Trabalho realizado fora do horário normal.', inss: 'subject', irt: 'subject' },
+  { code: 'commissions', label: 'Comissões', desc: 'Valores variáveis pagos por vendas ou objectivos.', inss: 'subject', irt: 'subject' },
+  { code: 'bonuses', label: 'Prémios', desc: 'Prémios de desempenho atribuídos pela empresa.', inss: 'subject', irt: 'subject' },
+  { code: 'gratifications', label: 'Gratificações', desc: 'Gratificações atribuídas pela empresa.', inss: 'subject', irt: 'subject' },
+  { code: 'familyAllowance', label: 'Abono de família', desc: 'Abono de família. Isento de IRT até 5% do salário-base.', inss: 'subject', irt: 'exemptUpTo', limit: { type: 'percentOfBaseSalary', percent: 5 } },
+  { code: 'reimbursements', label: 'Reembolso de despesas', desc: 'Reembolso de despesas comprovadas. Fora do âmbito de INSS e IRT.', inss: 'exempt', irt: 'notSubject' },
+  { code: 'other', label: 'Outras remunerações', desc: 'Outras remunerações não classificadas nas restantes rubricas.', inss: 'subject', irt: 'subject' }
+];
+
+const INSS_OPTIONS = [
+  { v: 'subject', l: 'Sujeito' },
+  { v: 'exempt', l: 'Isento' },
+  { v: 'notSubject', l: 'Não sujeito' }
+];
+const IRT_OPTIONS = [
+  { v: 'subject', l: 'Sujeito' },
+  { v: 'exempt', l: 'Isento' },
+  { v: 'notSubject', l: 'Não sujeito' },
+  { v: 'exemptUpTo', l: 'Isento até limite' }
+];
+const INSS_LABELS = { subject: 'Sujeito', exempt: 'Isento', notSubject: 'Não sujeito' };
+const IRT_LABELS = { subject: 'Sujeito', exempt: 'Isento', notSubject: 'Não sujeito', exemptUpTo: 'Isento até' };
+const ROUNDING_LABELS = { halfUp: 'Meio para cima', halfEven: 'Meio para par', down: 'Para baixo', up: 'Para cima' };
+
+const CATEGORIES = ['Administração', 'Comercial', 'Direcção', 'Motoristas', 'Produção', 'Técnica'];
+const EMPLOYEES = [
+  { id: 'emp-001', name: 'Ana Silva', category: 'Comercial' },
+  { id: 'emp-002', name: 'Bruno Mateus', category: 'Motoristas' },
+  { id: 'emp-003', name: 'Carla Domingos', category: 'Administração' },
+  { id: 'emp-004', name: 'Daniel Kiala', category: 'Produção' },
+  { id: 'emp-005', name: 'Eunice Baptista', category: 'Técnica' }
+];
+
+const OVERRIDE_PARAMS = {
+  inssEmployee: { label: 'INSS do trabalhador', suffix: '%', placeholder: '3', type: 'percent' },
+  inssEmployer: { label: 'INSS da empresa', suffix: '%', placeholder: '8', type: 'percent' },
+  tolerance: { label: 'Tolerância de atraso', suffix: 'min', placeholder: '10', type: 'int' },
+  mealLimit: { label: 'Limite de isenção — alimentação', suffix: 'Kz', placeholder: '30000', type: 'money' },
+  transportLimit: { label: 'Limite de isenção — transporte', suffix: 'Kz', placeholder: '30000', type: 'money' }
+};
+
+/* ── Utilities ─────────────────────────────────────────────────────────── */
+
+const deepClone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v) => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const round2 = (v) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+
+const nf = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 });
+const fmt = (v) => nf.format(round2(v));
+const money = (v) => fmt(v) + ' Kz';
+const pct = (v) => fmt(v) + '%';
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function currentPeriod() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function formatPeriod(period) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(period || ''));
+  if (!m) return '—';
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return '—';
+  return MONTHS[month - 1] + ' de ' + m[1];
+}
+function formatDate(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/* ── Default rules / state ─────────────────────────────────────────────── */
+
+function defaultComponentRules() {
+  const out = {};
+  for (const c of COMPONENT_CATALOG) {
+    out[c.code] = { inss: c.inss, irt: c.irt };
+    if (c.limit) out[c.code].irtExemptLimit = deepClone(c.limit);
+  }
+  return out;
+}
+
+function defaultRules() {
+  return {
+    irt: {
+      group: 'A',
+      exemptionLimit: 150000,
+      tableVersion: 'Lei n.º 14/25 — OGE 2026',
+      brackets: deepClone(DEFAULT_BRACKETS)
+    },
+    inss: { employeeRate: 3, employerRate: 8 },
+    lateness: { method: 'hourly', toleranceMinutes: 10 },
+    absences: { ignoreJustified: true },
+    components: defaultComponentRules(),
+    rounding: { decimalPlaces: 2, mode: 'halfUp' },
+    autoApply: false
+  };
+}
+
+function defaultSim() {
+  return { base: 300000, meal: 0, transport: 0, overtime: 0, absenceHours: 0, lateMinutes: 0, otherDeductions: 0, weeklyHours: 40 };
+}
+
+function defaultVersions() {
+  return [{
+    id: 'payroll-rules-2026-v1',
+    version: 1,
+    name: 'IRT Angola 2026 — versão 1',
+    effectiveFrom: '2026-01',
+    active: true,
+    rules: defaultRules(),
+    createdAt: '2026-01-01T00:00:00.000Z',
+    createdBy: 'Sistema',
+    justification: 'Tabela inicial do OGE 2026 (Lei n.º 14/25).'
+  }];
+}
+
+function defaultState() {
+  return {
+    schema: SCHEMA,
+    versions: defaultVersions(),
+    overrides: [],
+    draft: defaultRules(),
+    meta: {
+      name: 'Regras salariais — versão 2',
+      effectiveFrom: currentPeriod() >= '2026-01' ? currentPeriod() : '2026-01',
+      justification: ''
+    },
+    sim: defaultSim(),
+    theme: 'light'
+  };
+}
+
+function sortedVersionsOf(s) {
+  return [...s.versions].sort((a, b) => a.effectiveFrom === b.effectiveFrom ? a.version - b.version : (a.effectiveFrom < b.effectiveFrom ? -1 : 1));
+}
+function latestVersionOf(s) { const list = sortedVersionsOf(s); return list[list.length - 1]; }
+function maxVersionOf(s) { return Math.max(0, ...s.versions.map((v) => Number(v.version) || 0)); }
+
+function sanitizeState(raw) {
+  if (!raw || raw.schema !== SCHEMA) return defaultState();
+  if (!Array.isArray(raw.versions) || raw.versions.length === 0) return defaultState();
+  const next = defaultState();
+  next.versions = raw.versions.map((v) => ({
+    id: String(v.id || 'v-' + Math.random().toString(36).slice(2)),
+    version: Number(v.version) || 1,
+    name: String(v.name || 'Versão'),
+    effectiveFrom: /^\d{4}-\d{2}$/.test(v.effectiveFrom) ? v.effectiveFrom : '2026-01',
+    active: Boolean(v.active),
+    rules: v.rules || defaultRules(),
+    createdAt: v.createdAt || new Date().toISOString(),
+    createdBy: v.createdBy || 'Sistema',
+    justification: v.justification || ''
+  }));
+  next.overrides = Array.isArray(raw.overrides) ? raw.overrides : [];
+  next.draft = raw.draft || deepClone(latestVersionOf(next).rules);
+  next.meta = Object.assign(defaultState().meta, raw.meta || {});
+  next.sim = Object.assign(defaultSim(), raw.sim || {});
+  next.theme = raw.theme === 'dark' ? 'dark' : 'light';
+  if (next.meta.effectiveFrom < latestVersionOf(next).effectiveFrom) {
+    next.meta.effectiveFrom = latestVersionOf(next).effectiveFrom;
+  }
+  return next;
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    return sanitizeState(JSON.parse(raw));
+  } catch (error) {
+    return defaultState();
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      schema: SCHEMA,
+      versions: state.versions,
+      overrides: state.overrides,
+      draft: state.draft,
+      meta: state.meta,
+      sim: state.sim,
+      theme: state.theme
+    }));
+  } catch (error) { /* armazenamento indisponível */ }
+}
+
+/* ── Calculation ───────────────────────────────────────────────────────── */
+
+function findBracket(taxableIncome, irt) {
+  if (!irt.brackets.length) return null;
+  if (taxableIncome <= 0) return irt.brackets[0];
+  return irt.brackets.find((b) => b.upTo === null || taxableIncome <= b.upTo) || irt.brackets[irt.brackets.length - 1];
+}
+
+function calculate(rules, sim) {
+  const s = Object.assign(defaultSim(), sim || {});
+  const baseSalary = Math.max(0, num(s.base));
+  const earnings = [{ code: 'baseSalary', amount: baseSalary }];
+  if (num(s.meal) > 0) earnings.push({ code: 'mealAllowance', amount: Math.max(0, num(s.meal)) });
+  if (num(s.transport) > 0) earnings.push({ code: 'transportAllowance', amount: Math.max(0, num(s.transport)) });
+  if (num(s.overtime) > 0) earnings.push({ code: 'overtime', amount: Math.max(0, num(s.overtime)) });
+
+  const parts = earnings.map((e) => {
+    const inc = rules.components[e.code] || rules.components.other || { inss: 'subject', irt: 'subject' };
+    const amount = round2(e.amount);
+    const inssBase = inc.inss === 'subject' ? amount : 0;
+    let exempt = 0;
+    if (inc.irt === 'exempt' || inc.irt === 'notSubject') exempt = amount;
+    else if (inc.irt === 'exemptUpTo') {
+      let limit = 0;
+      const l = inc.irtExemptLimit;
+      if (l && l.type === 'fixed') limit = num(l.amount);
+      else if (l && l.type === 'percentOfBaseSalary') limit = baseSalary * num(l.percent) / 100;
+      exempt = Math.min(amount, Math.max(0, limit));
+    }
+    return { amount, inssBase, irtBase: amount - exempt };
+  });
+
+  const gross = round2(sum(parts.map((p) => p.amount)));
+  const inssBase = round2(sum(parts.map((p) => p.inssBase)));
+  const inssEmployee = round2(inssBase * num(rules.inss.employeeRate) / 100);
+  const inssEmployer = round2(inssBase * num(rules.inss.employerRate) / 100);
+  const irtTaxableBase = round2(sum(parts.map((p) => p.irtBase)));
+  const taxableIncome = round2(Math.max(0, irtTaxableBase - inssEmployee));
+
+  const bracket = findBracket(taxableIncome, rules.irt);
+  let irt = 0;
+  if (taxableIncome > num(rules.irt.exemptionLimit) && bracket && num(bracket.rate) > 0) {
+    irt = round2(num(bracket.fixed) + Math.max(0, taxableIncome - num(bracket.lowerLimit)) * num(bracket.rate) / 100);
+  }
+  irt = Math.max(0, irt);
+
+  const weeklyHours = num(s.weeklyHours) > 0 ? num(s.weeklyHours) : 40;
+  const dailyHours = 8;
+  const hourlyRate = baseSalary * 12 / (52 * weeklyHours);
+  const dailyRate = hourlyRate * dailyHours;
+
+  const lateMinutes = Math.max(0, Math.round(num(s.lateMinutes)) - Math.max(0, Math.round(num(rules.lateness.toleranceMinutes))));
+  const lateDeductions = round2(rules.lateness.method === 'daily'
+    ? dailyRate * lateMinutes / (dailyHours * 60)
+    : hourlyRate * lateMinutes / 60);
+
+  const absenceHours = Math.max(0, num(s.absenceHours));
+  const absenceDeductions = round2(hourlyRate * absenceHours);
+  const otherDeductions = round2(Math.max(0, num(s.otherDeductions)));
+
+  const totalDeductions = round2(inssEmployee + irt + lateDeductions + absenceDeductions + otherDeductions);
+  const net = Math.max(0, round2(gross - totalDeductions));
+
+  return { gross, inssBase, inssEmployee, inssEmployer, inssRate: num(rules.inss.employeeRate), irtTaxableBase, taxableIncome, irt, bracket, hourlyRate, dailyRate, lateMinutes, lateDeductions, absenceHours, absenceDeductions, otherDeductions, totalDeductions, net };
+}
+
+function describeIncidence(rule) {
+  if (!rule) return '—';
+  const inss = INSS_LABELS[rule.inss] || rule.inss;
+  let irt = IRT_LABELS[rule.irt] || rule.irt;
+  if (rule.irt === 'exemptUpTo') {
+    const l = rule.irtExemptLimit;
+    if (l && l.type === 'fixed') irt += ' ' + money(l.amount);
+    else if (l && l.type === 'percentOfBaseSalary') irt += ' ' + fmt(l.percent) + '% do base';
+    else irt = 'Isento até 0 Kz';
+  }
+  return 'INSS ' + inss + ' · IRT ' + irt;
+}
+
+function bracketChangedCount(a, b) {
+  let changed = 0;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) changed += 1;
+  }
+  return changed;
+}
+
+function diffRules(a, b) {
+  const out = [];
+  const add = (label, from, to) => { if (String(from) !== String(to)) out.push({ label, from: String(from), to: String(to) }); };
+
+  add('INSS do trabalhador', pct(a.inss.employeeRate), pct(b.inss.employeeRate));
+  add('INSS da empresa', pct(a.inss.employerRate), pct(b.inss.employerRate));
+  add('Método de atrasos', a.lateness.method === 'daily' ? 'Por dia' : 'Por hora', b.lateness.method === 'daily' ? 'Por dia' : 'Por hora');
+  add('Tolerância de atraso', num(a.lateness.toleranceMinutes) + ' min', num(b.lateness.toleranceMinutes) + ' min');
+  add('Faltas justificadas', a.absences.ignoreJustified ? 'Não descontam' : 'Descontam', b.absences.ignoreJustified ? 'Não descontam' : 'Descontam');
+  add('Identificação da tabela de IRT', a.irt.tableVersion, b.irt.tableVersion);
+  add('Limite de isenção de IRT', money(a.irt.exemptionLimit), money(b.irt.exemptionLimit));
+  if (JSON.stringify(a.irt.brackets) !== JSON.stringify(b.irt.brackets)) {
+    const changed = bracketChangedCount(a.irt.brackets, b.irt.brackets);
+    out.push({ label: 'Tabela de IRT', from: a.irt.brackets.length + ' escalões', to: b.irt.brackets.length + ' escalões' + (changed ? ' · ' + changed + ' alterado(s)' : '') });
+  }
+  add('Casas decimais', a.rounding.decimalPlaces, b.rounding.decimalPlaces);
+  add('Modo de arredondamento', ROUNDING_LABELS[a.rounding.mode] || a.rounding.mode, ROUNDING_LABELS[b.rounding.mode] || b.rounding.mode);
+  add('Aplicação automática', a.autoApply ? 'Ligada' : 'Desligada', b.autoApply ? 'Ligada' : 'Desligada');
+
+  for (const c of COMPONENT_CATALOG) {
+    const ra = a.components[c.code];
+    const rb = b.components[c.code];
+    if (JSON.stringify(ra) !== JSON.stringify(rb)) {
+      out.push({ label: 'Rubrica · ' + c.label, from: describeIncidence(ra), to: describeIncidence(rb) });
+    }
+  }
+  return out;
+}
+
+/* ── Validation ────────────────────────────────────────────────────────── */
+
+function validate(changes) {
+  const errors = [];
+  const warnings = [];
+  const err = (path, message) => errors.push({ path, message });
+  const warn = (path, message) => warnings.push({ path, message });
+  const r = state.draft;
+  const latest = latestVersionOf(state);
+
+  if (!String(state.meta.name || '').trim()) err('meta.name', 'Dê um nome à nova versão.');
+  if (!/^\d{4}-\d{2}$/.test(String(state.meta.effectiveFrom || ''))) {
+    err('meta.effectiveFrom', 'Escolha um mês de vigência válido.');
+  } else if (latest && state.meta.effectiveFrom < latest.effectiveFrom) {
+    err('meta.effectiveFrom', 'A vigência não pode ser anterior a ' + formatPeriod(latest.effectiveFrom) + '.');
+  }
+
+  const inssOk = (v) => num(v) >= 0 && num(v) <= 100;
+  if (!inssOk(r.inss.employeeRate)) err('inss', 'A taxa de INSS do trabalhador deve estar entre 0% e 100%.');
+  if (!inssOk(r.inss.employerRate)) err('inss', 'A taxa de INSS da empresa deve estar entre 0% e 100%.');
+
+  if (num(r.lateness.toleranceMinutes) < 0) err('lateness', 'A tolerância de atraso deve ser igual ou superior a zero.');
+  if (r.lateness.method !== 'hourly' && r.lateness.method !== 'daily') err('lateness', 'Escolha o método de desconto de atrasos.');
+
+  if (num(r.irt.exemptionLimit) < 0) err('irt', 'O limite de isenção de IRT não pode ser negativo.');
+  if (!r.irt.brackets.length) err('irt', 'A tabela de IRT precisa de pelo menos um escalão.');
+  let lastUpTo = -Infinity;
+  r.irt.brackets.forEach((b, i) => {
+    const n = i + 1;
+    if (num(b.lowerLimit) < 0) err('irt', 'Escalão ' + n + ': o limite inferior não pode ser negativo.');
+    if (num(b.fixed) < 0) err('irt', 'Escalão ' + n + ': a parcela fixa não pode ser negativa.');
+    if (num(b.rate) < 0 || num(b.rate) > 100) err('irt', 'Escalão ' + n + ': a taxa deve estar entre 0% e 100%.');
+    if (b.upTo === null || b.upTo === '' || b.upTo === undefined) {
+      if (i !== r.irt.brackets.length - 1) err('irt', 'Escalão ' + n + ': só o último escalão pode não ter limite superior.');
+    } else {
+      if (num(b.upTo) <= 0) err('irt', 'Escalão ' + n + ': indique um limite superior válido.');
+      if (num(b.upTo) <= lastUpTo) err('irt', 'Escalão ' + n + ': os limites superiores devem ser crescentes.');
+      lastUpTo = num(b.upTo);
+    }
+  });
+
+  if (num(r.rounding.decimalPlaces) < 0 || num(r.rounding.decimalPlaces) > 6) err('rounding', 'As casas decimais devem estar entre 0 e 6.');
+  if (!ROUNDING_LABELS[r.rounding.mode]) err('rounding', 'Escolha um modo de arredondamento válido.');
+
+  for (const c of COMPONENT_CATALOG) {
+    const rule = r.components[c.code];
+    if (!rule || rule.irt !== 'exemptUpTo') continue;
+    const l = rule.irtExemptLimit;
+    if (l && l.type === 'fixed' && num(l.amount) < 0) err('components', 'Rubrica ' + c.label + ': o limite fixo não pode ser negativo.');
+    if (l && l.type === 'percentOfBaseSalary' && (num(l.percent) < 0 || num(l.percent) > 100)) err('components', 'Rubrica ' + c.label + ': a percentagem deve estar entre 0% e 100%.');
+  }
+
+  if (!String(state.meta.justification || '').trim()) warn('meta.justification', 'Recomendado preencher o fundamento da alteração para auditoria.');
+  if (changes && changes.length === 0) warn('changes', 'Ainda não há alterações às regras. A publicação está desactivada.');
+
+  return { errors, warnings, ok: errors.length === 0 };
+}
+
+/* ── Runtime state ─────────────────────────────────────────────────────── */
+
+let state = loadState();
+const ui = {
+  section: 'summary',
+  showPublish: false,
+  showHistory: false,
+  showReset: false,
+  overrideForm: { scope: 'category', target: '', effectiveFrom: currentPeriod(), justification: '', param: 'inssEmployee', value: '' }
+};
+
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 250);
+}
+
+/* ── Toasts / helpers ──────────────────────────────────────────────────── */
+
+function toast(message, type) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || 'info');
+  const ic = type === 'success' ? 'check' : type === 'error' ? 'alert' : type === 'warning' ? 'alert' : 'info';
+  el.innerHTML = '<span class="toast-ic">' + icon(ic) + '</span><div class="toast-txt"><strong>' + esc(message) + '</strong></div><button class="toast-x" aria-label="Fechar">' + icon('close') + '</button>';
+  document.getElementById('toasts').appendChild(el);
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 210); };
+  el.querySelector('.toast-x').addEventListener('click', close);
+  setTimeout(close, 4400);
+}
+
+function selectOptions(options, selected) {
+  return options.map((o) => '<option value="' + o.v + '"' + (o.v === selected ? ' selected' : '') + '>' + o.l + '</option>').join('');
+}
+
+function deltaChip(from, to, suffix) {
+  if (String(from) === String(to)) return '';
+  return '<span class="delta-chip">' + esc(fmt(from) + (suffix || '')) + ' → ' + esc(fmt(to) + (suffix || '')) + '</span>';
+}
+
+function targetLabel(scope, target) {
+  if (scope === 'employee') {
+    const e = EMPLOYEES.find((x) => x.id === target);
+    return e ? e.name : target;
+  }
+  return target;
+}
+
+function describePatch(patch) {
+  const parts = [];
+  if (patch.inss && patch.inss.employeeRate != null) parts.push('INSS trabalhador ' + pct(patch.inss.employeeRate));
+  if (patch.inss && patch.inss.employerRate != null) parts.push('INSS empresa ' + pct(patch.inss.employerRate));
+  if (patch.lateness && patch.lateness.toleranceMinutes != null) parts.push('tolerância ' + num(patch.lateness.toleranceMinutes) + ' min');
+  if (patch.components && patch.components.mealAllowance) {
+    const l = patch.components.mealAllowance.irtExemptLimit;
+    if (l && l.type === 'fixed') parts.push('alimentação isenta até ' + money(l.amount));
+  }
+  if (patch.components && patch.components.transportAllowance) {
+    const l = patch.components.transportAllowance.irtExemptLimit;
+    if (l && l.type === 'fixed') parts.push('transporte isento até ' + money(l.amount));
+  }
+  return parts.join(' · ') || '—';
+}
+
+/* ── Render: chrome ────────────────────────────────────────────────────── */
+
+const STEPS = [
+  { id: 'summary', ic: 'summary', label: 'Resumo', hint: 'O essencial' },
+  { id: 'taxes', ic: 'tax', label: 'Impostos e descontos', hint: 'INSS, atrasos e faltas' },
+  { id: 'irt', ic: 'table', label: 'Tabela de IRT', hint: '11 escalões' },
+  { id: 'components', ic: 'gift', label: 'Subsídios e abonos', hint: 'O que conta para cada imposto' },
+  { id: 'overrides', ic: 'shield', label: 'Excepções', hint: 'Por categoria ou pessoa' }
+];
+
+function renderTopbar() {
+  return '' +
+    '<header class="topbar">' +
+      '<div class="brand"><span class="brand-mark">K</span><span class="brand-txt"><strong>Kima RH</strong><small>Gestão de pessoas</small></span></div>' +
+      '<span class="top-sep"></span>' +
+      '<div class="crumbs"><span>Folha de pagamento</span>' + icon('chevron') + '<strong>Configurações</strong></div>' +
+      '<div class="top-right"><span class="status-chip" id="top-status"></span><button class="icon-btn" data-action="toggle-theme" title="' + (state.theme === 'dark' ? 'Modo claro' : 'Modo escuro') + '" aria-label="Alternar tema">' + icon(state.theme === 'dark' ? 'sun' : 'moon') + '</button></div>' +
+    '</header>';
+}
+
+function renderNav() {
+  const items = STEPS.map((s) =>
+    '<button type="button" class="step' + (ui.section === s.id ? ' is-active' : '') + '" data-action="go" data-value="' + s.id + '"' + (ui.section === s.id ? ' aria-current="page"' : '') + '>' +
+      '<span class="step-ic">' + icon(s.ic) + '</span><span class="step-txt"><strong>' + s.label + '</strong><small>' + s.hint + '</small></span>' +
+    '</button>'
+  ).join('');
+
+  return '' +
+    '<aside class="side">' +
+      '<div class="steps"><div class="steps-label">Configurações</div>' + items + '</div>' +
+      '<div class="help-card"><div class="hc-ic">' + icon('shield') + '</div><strong>Alterar não apaga o passado</strong><p>Cada publicação cria uma versão nova. Salários já aprovados ou pagos não são recalculados.</p><button type="button" class="link-btn" data-action="open-history">' + icon('history') + ' Ver histórico de versões</button><br><br><button type="button" class="link-btn" data-action="open-reset">' + icon('reset') + ' Repor demonstração</button></div>' +
+    '</aside>';
+}
+
+function renderPageHead() {
+  const next = maxVersionOf(state) + 1;
+  return '' +
+    '<div class="page-head">' +
+      '<div class="page-title"><span class="eyebrow">Configurações da folha</span><h1>Regras da folha de pagamento</h1><p>Defina o INSS, o IRT, os descontos por atrasos e faltas e o que conta para cada imposto — em linguagem simples e com simulação antes de publicar.</p></div>' +
+      '<div class="head-actions"><button type="button" class="btn secondary" data-action="open-history">' + icon('history') + ' Histórico</button><button type="button" class="btn primary" data-action="open-publish" id="publish-btn">' + icon('save') + ' Publicar alterações <span class="pill soft" style="background:rgba(255,255,255,.16);border-color:transparent;color:#fff">v' + next + '</span></button></div>' +
+    '</div>' +
+    '<div id="dirty-banner"></div>' +
+    '<div id="validation"></div>';
+}
+
+/* ── Render: summary ───────────────────────────────────────────────────── */
+
+function renderSummary() {
+  return '' +
+    '<section class="section">' +
+      '<div class="hero card">' +
+        '<div class="hero-copy">' +
+          '<span class="eyebrow">Passo a passo, sem juridiquês</span>' +
+          '<h2>As regras dos salários, explicadas.</h2>' +
+          '<p class="lead">Aqui define quanto se desconta de <strong>INSS</strong>, como se calcula o <strong>IRT</strong> e o que acontece com <strong>atrasos e faltas</strong>. Antes de publicar, teste o impacto no simulador. Cada publicação cria uma <strong>versão imutável</strong>, válida para este mês e seguintes.</p>' +
+          '<div class="hero-actions"><button type="button" class="btn primary" data-action="go" data-value="taxes">' + icon('tax') + ' Rever impostos</button><button type="button" class="btn ghost" data-action="go" data-value="irt">' + icon('table') + ' Ver tabela de IRT</button></div>' +
+        '</div>' +
+        '<div class="hero-flow" aria-label="Resumo do cálculo">' +
+          '<div class="mini"><span>Bruto</span><strong id="hero-gross">—</strong></div><div class="mini-arrow">−</div>' +
+          '<div class="mini"><span>Descontos</span><strong id="hero-ded">—</strong></div><div class="mini-arrow">=</div>' +
+          '<div class="mini net"><span>Líquido</span><strong id="hero-net">—</strong></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="stats" class="stats"></div>' +
+      '<div class="card">' +
+        '<div class="card-h"><div><span class="eyebrow">Como funciona</span><h3>Do salário bruto ao líquido</h3><p>Cinco passos simples. O INSS e o IRT usam bases próprias, por isso a ordem importa.</p></div><span class="pill soft">5 passos</span></div>' +
+        '<div class="card-b"><ol class="flow">' +
+          '<li><span class="flow-n">1</span><div><strong>Somam-se as rubricas</strong><p>Salário-base, subsídios, horas extra e prémios formam o <strong>bruto</strong>.</p></div><span class="pill soft tag">Bruto</span></li>' +
+          '<li><span class="flow-n">2</span><div><strong>Calcula-se o INSS</strong><p>Uma percentagem do salário sujeito a INSS. Desconta-se ao trabalhador e a empresa paga a sua parte.</p></div><span class="pill soft tag">INSS</span></li>' +
+          '<li><span class="flow-n">3</span><div><strong>Calcula-se o IRT</strong><p>Subtrai-se o INSS à matéria tributável e aplica-se o escalão da tabela. Cada escalão tem uma parcela fixa e uma taxa.</p></div><span class="pill soft tag">IRT</span></li>' +
+          '<li><span class="flow-n">4</span><div><strong>Descontam-se faltas e atrasos</strong><p>Faltas não justificadas e minutos de atraso fora da tolerância são descontados ao valor/hora.</p></div><span class="pill soft tag">Assiduidade</span></li>' +
+          '<li><span class="flow-n">5</span><div><strong>Chega-se ao líquido</strong><p>Bruto menos INSS, IRT, faltas, atrasos e outros descontos. Nunca fica abaixo de zero.</p></div><span class="pill brand tag">Líquido</span></li>' +
+        '</ol></div>' +
+      '</div>' +
+      '<div id="diff-panel"></div>' +
+      '<div id="checklist"></div>' +
+      '<p class="proto-note">Protótipo de redesign · os dados ficam apenas neste navegador.</p>' +
+    '</section>';
+}
+
+/* ── Render: taxes ─────────────────────────────────────────────────────── */
+
+function renderTaxes() {
+  const r = state.draft;
+  return '' +
+    '<section class="section">' +
+      '<div class="sec-head"><div><span class="eyebrow">Passo 2</span><h2>Impostos e descontos</h2><p>Estes valores aplicam-se a todos, salvo excepções por categoria ou colaborador. Comece pelo INSS e depois ajuste atrasos e faltas.</p></div><div class="sec-tools"><button type="button" class="btn secondary small" data-action="reset-taxes">' + icon('reset') + ' Repor recomendado</button></div></div>' +
+      '<div class="card">' +
+        '<div class="card-h"><div><h3>INSS — Segurança Social</h3><p>Percentagem aplicada ao salário sujeito. A base pode excluir algumas rubricas (ver “Subsídios e abonos”).</p></div><span class="pill brand">Base própria</span></div>' +
+        '<div class="card-b">' +
+          '<div class="grid-2">' +
+            '<div class="field"><label for="inss-employee">Desconto ao trabalhador</label><div class="input-affix"><input class="input" id="inss-employee" type="number" min="0" max="100" step="0.1" data-type="number" data-bind="draft.inss.employeeRate" value="' + esc(r.inss.employeeRate) + '"><span class="suffix">%</span></div><span class="hint">Sai do salário do colaborador.</span></div>' +
+            '<div class="field"><label for="inss-employer">Contribuição da empresa</label><div class="input-affix"><input class="input" id="inss-employer" type="number" min="0" max="100" step="0.1" data-type="number" data-bind="draft.inss.employerRate" value="' + esc(r.inss.employerRate) + '"><span class="suffix">%</span></div><span class="hint">Custo da empresa, não desconta ao colaborador.</span></div>' +
+          '</div>' +
+          '<div class="inss-visual" id="inss-visual"></div>' +
+          '<details class="help"><summary>' + icon('info') + ' O que é o INSS e porque é separado do IRT?</summary><div class="help-body"><p>O INSS financia a protecção social e calcula-se sobre as rubricas marcadas como <strong>sujeitas</strong>. O IRT é um imposto sobre o rendimento e tem a sua própria base.</p><p>Por serem bases diferentes, uma rubrica pode pagar INSS e estar isenta de IRT — é o caso típico dos subsídios de alimentação e transporte.</p></div></details>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid-2">' +
+        '<div class="card">' +
+          '<div class="card-h"><div><h3>Atrasos</h3><p>Como descontar os minutos de atraso.</p></div></div>' +
+          '<div class="card-b">' +
+            '<div class="field"><label for="late-tolerance">Tolerância por dia</label><div class="input-affix"><input class="input" id="late-tolerance" type="number" min="0" step="1" data-type="int" data-bind="draft.lateness.toleranceMinutes" value="' + esc(r.lateness.toleranceMinutes) + '"><span class="suffix">min</span></div><span class="hint" id="late-hint"></span></div>' +
+            '<div class="field" style="margin-top:12px"><span class="field-label">Método de desconto</span><div class="seg" role="group" aria-label="Método de desconto de atrasos">' +
+              '<button type="button" class="' + (r.lateness.method === 'hourly' ? 'on' : '') + '" data-action="set-value" data-path="draft.lateness.method" data-value="hourly">Por hora</button>' +
+              '<button type="button" class="' + (r.lateness.method === 'daily' ? 'on' : '') + '" data-action="set-value" data-path="draft.lateness.method" data-value="daily">Por dia</button>' +
+            '</div><span class="hint" style="margin-top:5px">Por hora usa o salário/hora legal: salário × 12 ÷ (52 × horas semanais).</span></div>' +
+            '<details class="help"><summary>' + icon('info') + ' Como é calculado o desconto?</summary><div class="help-body"><p>O sistema ignora os primeiros minutos dentro da tolerância. Só o excedente é descontado.</p><p><code>minutos efetivos = atraso real − tolerância</code></p><p><code>desconto = salário/hora × minutos ÷ 60</code></p></div></details>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="card-h"><div><h3>Faltas</h3><p>Regra aplicada às ausências do mês.</p></div></div>' +
+          '<div class="card-b">' +
+            '<label class="switch" style="margin-top:2px"><input type="checkbox" data-type="bool" data-bind="draft.absences.ignoreJustified"' + (r.absences.ignoreJustified ? ' checked' : '') + '><span class="track"></span><span class="sw-txt">Não descontar faltas justificadas</span></label>' +
+            '<p class="hint" style="margin:10px 0 0">Quando ligado, faltas com justificação aprovada não geram desconto. Faltas injustificadas são sempre descontadas ao valor/hora.</p>' +
+            '<details class="help"><summary>' + icon('info') + ' O que conta como falta justificada?</summary><div class="help-body"><p>Doença comprovada, luto, casamento, dever cívico ou outras situações previstas na lei ou no regulamento interno. O RH marca a falta como justificada no registo de assiduidade.</p></div></details>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-h"><div><h3>Arredondamento e automação</h3><p>Detalhe técnico com impacto nos cêntimos.</p></div></div>' +
+        '<div class="card-b">' +
+          '<div class="grid-3">' +
+            '<div class="field"><label for="round-decimals">Casas decimais</label><select class="select" id="round-decimals" data-type="number" data-bind="draft.rounding.decimalPlaces"><option value="0"' + (num(r.rounding.decimalPlaces) === 0 ? ' selected' : '') + '>0 (sem cêntimos)</option><option value="2"' + (num(r.rounding.decimalPlaces) === 2 ? ' selected' : '') + '>2 (cêntimos)</option></select></div>' +
+            '<div class="field"><label for="round-mode">Modo</label><select class="select" id="round-mode" data-type="text" data-bind="draft.rounding.mode"><option value="halfUp"' + (r.rounding.mode === 'halfUp' ? ' selected' : '') + '>Meio para cima</option><option value="halfEven"' + (r.rounding.mode === 'halfEven' ? ' selected' : '') + '>Meio para par</option><option value="down"' + (r.rounding.mode === 'down' ? ' selected' : '') + '>Para baixo</option><option value="up"' + (r.rounding.mode === 'up' ? ' selected' : '') + '>Para cima</option></select></div>' +
+            '<div class="field"><span class="field-label">Aplicação automática</span><label class="switch" style="height:38px"><input type="checkbox" data-type="bool" data-bind="draft.autoApply"' + (r.autoApply ? ' checked' : '') + '><span class="track"></span><span class="sw-txt">Aplicar nas próximas folhas</span></label></div>' +
+          '</div>' +
+          '<p class="hint" style="margin-top:8px">Recomendado: 2 casas e “meio para cima”. A aplicação automática só deve ser ligada depois de validar a versão.</p>' +
+        '</div>' +
+      '</div>' +
+      '<div id="example-tax" class="card example-card"></div>' +
+    '</section>';
+}
+
+/* ── Render: IRT ───────────────────────────────────────────────────────── */
+
+function renderIrt() {
+  const r = state.draft;
+  const rows = r.irt.brackets.map((b, i) =>
+    '<tr data-bracket-row="' + esc(b.id) + '">' +
+      '<td><input class="input cell-input" data-type="text" data-bind="draft.irt.brackets.' + i + '.label" value="' + esc(b.label) + '" aria-label="Nome do escalão ' + (i + 1) + '"></td>' +
+      '<td><input class="input cell-input num" type="number" min="0" data-nullable="true" data-type="number" data-bind="draft.irt.brackets.' + i + '.upTo" value="' + (b.upTo === null ? '' : esc(b.upTo)) + '" placeholder="Sem limite" aria-label="Limite superior do escalão ' + (i + 1) + '"></td>' +
+      '<td><input class="input cell-input num" type="number" min="0" data-type="number" data-bind="draft.irt.brackets.' + i + '.lowerLimit" value="' + esc(b.lowerLimit) + '" aria-label="Limite inferior do escalão ' + (i + 1) + '"></td>' +
+      '<td><input class="input cell-input num" type="number" min="0" data-type="number" data-bind="draft.irt.brackets.' + i + '.fixed" value="' + esc(b.fixed) + '" aria-label="Parcela fixa do escalão ' + (i + 1) + '"></td>' +
+      '<td><input class="input cell-input num" type="number" min="0" max="100" step="0.1" data-type="number" data-bind="draft.irt.brackets.' + i + '.rate" value="' + esc(b.rate) + '" aria-label="Taxa do escalão ' + (i + 1) + '"></td>' +
+      '<td style="text-align:right"><button type="button" class="btn danger small" data-action="remove-bracket" data-index="' + i + '" title="Remover escalão" aria-label="Remover escalão ' + (i + 1) + '">' + icon('trash') + '</button></td>' +
+    '</tr>'
+  ).join('');
+
+  return '' +
+    '<section class="section">' +
+      '<div class="sec-head"><div><span class="eyebrow">Passo 3</span><h2>Tabela de IRT</h2><p>O IRT é calculado por escalões. A parcela fixa e os limites são usados exactamente como publicados — os saltos entre escalões são intencionais.</p></div><div class="sec-tools"><button type="button" class="btn secondary small" data-action="reset-irt">' + icon('reset') + ' Repor tabela oficial 2026</button></div></div>' +
+      '<div class="card">' +
+        '<div class="card-h"><div><h3>Escalões e taxas</h3><p>Fonte: Lei n.º 14/25 — Orçamento Geral do Estado 2026, Anexo I.</p></div><span class="pill soft">' + r.irt.brackets.length + ' escalões</span></div>' +
+        '<div class="card-b">' +
+          '<div class="grid-2">' +
+            '<div class="field"><label for="irt-version">Identificação da tabela</label><input class="input" id="irt-version" data-type="text" data-bind="draft.irt.tableVersion" value="' + esc(r.irt.tableVersion) + '"></div>' +
+            '<div class="field"><label for="irt-exemption">Limite de isenção</label><div class="input-affix"><input class="input" id="irt-exemption" type="number" min="0" data-type="number" data-bind="draft.irt.exemptionLimit" value="' + esc(r.irt.exemptionLimit) + '"><span class="suffix">Kz</span></div><span class="hint">Abaixo deste rendimento colectável, o IRT é zero.</span></div>' +
+          '</div>' +
+          '<div class="table-wrap"><table aria-label="Escalões de IRT"><thead><tr><th>Escalão</th><th class="num">Até (Kz)</th><th class="num">Limite inferior</th><th class="num">Parcela fixa</th><th class="num">Taxa</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<div class="table-foot"><button type="button" class="btn ghost small" data-action="add-bracket">' + icon('plus') + ' Adicionar escalão</button><span class="tiny muted">O último escalão pode não ter limite superior. Os limites superiores têm de ser crescentes.</span></div>' +
+          '<details class="help"><summary>' + icon('info') + ' Porque há saltos entre escalões?</summary><div class="help-body"><p>A lei publica uma <strong>parcela fixa</strong> para cada escalão. Não se deve interpolar nem suavizar: o valor é aplicado tal como está na tabela oficial.</p><p><code>IRT = parcela fixa + (rendimento colectável − limite inferior) × taxa</code></p><p>Se o rendimento colectável estiver dentro do limite de isenção, o IRT é zero.</p></div></details>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card example-card"><div class="card-h"><div><h3>Exemplo de aplicação</h3><p>Usa o salário-base do simulador para mostrar o escalão aplicado.</p></div><span class="pill brand">Ao vivo</span></div><div class="card-b" id="irt-example"></div></div>' +
+    '</section>';
+}
+
+/* ── Render: components ────────────────────────────────────────────────── */
+
+function renderComponents() {
+  const cards = COMPONENT_CATALOG.map((c) => {
+    const rule = state.draft.components[c.code] || { inss: c.inss, irt: c.irt };
+    const limit = rule.irtExemptLimit;
+    const limitType = !limit || limit.type === 'none' ? 'none' : limit.type;
+    let limitEditor = '';
+
+    if (rule.irt === 'exemptUpTo') {
+      let valueControl = '';
+      if (limitType === 'fixed') {
+        valueControl = '<div class="limit-row"><input class="input" type="number" min="0" data-type="number" data-bind="draft.components.' + c.code + '.irtExemptLimit.amount" value="' + esc(limit && limit.type === 'fixed' ? limit.amount : 0) + '" aria-label="Limite fixo de ' + esc(c.label) + '"><span class="tiny muted">Kz/mês</span></div>';
+      } else if (limitType === 'percentOfBaseSalary') {
+        valueControl = '<div class="limit-row"><input class="input" type="number" min="0" max="100" step="0.1" data-type="number" data-bind="draft.components.' + c.code + '.irtExemptLimit.percent" value="' + esc(limit && limit.type === 'percentOfBaseSalary' ? limit.percent : 0) + '" aria-label="Percentagem de ' + esc(c.label) + '"><span class="tiny muted">% do salário-base</span></div>';
+      }
+      limitEditor =
+        '<div class="limit-editor"><div class="seg small" role="group" aria-label="Tipo de isenção de ' + esc(c.label) + '">' +
+          '<button type="button" class="' + (limitType === 'none' ? 'on' : '') + '" data-action="limit-type" data-code="' + c.code + '" data-type="none">Sem isenção</button>' +
+          '<button type="button" class="' + (limitType === 'fixed' ? 'on' : '') + '" data-action="limit-type" data-code="' + c.code + '" data-type="fixed">Valor fixo</button>' +
+          '<button type="button" class="' + (limitType === 'percentOfBaseSalary' ? 'on' : '') + '" data-action="limit-type" data-code="' + c.code + '" data-type="percentOfBaseSalary">% do base</button>' +
+        '</div>' + valueControl + '</div>';
+    }
+
+    return '' +
+      '<div class="comp">' +
+        '<div class="comp-main"><div class="c-name">' + esc(c.label) + ' <span class="code">' + esc(c.code) + '</span></div><p class="c-desc">' + esc(c.desc) + '</p></div>' +
+        '<div class="comp-controls">' +
+          '<label class="mini-field"><span>INSS</span><select class="select" data-type="text" data-rerender="true" data-bind="draft.components.' + c.code + '.inss">' + selectOptions(INSS_OPTIONS, rule.inss) + '</select></label>' +
+          '<label class="mini-field"><span>IRT</span><select class="select" data-type="text" data-rerender="true" data-bind="draft.components.' + c.code + '.irt">' + selectOptions(IRT_OPTIONS, rule.irt) + '</select></label>' +
+          (limitEditor ? '<div class="mini-field"><span>Limite de isenção de IRT</span>' + limitEditor + '</div>' : '') +
+        '</div>' +
+      '</div>';
+  }).join('');
+
+  return '' +
+    '<section class="section">' +
+      '<div class="sec-head"><div><span class="eyebrow">Passo 4</span><h2>Subsídios e abonos</h2><p>Decida o que entra nas bases de INSS e de IRT. Uma rubrica pode pagar INSS e estar isenta de IRT — as bases são independentes.</p></div><div class="sec-tools"><button type="button" class="btn secondary small" data-action="reset-components">' + icon('reset') + ' Repor recomendado</button></div></div>' +
+      '<div class="card">' +
+        '<div class="card-h"><div><h3>Matriz de incidência</h3><p>“Sujeito” entra na base; “Isento” e “Não sujeito” não entram; “Isento até” só entra acima do limite.</p></div></div>' +
+        '<div class="card-b">' +
+          '<div class="legend"><span class="pill good">Sujeito</span><span class="pill soft">Isento</span><span class="pill soft">Não sujeito</span><span class="pill warn">Isento até limite</span></div>' +
+          '<div class="comp-list">' + cards + '</div>' +
+          '<details class="help"><summary>' + icon('info') + ' Qual a diferença entre isento e não sujeito?</summary><div class="help-body"><p><strong>Isento</strong>: a rubrica está no âmbito do imposto, mas a lei dispensa o pagamento. <strong>Não sujeito</strong>: a rubrica está fora do âmbito (por exemplo, reembolso de despesas comprovadas).</p><p>Para o INSS não existe a categoria “isento até”: ou a rubrica é sujeita, ou é isenta/não sujeita.</p></div></details>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+}
+
+/* ── Render: overrides ─────────────────────────────────────────────────── */
+
+function renderOverrides() {
+  const list = state.overrides.length
+    ? '<div class="ov-list">' + state.overrides.map((o) =>
+        '<div class="ov-item">' +
+          '<span class="pill ' + (o.scope === 'category' ? 'brand' : 'good') + '">' + (o.scope === 'category' ? 'Categoria' : 'Colaborador') + '</span>' +
+          '<div class="ov-main"><strong>' + esc(targetLabel(o.scope, o.target)) + '</strong><p>' + esc(describePatch(o.patch || {})) + '</p><p class="tiny muted">Vigente desde ' + esc(formatPeriod(o.effectiveFrom)) + ' · ' + esc(o.justification || 'Sem fundamento indicado') + '</p></div>' +
+          '<button type="button" class="btn danger small" data-action="remove-override" data-id="' + esc(o.id) + '">' + icon('trash') + ' Remover</button>' +
+        '</div>'
+      ).join('') + '</div>'
+    : '<div class="empty"><div class="empty-ic">' + icon('shield') + '</div><strong>Sem excepções registadas</strong><p>Todos os colaboradores seguem a versão global. Crie uma excepção quando uma categoria ou pessoa tiver condições diferentes.</p><button type="button" class="btn secondary small" data-action="example-override">' + icon('plus') + ' Criar exemplo</button></div>';
+
+  const f = ui.overrideForm;
+  const param = OVERRIDE_PARAMS[f.param] || OVERRIDE_PARAMS.inssEmployee;
+  const targetOptions = f.scope === 'category'
+    ? '<option value="">Selecionar categoria</option>' + CATEGORIES.map((c) => '<option value="' + esc(c) + '"' + (f.target === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('')
+    : '<option value="">Selecionar colaborador</option>' + EMPLOYEES.map((e) => '<option value="' + esc(e.id) + '"' + (f.target === e.id ? ' selected' : '') + '>' + esc(e.name) + ' — ' + esc(e.category) + '</option>').join('');
+
+  return '' +
+    '<section class="section">' +
+      '<div class="sec-head"><div><span class="eyebrow">Passo 5</span><h2>Excepções</h2><p>Condições próprias para uma categoria ou colaborador. Só os campos indicados mudam; os restantes continuam a herdar a versão global.</p></div></div>' +
+      '<div class="card">' +
+        '<div class="card-h"><div><h3>Como funciona a herança</h3><p>A regra mais específica ganha, campo a campo.</p></div><span class="pill brand">' + state.overrides.length + ' activa(s)</span></div>' +
+        '<div class="card-b">' +
+          '<div class="inherit"><span class="inherit-node active">Global</span><span class="inherit-arrow">→</span><span class="inherit-node">Categoria</span><span class="inherit-arrow">→</span><span class="inherit-node">Colaborador</span></div>' +
+          '<p class="hint" style="margin-top:9px">Exemplo: uma categoria pode ter tolerância de atraso diferente, mantendo as taxas de INSS globais. As excepções são guardadas imediatamente — não dependem da publicação de uma versão.</p>' +
+          '<div style="margin-top:12px">' + list + '</div>' +
+          '<div class="form-block">' +
+            '<h4>Nova excepção</h4><p class="form-sub">Escolha quem é abrangido e o único parâmetro que deve ser diferente.</p>' +
+            '<div class="grid-2">' +
+              '<div class="field"><span class="field-label">Âmbito</span><div class="seg" role="group" aria-label="Âmbito da excepção"><button type="button" class="' + (f.scope === 'category' ? 'on' : '') + '" data-action="override-scope" data-value="category">Categoria</button><button type="button" class="' + (f.scope === 'employee' ? 'on' : '') + '" data-action="override-scope" data-value="employee">Colaborador</button></div></div>' +
+              '<div class="field"><label for="ov-target">' + (f.scope === 'category' ? 'Categoria profissional' : 'Colaborador') + '</label><select class="select" id="ov-target" data-type="text" data-bind="ui.overrideForm.target">' + targetOptions + '</select></div>' +
+              '<div class="field"><label for="ov-effective">Vigência</label><input class="input" id="ov-effective" type="month" data-type="text" data-bind="ui.overrideForm.effectiveFrom" value="' + esc(f.effectiveFrom) + '"></div>' +
+              '<div class="field"><label for="ov-just">Fundamento</label><input class="input" id="ov-just" data-type="text" data-bind="ui.overrideForm.justification" value="' + esc(f.justification) + '" placeholder="Ex.: acordo colectivo de categoria"></div>' +
+              '<div class="field"><label for="ov-param">Parâmetro a alterar</label><select class="select" id="ov-param" data-type="text" data-bind="ui.overrideForm.param" data-rerender="true">' + Object.keys(OVERRIDE_PARAMS).map((k) => '<option value="' + k + '"' + (f.param === k ? ' selected' : '') + '>' + esc(OVERRIDE_PARAMS[k].label) + '</option>').join('') + '</select></div>' +
+              '<div class="field"><label for="ov-value">Novo valor</label><div class="input-affix"><input class="input" id="ov-value" type="number" step="0.1" data-type="text" data-bind="ui.overrideForm.value" value="' + esc(f.value) + '" placeholder="' + esc(param.placeholder) + '"><span class="suffix">' + esc(param.suffix) + '</span></div><span class="hint">Os restantes parâmetros são herdados.</span></div>' +
+            '</div>' +
+            '<div id="override-error"></div>' +
+            '<div class="form-actions"><button type="button" class="btn primary" data-action="add-override">' + icon('plus') + ' Adicionar excepção</button></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="callout info"><span>' + icon('info') + '</span><div><strong>A simulação usa as regras globais.</strong> As excepções aplicam-se apenas aos colaboradores ou categorias abrangidos, quando a folha é gerada.</div></div>' +
+    '</section>';
+}
+
+/* ── Render: simulator ─────────────────────────────────────────────────── */
+
+function renderSimulator() {
+  const s = state.sim;
+  return '' +
+    '<aside class="sim card" aria-label="Simulador de salário">' +
+      '<div class="sim-head"><div><span class="eyebrow">Simulador</span><h3>Teste antes de publicar</h3></div><button type="button" class="icon-btn" data-action="sim-reset" title="Repor valores do simulador" aria-label="Repor simulador">' + icon('reset') + '</button></div>' +
+      '<p class="sim-sub">Altere os valores e veja o impacto das regras no mesmo instante.</p>' +
+      '<div class="sim-fields">' +
+        '<div class="field"><label class="field-label" for="sim-base">Salário-base</label><div class="input-affix"><input class="input" id="sim-base" type="number" min="0" step="1000" data-type="number" data-bind="sim.base" value="' + esc(s.base) + '"><span class="suffix">Kz</span></div></div>' +
+        '<div class="field"><label class="field-label" for="sim-meal">Alimentação</label><div class="input-affix"><input class="input" id="sim-meal" type="number" min="0" step="1000" data-type="number" data-bind="sim.meal" value="' + esc(s.meal) + '"><span class="suffix">Kz</span></div></div>' +
+        '<div class="field"><label class="field-label" for="sim-transport">Transporte</label><div class="input-affix"><input class="input" id="sim-transport" type="number" min="0" step="1000" data-type="number" data-bind="sim.transport" value="' + esc(s.transport) + '"><span class="suffix">Kz</span></div></div>' +
+        '<div class="field"><label class="field-label" for="sim-overtime">Horas extra</label><div class="input-affix"><input class="input" id="sim-overtime" type="number" min="0" step="1000" data-type="number" data-bind="sim.overtime" value="' + esc(s.overtime) + '"><span class="suffix">Kz</span></div></div>' +
+        '<div class="field"><label class="field-label" for="sim-absence">Faltas não justificadas</label><div class="input-affix"><input class="input" id="sim-absence" type="number" min="0" step="1" data-type="number" data-bind="sim.absenceHours" value="' + esc(s.absenceHours) + '"><span class="suffix">h</span></div></div>' +
+        '<div class="field"><label class="field-label" for="sim-late">Atrasos no mês</label><div class="input-affix"><input class="input" id="sim-late" type="number" min="0" step="1" data-type="number" data-bind="sim.lateMinutes" value="' + esc(s.lateMinutes) + '"><span class="suffix">min</span></div></div>' +
+        '<details><summary>' + icon('calc') + ' Opções avançadas</summary><div class="sim-advanced">' +
+          '<div class="field"><label class="field-label" for="sim-weekly">Horas semanais</label><div class="input-affix"><input class="input" id="sim-weekly" type="number" min="1" max="60" step="1" data-type="number" data-bind="sim.weeklyHours" value="' + esc(s.weeklyHours) + '"><span class="suffix">h</span></div></div>' +
+          '<div class="field"><label class="field-label" for="sim-other">Outros descontos</label><div class="input-affix"><input class="input" id="sim-other" type="number" min="0" step="100" data-type="number" data-bind="sim.otherDeductions" value="' + esc(s.otherDeductions) + '"><span class="suffix">Kz</span></div></div>' +
+        '</div></details>' +
+      '</div>' +
+      '<div class="sim-results" id="sim-results"></div>' +
+      '<p class="sim-note">Cálculo estimado. Atrasos e faltas usam o salário-base para o valor/hora. As excepções não entram nesta simulação.</p>' +
+    '</aside>';
+}
+
+/* ── Render: modals ────────────────────────────────────────────────────── */
+
+function renderPublishModal() {
+  return '' +
+    '<div class="overlay" data-action="overlay-close"><div class="modal" role="dialog" aria-modal="true" aria-label="Publicar nova versão">' +
+      '<div class="modal-h"><div><span class="eyebrow">Nova versão</span><h3>Publicar alterações</h3><p>Passa a valer a partir do mês indicado. Versões anteriores ficam no histórico.</p></div><button type="button" class="modal-close" data-action="close-publish" aria-label="Fechar">' + icon('close') + '</button></div>' +
+      '<div class="modal-b">' +
+        '<div class="callout info"><span>' + icon('info') + '</span><div><strong>O que acontece ao publicar?</strong> É criada uma versão imutável com as regras atuais. Salários já aprovados ou pagos não são alterados.</div></div>' +
+        '<div class="grid-2">' +
+          '<div class="field" style="grid-column:1/-1"><label for="pub-name">Nome da versão</label><input class="input" id="pub-name" data-type="text" data-bind="meta.name" value="' + esc(state.meta.name) + '"></div>' +
+          '<div class="field"><label for="pub-effective">Vigência</label><input class="input" id="pub-effective" type="month" data-type="text" data-bind="meta.effectiveFrom" value="' + esc(state.meta.effectiveFrom) + '"><span class="hint">Não pode ser anterior à versão em vigor.</span></div>' +
+          '<div class="field" style="grid-column:1/-1"><label for="pub-just">Fundamento da alteração</label><textarea class="textarea" id="pub-just" rows="2" data-type="text" data-bind="meta.justification" placeholder="Ex.: actualização da tabela do OGE 2027.">' + esc(state.meta.justification) + '</textarea><span class="hint">Fica registado no histórico e na versão publicada.</span></div>' +
+        '</div>' +
+        '<div id="publish-validation"></div>' +
+        '<h4>Resumo das alterações</h4>' +
+        '<div class="pub-summary" id="publish-diff"></div>' +
+      '</div>' +
+      '<div class="modal-f" id="publish-footer"></div>' +
+    '</div></div>';
+}
+
+function renderHistoryModal() {
+  const versions = sortedVersionsOf(state).slice().reverse();
+  const current = latestVersionOf(state);
+  const items = versions.map((v) =>
+    '<div class="history-item' + (v.id === current.id ? ' current' : '') + '">' +
+      '<div class="v-badge">v' + v.version + '</div>' +
+      '<div class="history-main">' +
+        '<div class="h-top"><strong>' + esc(v.name) + '</strong>' + (v.id === current.id ? '<span class="pill good">Em vigor</span>' : '<span class="pill soft">Substituída</span>') + '</div>' +
+        '<p>Vigente desde ' + esc(formatPeriod(v.effectiveFrom)) + ' · criada em ' + esc(formatDate(v.createdAt)) + ' por ' + esc(v.createdBy || '—') + '</p>' +
+        '<p>INSS ' + pct(v.rules.inss.employeeRate) + ' / ' + pct(v.rules.inss.employerRate) + ' · ' + v.rules.irt.brackets.length + ' escalões de IRT · tolerância ' + num(v.rules.lateness.toleranceMinutes) + ' min</p>' +
+        (v.justification ? '<p class="h-just">“' + esc(v.justification) + '”</p>' : '') +
+      '</div>' +
+    '</div>'
+  ).join('');
+
+  const overrides = state.overrides.length
+    ? '<div class="ov-list">' + state.overrides.map((o) => '<div class="ov-item"><span class="pill brand">' + (o.scope === 'category' ? 'Categoria' : 'Colaborador') + '</span><div class="ov-main"><strong>' + esc(targetLabel(o.scope, o.target)) + '</strong><p>' + esc(describePatch(o.patch || {})) + '</p></div></div>').join('') + '</div>'
+    : '<p class="hint">Sem excepções activas.</p>';
+
+  return '' +
+    '<div class="overlay" data-action="overlay-close"><div class="modal wide" role="dialog" aria-modal="true" aria-label="Histórico de versões">' +
+      '<div class="modal-h"><div><span class="eyebrow">Histórico</span><h3>Versões publicadas</h3><p>As versões são imutáveis e mantêm autor, data e fundamento.</p></div><button type="button" class="modal-close" data-action="close-history" aria-label="Fechar">' + icon('close') + '</button></div>' +
+      '<div class="modal-b"><div class="history-list">' + items + '</div><h4>Excepções activas</h4>' + overrides + '</div>' +
+      '<div class="modal-f"><span class="f-note">A versão em vigor é aplicada às folhas do período correspondente e seguintes.</span><button type="button" class="btn secondary" data-action="close-history">Fechar</button></div>' +
+    '</div></div>';
+}
+
+function renderResetModal() {
+  return '' +
+    '<div class="overlay" data-action="overlay-close"><div class="modal small" role="dialog" aria-modal="true" aria-label="Repor demonstração">' +
+      '<div class="modal-h"><div><span class="eyebrow">Atenção</span><h3>Repor demonstração</h3></div><button type="button" class="modal-close" data-action="close-reset" aria-label="Fechar">' + icon('close') + '</button></div>' +
+      '<div class="modal-b"><p class="muted" style="margin:0">Isto apaga as versões, excepções e valores guardados neste navegador e volta ao estado inicial do protótipo.</p></div>' +
+      '<div class="modal-f"><button type="button" class="btn ghost" data-action="close-reset">Cancelar</button><button type="button" class="btn danger" data-action="confirm-reset">' + icon('reset') + ' Repor tudo</button></div>' +
+    '</div></div>';
+}
+
+function renderModals() {
+  return (ui.showPublish ? renderPublishModal() : '') + (ui.showHistory ? renderHistoryModal() : '') + (ui.showReset ? renderResetModal() : '');
+}
+
+/* ── Live fragments ────────────────────────────────────────────────────── */
+
+function renderStats(changes) {
+  const latest = latestVersionOf(state);
+  const baseline = latest.rules;
+  const r = state.draft;
+  const inssChanged = num(r.inss.employeeRate) !== num(baseline.inss.employeeRate) || num(r.inss.employerRate) !== num(baseline.inss.employerRate);
+  const irtChanged = num(r.irt.exemptionLimit) !== num(baseline.irt.exemptionLimit) || r.irt.brackets.length !== baseline.irt.brackets.length || JSON.stringify(r.irt.brackets) !== JSON.stringify(baseline.irt.brackets);
+
+  return '' +
+    '<div class="stat"><div class="s-label">' + icon('history') + ' Versão em vigor</div><div class="s-value">v' + latest.version + '</div><div class="s-sub">Desde ' + esc(formatPeriod(latest.effectiveFrom)) + '</div></div>' +
+    '<div class="stat"><div class="s-label">' + icon('users') + ' INSS</div><div class="s-value">' + pct(r.inss.employeeRate) + ' trabalhador</div><div class="s-sub">' + pct(r.inss.employerRate) + ' empresa · base própria</div>' + (inssChanged ? deltaChip(baseline.inss.employeeRate, r.inss.employeeRate, '%') : '') + '</div>' +
+    '<div class="stat"><div class="s-label">' + icon('table') + ' IRT</div><div class="s-value">' + r.irt.brackets.length + ' escalões</div><div class="s-sub">Isenção até ' + esc(money(r.irt.exemptionLimit)) + '</div>' + (irtChanged ? '<span class="delta-chip">tabela alterada</span>' : '') + '</div>' +
+    '<div class="stat"><div class="s-label">' + icon('shield') + ' Excepções</div><div class="s-value">' + state.overrides.length + '</div><div class="s-sub">Por categoria ou colaborador</div></div>';
+}
+
+function renderDiffPanel(changes) {
+  if (!changes.length) {
+    return '<div class="card"><div class="card-h"><div><h3>O que vai mudar</h3><p>Comparação com a versão em vigor.</p></div></div><div class="card-b"><div class="empty"><div class="empty-ic">' + icon('check') + '</div><strong>Está tudo igual à versão em vigor</strong><p>Altere uma regra em qualquer secção para ver aqui o resumo das diferenças antes de publicar.</p></div></div></div>';
+  }
+  return '<div class="card"><div class="card-h"><div><h3>O que vai mudar</h3><p>' + changes.length + ' alteração(ões) em relação à versão em vigor.</p></div><span class="pill warn">Por publicar</span></div><div class="card-b"><div class="diff-list">' +
+    changes.map((c) => '<div class="diff-row"><span class="diff-label">' + esc(c.label) + '</span><span class="diff-from">' + esc(c.from) + '</span><span class="diff-arrow">→</span><span class="diff-to">' + esc(c.to) + '</span></div>').join('') +
+  '</div></div></div>';
+}
+
+function renderChecklist(val, changes) {
+  const has = (path) => val.errors.some((e) => e.path === path);
+  const items = [
+    { ok: !has('irt'), label: 'Tabela de IRT válida', detail: 'Escalões crescentes e taxas entre 0% e 100%.' },
+    { ok: !has('inss'), label: 'INSS válido', detail: 'Percentagens do trabalhador e da empresa entre 0% e 100%.' },
+    { ok: !has('lateness') && !has('absences'), label: 'Atrasos e faltas definidos', detail: 'Tolerância e tratamento das faltas configurados.' },
+    { ok: !has('components'), label: 'Rubricas válidas', detail: 'Limites de isenção coerentes.' },
+    { ok: !has('meta.effectiveFrom'), label: 'Vigência correcta', detail: 'A nova versão não começa antes da versão em vigor.' },
+    { ok: changes.length > 0, warn: changes.length === 0, label: 'Alterações detectadas', detail: changes.length ? changes.length + ' regra(s) mudam.' : 'Ainda não alterou nenhuma regra.' },
+    { ok: Boolean(String(state.meta.justification || '').trim()), warn: !String(state.meta.justification || '').trim(), label: 'Fundamento preenchido', detail: 'Recomendado para auditoria.' }
+  ];
+  return '<div class="card"><div class="card-h"><div><h3>Checklist antes de publicar</h3><p>Confirmações automáticas para evitar erros.</p></div></div><div class="card-b"><div class="checks">' +
+    items.map((i) => '<div class="check-row"><span class="check-ic ' + (i.ok ? 'ok' : i.warn ? 'warn' : 'bad') + '">' + icon(i.ok ? 'check' : 'alert') + '</span><div><strong>' + esc(i.label) + '</strong><span>' + esc(i.detail) + '</span></div></div>').join('') +
+  '</div></div></div>';
+}
+
+function validationHtml(val, includeNoChanges) {
+  const errors = val.errors.map((e) => e.message);
+  const warnings = val.warnings.filter((w) => includeNoChanges || w.path !== 'changes').map((w) => w.message);
+  if (!errors.length && !warnings.length) return '';
+  const danger = errors.length > 0;
+  const list = (danger ? errors : warnings).map((m) => '<li>' + esc(m) + '</li>').join('');
+  return '<div class="callout ' + (danger ? 'danger' : 'warn') + '">' + icon(danger ? 'alert' : 'info') + '<div><strong>' + (danger ? 'Corrija antes de publicar' : 'Atenção') + '</strong><ul>' + list + '</ul></div></div>';
+}
+
+function renderInssVisual(rateE, rateR) {
+  const e = Math.max(0, num(rateE));
+  const r = Math.max(0, num(rateR));
+  const total = e + r;
+  const w = total > 0 ? e / total * 100 : 0;
+  return '<div class="split"><div class="worker" style="width:' + w + '%"></div><div class="company" style="width:' + (100 - w) + '%"></div></div>' +
+    '<div class="split-legend"><span><span class="legend-dot" style="background:var(--ds-brand)"></span>Trabalhador <b>' + pct(e) + '</b></span><span><span class="legend-dot" style="background:var(--ds-info)"></span>Empresa <b>' + pct(r) + '</b></span></div>';
+}
+
+function renderExampleTax() {
+  const ex = calculate(state.draft, Object.assign(defaultSim(), { base: 300000 }));
+  return '<div class="card-h"><div><h3>Exemplo rápido com 300.000 Kz</h3><p>Salário-base sem faltas, atrasos, subsídios ou outros descontos.</p></div><span class="pill brand">Validação</span></div><div class="card-b"><div class="calc-lines">' +
+    '<div class="calc-line"><span>Remuneração bruta</span><strong>' + money(ex.gross) + '</strong></div>' +
+    '<div class="calc-line"><span>INSS do trabalhador (' + pct(ex.inssRate) + ')</span><strong class="neg">− ' + money(ex.inssEmployee) + '</strong></div>' +
+    '<div class="calc-line"><span>Rendimento colectável</span><strong>' + money(ex.taxableIncome) + '</strong></div>' +
+    '<div class="calc-line"><span>IRT' + (ex.bracket ? ' · ' + esc(ex.bracket.label) : '') + '</span><strong class="neg">− ' + money(ex.irt) + '</strong></div>' +
+    '<div class="calc-line total"><span>Salário líquido</span><strong>' + money(ex.net) + '</strong></div>' +
+    '</div><p class="hint" style="margin-top:10px">Com a tabela de 2026 e INSS de 3%, o líquido é 243.370 Kz. Se alterar as regras, este exemplo actualiza-se.</p></div>';
+}
+
+function renderIrtExample() {
+  const c = calculate(state.draft, state.sim);
+  const rc = c.taxableIncome;
+  const b = c.bracket;
+  if (rc <= num(state.draft.irt.exemptionLimit)) {
+    return '<div class="calc-lines"><div class="calc-line"><span>Rendimento colectável (após INSS)</span><strong>' + money(rc) + '</strong></div><div class="calc-line"><span>Limite de isenção</span><strong>' + money(state.draft.irt.exemptionLimit) + '</strong></div><div class="calc-line total"><span>IRT</span><strong>' + money(0) + '</strong></div></div><p class="hint" style="margin-top:8px">O rendimento colectável está dentro da isenção. Não há IRT a pagar.</p>';
+  }
+  if (!b || num(b.rate) === 0) {
+    return '<div class="calc-lines"><div class="calc-line"><span>Rendimento colectável (após INSS)</span><strong>' + money(rc) + '</strong></div><div class="calc-line total"><span>IRT</span><strong>' + money(0) + '</strong></div></div><p class="hint" style="margin-top:8px">O escalão aplicável tem taxa zero.</p>';
+  }
+  return '<div class="calc-lines">' +
+    '<div class="calc-line"><span>Rendimento colectável (após INSS)</span><strong>' + money(rc) + '</strong></div>' +
+    '<div class="calc-line"><span>Escalão aplicável</span><strong>' + esc(b.label) + '</strong></div>' +
+    '<div class="calc-line"><span>Fórmula</span><strong>' + money(b.fixed) + ' + (' + money(rc) + ' − ' + money(b.lowerLimit) + ') × ' + pct(b.rate) + '</strong></div>' +
+    '<div class="calc-line total"><span>IRT</span><strong>' + money(c.irt) + '</strong></div>' +
+    '</div><p class="hint" style="margin-top:8px">Valores calculados com o salário e subsídios do simulador.</p>';
+}
+
+function simCard(kind, label, versionLabel, c) {
+  return '<div class="sim-card ' + kind + '">' +
+    '<div class="sim-card-h"><span class="sc-label">' + icon(kind === 'draft' ? 'calc' : 'history') + ' ' + esc(label) + '</span><span class="sc-net">' + money(c.net) + '</span></div>' +
+    '<div class="sim-card-b">' +
+      '<div class="sim-row"><span>Bruto</span><strong>' + money(c.gross) + '</strong></div>' +
+      '<div class="sim-row"><span>INSS (' + pct(c.inssRate) + ')</span><strong class="neg">− ' + money(c.inssEmployee) + '</strong></div>' +
+      '<div class="sim-row"><span>IRT</span><strong class="neg">− ' + money(c.irt) + '</strong></div>' +
+      '<div class="sim-row"><span>Faltas</span><strong class="neg">− ' + money(c.absenceDeductions) + '</strong></div>' +
+      '<div class="sim-row"><span>Atrasos</span><strong class="neg">− ' + money(c.lateDeductions) + '</strong></div>' +
+      '<div class="sim-row"><span>Outros descontos</span><strong class="neg">− ' + money(c.otherDeductions) + '</strong></div>' +
+    '</div></div>';
+}
+
+function renderSimResults() {
+  const latest = latestVersionOf(state);
+  const base = calculate(latest.rules, state.sim);
+  const draft = calculate(state.draft, state.sim);
+  const d = round2(draft.net - base.net);
+  const same = Math.abs(d) < 0.005;
+  const cls = same ? 'same' : d > 0 ? 'pos' : 'neg';
+  const deltaText = same ? 'Sem impacto no líquido' : (d > 0 ? '+ ' : '− ') + money(Math.abs(d)) + ' no líquido';
+  return simCard('base', 'Em vigor · v' + latest.version, '', base) +
+    '<div class="sim-card draft"><div class="sim-card-h"><span class="sc-label">' + icon('calc') + ' Com as suas alterações</span><span class="sc-net">' + money(draft.net) + '</span></div><div class="sim-delta ' + cls + '"><span>' + (same ? 'Igual à versão em vigor' : d > 0 ? 'O colaborador recebe mais' : 'O colaborador recebe menos') + '</span><span>' + esc(deltaText) + '</span></div><div class="sim-card-b">' +
+      '<div class="sim-row"><span>Bruto</span><strong>' + money(draft.gross) + '</strong></div>' +
+      '<div class="sim-row"><span>INSS (' + pct(draft.inssRate) + ')</span><strong class="neg">− ' + money(draft.inssEmployee) + '</strong></div>' +
+      '<div class="sim-row"><span>IRT</span><strong class="neg">− ' + money(draft.irt) + '</strong></div>' +
+      '<div class="sim-row"><span>Faltas</span><strong class="neg">− ' + money(draft.absenceDeductions) + '</strong></div>' +
+      '<div class="sim-row"><span>Atrasos</span><strong class="neg">− ' + money(draft.lateDeductions) + '</strong></div>' +
+      '<div class="sim-row"><span>Outros descontos</span><strong class="neg">− ' + money(draft.otherDeductions) + '</strong></div>' +
+    '</div></div>';
+}
+
+function renderPublishDiff(changes) {
+  if (!changes.length) return '<div class="empty" style="padding:14px"><strong>Sem alterações às regras</strong><p>Altere uma regra para poder publicar uma nova versão.</p></div>';
+  return '<div class="diff-list">' + changes.map((c) => '<div class="diff-row"><span class="diff-label">' + esc(c.label) + '</span><span class="diff-from">' + esc(c.from) + '</span><span class="diff-arrow">→</span><span class="diff-to">' + esc(c.to) + '</span></div>').join('') + '</div>';
+}
+
+function renderPublishFooter(val, changes) {
+  const can = val.errors.length === 0 && changes.length > 0;
+  const next = maxVersionOf(state) + 1;
+  const note = changes.length === 0 ? 'Sem alterações para publicar.' : val.errors.length ? 'Corrija os problemas indicados.' : 'Cria uma versão imutável.';
+  return '<span class="f-note">' + esc(note) + '</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-action="close-publish">Cancelar</button><button type="button" class="btn primary" data-action="publish"' + (can ? '' : ' disabled') + '>' + icon('save') + ' Publicar v' + next + '</button></div>';
+}
+
+function applyBracketHighlight() {
+  const c = calculate(state.draft, state.sim);
+  const activeId = c.bracket ? c.bracket.id : null;
+  document.querySelectorAll('[data-bracket-row]').forEach((tr) => {
+    tr.classList.toggle('is-active', Boolean(activeId) && tr.getAttribute('data-bracket-row') === activeId);
+  });
+}
+
+/* ── Override validation ───────────────────────────────────────────────── */
+
+function overrideIssue(f) {
+  const param = OVERRIDE_PARAMS[f.param] || OVERRIDE_PARAMS.inssEmployee;
+  const value = num(f.value);
+  if (!f.target) return 'Escolha a categoria ou o colaborador abrangido.';
+  if (!String(f.justification || '').trim()) return 'Indique o fundamento da excepção.';
+  if (!String(f.value || '').trim()) return 'Indique o novo valor do parâmetro escolhido.';
+  if (param.type === 'percent' && (value < 0 || value > 100)) return 'A percentagem deve estar entre 0% e 100%.';
+  if (value < 0) return 'O valor não pode ser negativo.';
+  if (param.type === 'int' && value !== Math.round(value)) return 'A tolerância deve ser um número inteiro de minutos.';
+  return '';
+}
+
+/* ── Refresh (sem reconstruir os campos) ───────────────────────────────── */
+
+function refreshChrome() {
+  const latest = latestVersionOf(state);
+  const changes = diffRules(latest.rules, state.draft);
+  const val = validate(changes);
+  const draftCalc = calculate(state.draft, state.sim);
+
+  const statusEl = document.getElementById('top-status');
+  if (statusEl) statusEl.innerHTML = '<span class="dot"></span> v' + latest.version + ' em vigor';
+
+  const dirtyEl = document.getElementById('dirty-banner');
+  if (dirtyEl) {
+    dirtyEl.innerHTML = changes.length
+      ? '<div class="dirty"><div class="dirty-txt"><span class="pulse"></span><div><strong>' + changes.length + ' alteração(ões) por publicar</strong><small>A versão em vigor continua a ser aplicada até publicar.</small></div></div><div class="dirty-actions"><button type="button" class="btn ghost" data-action="discard">Descartar</button><button type="button" class="btn primary" data-action="open-publish">Rever e publicar</button></div></div>'
+      : '';
+  }
+
+  const vEl = document.getElementById('validation');
+  if (vEl) vEl.innerHTML = val.errors.length ? validationHtml(val, false) : '';
+
+  const heroGross = document.getElementById('hero-gross');
+  const heroDed = document.getElementById('hero-ded');
+  const heroNet = document.getElementById('hero-net');
+  if (heroGross) heroGross.textContent = money(draftCalc.gross);
+  if (heroDed) heroDed.textContent = money(draftCalc.totalDeductions);
+  if (heroNet) heroNet.textContent = money(draftCalc.net);
+
+  const statsEl = document.getElementById('stats');
+  if (statsEl) statsEl.innerHTML = renderStats(changes);
+  const diffEl = document.getElementById('diff-panel');
+  if (diffEl) diffEl.innerHTML = renderDiffPanel(changes);
+  const checkEl = document.getElementById('checklist');
+  if (checkEl) checkEl.innerHTML = renderChecklist(val, changes);
+
+  const inssEl = document.getElementById('inss-visual');
+  if (inssEl) inssEl.innerHTML = renderInssVisual(state.draft.inss.employeeRate, state.draft.inss.employerRate);
+  const lateHint = document.getElementById('late-hint');
+  if (lateHint) {
+    const t = Math.max(0, Math.round(num(state.draft.lateness.toleranceMinutes)));
+    lateHint.textContent = t === 0 ? 'Sem tolerância: qualquer minuto é descontado.' : 'Os primeiros ' + t + ' min de cada dia não são descontados.';
+  }
+
+  const exEl = document.getElementById('example-tax');
+  if (exEl) exEl.innerHTML = renderExampleTax();
+  const irtEx = document.getElementById('irt-example');
+  if (irtEx) irtEx.innerHTML = renderIrtExample();
+  applyBracketHighlight();
+
+  const simEl = document.getElementById('sim-results');
+  if (simEl) simEl.innerHTML = renderSimResults();
+
+  const oe = document.getElementById('override-error');
+  if (oe) oe.innerHTML = ui.overrideError ? '<div class="callout danger" style="margin-top:10px">' + icon('alert') + '<div>' + esc(ui.overrideError) + '</div></div>' : '';
+
+  const pubVal = document.getElementById('publish-validation');
+  if (pubVal) pubVal.innerHTML = validationHtml(val, true);
+  const pubDiff = document.getElementById('publish-diff');
+  if (pubDiff) pubDiff.innerHTML = renderPublishDiff(changes);
+  const pubFooter = document.getElementById('publish-footer');
+  if (pubFooter) pubFooter.innerHTML = renderPublishFooter(val, changes);
+}
+
+/* ── Render root ───────────────────────────────────────────────────────── */
+
+function renderSection() {
+  switch (ui.section) {
+    case 'taxes': return renderTaxes();
+    case 'irt': return renderIrt();
+    case 'components': return renderComponents();
+    case 'overrides': return renderOverrides();
+    default: return renderSummary();
+  }
+}
+
+function render() {
+  document.documentElement.dataset.theme = state.theme;
+  document.getElementById('app').innerHTML =
+    renderTopbar() +
+    '<div class="shell">' + renderNav() + '<main class="main">' + renderPageHead() + renderSection() + '</main>' + renderSimulator() + '</div>' +
+    renderModals();
+  refreshChrome();
+}
+
+/* ── Mutations ─────────────────────────────────────────────────────────── */
+
+function setPath(obj, path, value) {
+  const parts = path.split('.');
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const key = parts[i];
+    if (cur[key] == null) cur[key] = {};
+    cur = cur[key];
+  }
+  cur[parts[parts.length - 1]] = value;
+}
+
+function onField(event) {
+  const el = event.target.closest('[data-bind]');
+  if (!el || !document.body.contains(el)) return;
+  let value;
+  if (el.type === 'checkbox') value = el.checked;
+  else if (el.dataset.nullable === 'true') value = el.value === '' ? null : num(el.value);
+  else if (el.dataset.type === 'number') value = num(el.value);
+  else if (el.dataset.type === 'int') value = Math.round(num(el.value));
+  else value = el.value;
+
+  setPath(state, el.dataset.bind, value);
+
+  if (el.dataset.rerender === 'true') {
+    save();
+    render();
+    return;
+  }
+  scheduleSave();
+  refreshChrome();
+}
+
+function closeModals() {
+  ui.showPublish = false;
+  ui.showHistory = false;
+  ui.showReset = false;
+}
+
+function discardDraft() {
+  const latest = latestVersionOf(state);
+  state.draft = deepClone(latest.rules);
+  state.meta.name = 'Regras salariais — versão ' + (maxVersionOf(state) + 1);
+  state.meta.justification = '';
+  state.meta.effectiveFrom = currentPeriod() >= latest.effectiveFrom ? currentPeriod() : latest.effectiveFrom;
+  save();
+  render();
+  toast('Alterações ao rascunho descartadas.', 'info');
+}
+
+function publishVersion() {
+  const latest = latestVersionOf(state);
+  const changes = diffRules(latest.rules, state.draft);
+  const val = validate(changes);
+  if (val.errors.length) {
+    toast(val.errors[0].message, 'error');
+    return;
+  }
+  if (!changes.length) {
+    toast('Não há alterações às regras para publicar.', 'warning');
+    return;
+  }
+  const versionNo = maxVersionOf(state) + 1;
+  const version = {
+    id: 'payroll-rules-v' + versionNo + '-' + Date.now(),
+    version: versionNo,
+    name: String(state.meta.name || '').trim() || ('Regras salariais — versão ' + versionNo),
+    effectiveFrom: state.meta.effectiveFrom,
+    active: true,
+    rules: deepClone(state.draft),
+    createdAt: new Date().toISOString(),
+    createdBy: 'Você',
+    justification: String(state.meta.justification || '').trim()
+  };
+  state.versions.forEach((v) => { v.active = false; });
+  state.versions.push(version);
+  state.draft = deepClone(version.rules);
+  state.meta.name = 'Regras salariais — versão ' + (versionNo + 1);
+  state.meta.justification = '';
+  ui.showPublish = false;
+  save();
+  render();
+  toast('Versão v' + versionNo + ' publicada. Vigente a partir de ' + formatPeriod(version.effectiveFrom) + '.', 'success');
+}
+
+function addBracket() {
+  const list = state.draft.irt.brackets;
+  const last = list[list.length - 1];
+  if (last && last.upTo === null) {
+    const step = 1000000;
+    const boundary = num(last.lowerLimit) + step;
+    last.upTo = boundary;
+    last.label = fmt(num(last.lowerLimit) + 1) + ' – ' + fmt(boundary) + ' Kz';
+    const newFixed = round2(num(last.fixed) + (boundary - num(last.lowerLimit)) * num(last.rate) / 100);
+    list.push({ id: 'irt-' + Date.now(), label: 'Acima de ' + fmt(boundary) + ' Kz', upTo: null, lowerLimit: boundary, fixed: newFixed, rate: num(last.rate) });
+  } else {
+    list.push({ id: 'irt-' + Date.now(), label: 'Novo escalão', upTo: null, lowerLimit: num(last && last.upTo) || 0, fixed: 0, rate: 0 });
+  }
+  save();
+  render();
+}
+
+function removeBracket(index) {
+  if (state.draft.irt.brackets.length <= 1) {
+    toast('A tabela precisa de pelo menos um escalão.', 'error');
+    return;
+  }
+  state.draft.irt.brackets.splice(index, 1);
+  if (!state.draft.irt.brackets.some((b) => b.upTo === null)) {
+    state.draft.irt.brackets[state.draft.irt.brackets.length - 1].upTo = null;
+  }
+  save();
+  render();
+}
+
+function addOverride() {
+  const f = ui.overrideForm;
+  const issue = overrideIssue(f);
+  if (issue) {
+    ui.overrideError = issue;
+    toast(issue, 'error');
+    render();
+    return;
+  }
+  const value = num(f.value);
+  const patch = {};
+  if (f.param === 'inssEmployee') patch.inss = { employeeRate: value };
+  else if (f.param === 'inssEmployer') patch.inss = { employerRate: value };
+  else if (f.param === 'tolerance') patch.lateness = { toleranceMinutes: Math.round(value) };
+  else if (f.param === 'mealLimit') patch.components = { mealAllowance: { irtExemptLimit: { type: 'fixed', amount: value, period: 'month' } } };
+  else if (f.param === 'transportLimit') patch.components = { transportAllowance: { irtExemptLimit: { type: 'fixed', amount: value, period: 'month' } } };
+
+  state.overrides.push({
+    id: 'ov-' + Date.now(),
+    scope: f.scope,
+    target: f.target,
+    effectiveFrom: f.effectiveFrom,
+    version: latestVersionOf(state).version,
+    active: true,
+    patch,
+    justification: String(f.justification || '').trim(),
+    author: 'Você',
+    createdAt: new Date().toISOString()
+  });
+  ui.overrideForm = { scope: f.scope, target: '', effectiveFrom: f.effectiveFrom, justification: '', param: f.param, value: '' };
+  ui.overrideError = '';
+  save();
+  render();
+  toast('Excepção criada para ' + targetLabel(f.scope, f.target) + '.', 'success');
+}
+
+function addExampleOverride() {
+  state.overrides.push({
+    id: 'ov-' + Date.now(),
+    scope: 'category',
+    target: 'Motoristas',
+    effectiveFrom: currentPeriod(),
+    version: latestVersionOf(state).version,
+    active: true,
+    patch: { lateness: { toleranceMinutes: 20 } },
+    justification: 'Acordo colectivo: tolerância de 20 minutos para a categoria.',
+    author: 'Você',
+    createdAt: new Date().toISOString()
+  });
+  save();
+  render();
+  toast('Excepção de exemplo criada para Motoristas.', 'success');
+}
+
+function setLimitType(code, type) {
+  const current = state.draft.components[code] || {};
+  const existing = current.irtExemptLimit;
+  let next;
+  if (type === 'none') next = { type: 'none' };
+  else if (type === 'fixed') next = { type: 'fixed', amount: existing && existing.type === 'fixed' ? existing.amount : 30000, period: 'month' };
+  else next = { type: 'percentOfBaseSalary', percent: existing && existing.type === 'percentOfBaseSalary' ? existing.percent : 5 };
+  state.draft.components[code] = Object.assign({}, current, { irtExemptLimit: next });
+  save();
+  render();
+}
+
+/* ── Click actions ─────────────────────────────────────────────────────── */
+
+function onClick(event) {
+  const target = event.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+
+  if (action === 'overlay-close') {
+    if (event.target.closest('.modal')) return;
+    closeModals();
+    render();
+    return;
+  }
+
+  switch (action) {
+    case 'go':
+      ui.section = target.dataset.value || 'summary';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+      break;
+    case 'set-value':
+      setPath(state, target.dataset.path, target.dataset.value);
+      save();
+      render();
+      break;
+    case 'toggle-theme':
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      save();
+      render();
+      break;
+    case 'open-publish':
+      ui.showPublish = true;
+      render();
+      setTimeout(() => { const el = document.getElementById('pub-name'); if (el) el.focus(); }, 60);
+      break;
+    case 'close-publish':
+      ui.showPublish = false;
+      render();
+      break;
+    case 'open-history':
+      ui.showHistory = true;
+      render();
+      break;
+    case 'close-history':
+      ui.showHistory = false;
+      render();
+      break;
+    case 'open-reset':
+      ui.showReset = true;
+      render();
+      break;
+    case 'close-reset':
+      ui.showReset = false;
+      render();
+      break;
+    case 'confirm-reset':
+      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      ui.section = 'summary';
+      ui.overrideForm = { scope: 'category', target: '', effectiveFrom: currentPeriod(), justification: '', param: 'inssEmployee', value: '' };
+      ui.overrideError = '';
+      closeModals();
+      save();
+      render();
+      toast('Demonstração reposta ao estado inicial.', 'success');
+      break;
+    case 'discard':
+      discardDraft();
+      break;
+    case 'publish':
+      publishVersion();
+      break;
+    case 'add-bracket':
+      addBracket();
+      break;
+    case 'remove-bracket':
+      removeBracket(Number(target.dataset.index));
+      break;
+    case 'reset-irt':
+      state.draft.irt = deepClone(defaultRules().irt);
+      save();
+      render();
+      toast('Tabela de IRT reposta para 2026.', 'success');
+      break;
+    case 'reset-components':
+      state.draft.components = defaultComponentRules();
+      save();
+      render();
+      toast('Matriz de rubricas reposta para os valores recomendados.', 'success');
+      break;
+    case 'reset-taxes': {
+      const d = defaultRules();
+      state.draft.inss = d.inss;
+      state.draft.lateness = d.lateness;
+      state.draft.absences = d.absences;
+      state.draft.rounding = d.rounding;
+      state.draft.autoApply = d.autoApply;
+      save();
+      render();
+      toast('Impostos e descontos repostos para os valores recomendados.', 'success');
+      break;
+    }
+    case 'limit-type':
+      setLimitType(target.dataset.code, target.dataset.type);
+      break;
+    case 'override-scope':
+      ui.overrideForm.scope = target.dataset.value === 'employee' ? 'employee' : 'category';
+      ui.overrideForm.target = '';
+      ui.overrideError = '';
+      render();
+      break;
+    case 'add-override':
+      addOverride();
+      break;
+    case 'example-override':
+      addExampleOverride();
+      break;
+    case 'remove-override':
+      state.overrides = state.overrides.filter((o) => o.id !== target.dataset.id);
+      save();
+      render();
+      toast('Excepção removida.', 'success');
+      break;
+    case 'sim-reset':
+      state.sim = defaultSim();
+      save();
+      render();
+      toast('Simulador reposto.', 'info');
+      break;
+    default:
+      break;
+  }
+}
+
+/* ── Init ──────────────────────────────────────────────────────────────── */
+
+ui.overrideError = '';
+document.addEventListener('input', onField);
+document.addEventListener('change', onField);
+document.addEventListener('click', onClick);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && (ui.showPublish || ui.showHistory || ui.showReset)) {
+    closeModals();
+    render();
+  }
+});
+render();
+
+</script>
+</body>
+</html>

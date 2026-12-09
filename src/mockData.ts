@@ -7,6 +7,7 @@
  */
 
 import { countDays, workingDaysBetween } from './lib/dates';
+import type { PayrollCalculationResult } from './lib/payroll/types';
 
 /** Período de folha corrente no formato AAAA-MM. */
 export const CURRENT_PERIOD = new Date().toISOString().slice(0, 7);
@@ -31,6 +32,8 @@ export interface Employee {
   notes: string;
   /** Conta Appwrite ligada ao portal do colaborador, quando ativada. */
   accountUserId?: string;
+  /** Foto de perfil: caminho de ficheiro no desktop ou data URL no browser. */
+  photoUrl?: string;
 
   // Mapa de caracterização / RENT
   birthDate?: string;
@@ -541,6 +544,9 @@ export interface ShiftAssignment {
 
 export const SHIFT_DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
+/** Valor de `department` que marca uma escala como abrangendo toda a empresa. */
+export const COMPANY_WIDE_DEPARTMENT = 'Toda a empresa';
+
 export const SHIFT_TIMES: Record<Shift['shift'], string> = {
   'Manhã': '08:00–17:00',
   'Tarde': '14:00–22:00',
@@ -551,9 +557,9 @@ const SHIFT_DEFAULTS: Record<
   Shift['shift'],
   Pick<Shift, 'startTime' | 'endTime' | 'breakMinutes' | 'toleranceMinutes'>
 > = {
-  'Manhã': { startTime: '08:00', endTime: '17:00', breakMinutes: 60, toleranceMinutes: 10 },
-  'Tarde': { startTime: '14:00', endTime: '22:00', breakMinutes: 60, toleranceMinutes: 10 },
-  'Noite': { startTime: '22:00', endTime: '06:00', breakMinutes: 60, toleranceMinutes: 10 },
+  'Manhã': { startTime: '08:00', endTime: '17:00', breakMinutes: 60, toleranceMinutes: 15 },
+  'Tarde': { startTime: '14:00', endTime: '22:00', breakMinutes: 60, toleranceMinutes: 15 },
+  'Noite': { startTime: '22:00', endTime: '06:00', breakMinutes: 60, toleranceMinutes: 15 },
 };
 
 /** Defaults partilhados pela migração de dados antigos e pelo formulário. */
@@ -899,6 +905,8 @@ export interface PayrollEntry {
   paidAt?: string;
   /** Data de fecho do período; a partir daí o lançamento é definitivo. */
   lockedAt?: string;
+  /** Resultado detalhado do motor; ausente em lançamentos antigos/manuais. */
+  calculation?: PayrollCalculationResult;
 }
 
 /** Rascunho → Em revisão → Aprovado → Pago → Fechado. */
@@ -932,14 +940,16 @@ export const nextPayrollStatus = (status: PayrollStatus): PayrollStatus | null =
 export const isPayrollEditable = (status: PayrollStatus) =>
   status === 'Rascunho' || status === 'Em revisão';
 
-/** Valor líquido: salário + subsídios + horas extra − descontos − faltas. */
+/** Valor líquido: usa o motor quando existe; senão mantém a fórmula legada. */
 export const payrollNet = (entry: {
   salary: number;
   allowances: number;
   deductions: number;
   overtime: number;
   absenceDeductions: number;
+  calculation?: PayrollCalculationResult;
 }) =>
+  entry.calculation?.net ??
   Math.max(
     entry.salary + entry.allowances + entry.overtime - entry.deductions - entry.absenceDeductions,
     0
@@ -1166,6 +1176,9 @@ export interface ActivityEntry {
   kind: 'employee' | 'leave' | 'attendance' | 'payroll' | 'org' | 'event' | 'circular' | 'settings';
 }
 
+/** Método de registo de ponto configurado pelo RH. */
+export type AttendanceMethod = 'Biométrico' | 'QR Code';
+
 export interface CompanySettings {
   name: string;
   nif: string;
@@ -1181,9 +1194,16 @@ export interface CompanySettings {
   currency: string;
   timezone: string;
   locale: string;
-  logoDataUrl: string;
+  /** Referência do logótipo: caminho de ficheiro no desktop ou data URL no browser. */
+  logoUrl: string;
   /** Dias de férias anuais por colaborador (política da empresa). */
   vacationDaysPerYear: number;
+  /** Método usado pelos colaboradores para registar o ponto. */
+  attendanceMethod: AttendanceMethod;
+  /** Segundos de validade de cada código QR mostrado no desktop. */
+  attendanceQrValiditySeconds: number;
+  /** Descontar faltas e atrasos automaticamente na geração da folha. */
+  attendanceAutoDeductions: boolean;
 }
 
 export const DEFAULT_SETTINGS: CompanySettings = {
@@ -1199,6 +1219,9 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   currency: 'AOA',
   timezone: 'Africa/Luanda',
   locale: 'pt-AO',
-  logoDataUrl: '',
+  logoUrl: '',
   vacationDaysPerYear: 22,
+  attendanceMethod: 'QR Code',
+  attendanceQrValiditySeconds: 60,
+  attendanceAutoDeductions: true,
 };

@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { mediaSrc } from '../lib/media';
+import { useHr } from '../store/hr';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface SidebarProps {
@@ -40,6 +42,9 @@ export default function Sidebar({
   setActiveTab,
   userRole,
 }: SidebarProps) {
+  const { settings } = useHr();
+  const logoSrc = mediaSrc(settings.logoUrl);
+
   const navGroups: NavGroup[] = [
     {
       label: 'Geral',
@@ -84,11 +89,19 @@ export default function Sidebar({
   return (
     <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-ds-line bg-ds-rail">
       <div className="flex shrink-0 items-center gap-2.5 px-5 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-ds-sm bg-ds-brand-gradient text-ds-sm font-bold text-white">
-          RH
-        </div>
+        {logoSrc ? (
+          <img
+            src={logoSrc}
+            alt={settings.name}
+            className="h-9 w-9 shrink-0 rounded-ds-sm bg-white/10 object-contain p-1"
+          />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-ds-sm bg-ds-brand-gradient text-ds-sm font-bold text-white">
+            RH
+          </div>
+        )}
         <div className="min-w-0">
-          <p className="truncate text-ds-heading text-white">Kima RH</p>
+          <p className="truncate text-ds-heading text-white">{settings.name || 'Kima RH'}</p>
           <p className="truncate text-ds-xs text-slate-400">Recursos Humanos</p>
         </div>
       </div>

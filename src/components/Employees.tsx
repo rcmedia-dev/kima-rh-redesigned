@@ -1,16 +1,18 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   Banknote,
   Briefcase,
   Building2,
   CalendarDays,
+  Camera,
   Check,
   Download,
   FileText,
   GraduationCap,
   History,
+  FileUp,
   Mail,
   MapPin,
   Clock,
@@ -38,12 +40,14 @@ import {
 import { CURRENT_PERIOD } from '../mockData';
 import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
 import { exportExcel } from '../lib/excel';
+import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { formatDateHuman, formatDateRange, formatDateShort, formatTenure } from '../lib/dates';
 import { formatMoney, parseMoney } from '../lib/money';
 import { cn } from '../lib/utils';
 import { useHr } from '../store/hr';
 import type { EmployeeDraft } from '../store/hr';
 import { EmployeeInviteDialog } from './EmployeeInviteDialog';
+import { EmployeeImportDialog } from './EmployeeImportDialog';
 import {
   DsAvatar,
   DsBadge,
@@ -108,6 +112,7 @@ interface FormValues {
   iban: string;
   dependents: string;
   notes: string;
+  photoUrl: string;
   active: boolean;
 }
 
@@ -156,6 +161,7 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   iban: employee?.iban ?? '',
   dependents: employee?.dependents !== undefined ? String(employee.dependents) : '0',
   notes: employee?.notes ?? '',
+  photoUrl: employee?.photoUrl ?? '',
   active: employee ? employee.status === 'Ativo' : true,
 });
 
@@ -186,9 +192,40 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
   const { departments, roles } = useHr();
   const [values, setValues] = useState<FormValues>(() => toFormValues(employee));
   const [errors, setErrors] = useState<FormErrors>({});
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const photoSrc = mediaSrc(values.photoUrl);
+
+  const handlePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const reference = await saveImage(file, { folder: 'employees', maxSize: 320, format: 'jpeg' });
+      // A foto anterior do rascunho deixa de ser usada.
+      if (isOwnedMedia(values.photoUrl) && values.photoUrl !== employee?.photoUrl) {
+        void deleteImage(values.photoUrl);
+      }
+      update('photoUrl', reference);
+    } catch (error) {
+      toast(error instanceof MediaError ? error.message : 'Não foi possível carregar a foto.');
+    }
+  };
+
+  const handlePhotoRemove = () => {
+    if (isOwnedMedia(values.photoUrl) && values.photoUrl !== employee?.photoUrl) {
+      void deleteImage(values.photoUrl);
+    }
+    update('photoUrl', '');
+  };
+
+  const handleCancel = () => {
+    if (isOwnedMedia(values.photoUrl) && values.photoUrl !== employee?.photoUrl) {
+      void deleteImage(values.photoUrl);
+    }
+    onCancel();
   };
 
   const requiresVisa =
@@ -300,6 +337,46 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     <DsCard>
       <form onSubmit={handleSubmit} noValidate>
         <DsCardBody className="space-y-6 pt-5">
+          <section className="flex flex-wrap items-center gap-4">
+            <DsAvatar name={values.name || 'Novo colaborador'} src={photoSrc} size="xl" />
+            <div className="min-w-0">
+              <p className="text-ds-label font-bold text-ds-ink">Foto do colaborador</p>
+              <p className="mt-0.5 text-ds-xs text-ds-muted">
+                PNG ou JPG, máx. 5 MB. A imagem é redimensionada automaticamente.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    void handlePhoto(file);
+                  }}
+                />
+                <DsButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => photoInputRef.current?.click()}
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Carregar foto
+                </DsButton>
+                <DsButton
+                  variant="ghost"
+                  size="sm"
+                  disabled={!values.photoUrl}
+                  onClick={handlePhotoRemove}
+                  className="text-ds-danger-ink hover:bg-ds-danger-soft disabled:opacity-50"
+                >
+                  Remover
+                </DsButton>
+              </div>
+            </div>
+          </section>
+
           <section>
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Dados pessoais</h2>
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
@@ -833,7 +910,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
           <span className="mr-auto text-ds-xs text-ds-subtle">
             Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
           </span>
-          <DsButton variant="secondary" size="md" type="button" onClick={onCancel}>
+          <DsButton variant="secondary" size="md" type="button" onClick={handleCancel}>
             Cancelar
           </DsButton>
           <DsButton variant="primary" size="md" type="submit">
@@ -1075,7 +1152,12 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
       <DsCard className="overflow-hidden">
         <div className="bg-ds-brand-gradient px-6 py-6">
           <div className="flex flex-wrap items-center gap-5">
-            <DsAvatar name={employee.name} size="xl" className="bg-white/15 text-white" />
+            <DsAvatar
+              name={employee.name}
+              src={mediaSrc(employee.photoUrl)}
+              size="xl"
+              className="bg-white/15 text-white"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-ds-title font-bold tracking-tight text-white">{employee.name}</h2>
@@ -1443,6 +1525,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [inviteTarget, setInviteTarget] = useState<Employee | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
 
   const selected = employees.find((employee) => employee.id === selectedId) ?? null;
@@ -1544,6 +1627,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       joinDate: values.joinDate,
       contract: values.contract,
       notes: values.notes.trim(),
+      photoUrl: values.photoUrl || undefined,
       status: values.active ? 'Ativo' : 'Inativo',
     };
 
@@ -1552,6 +1636,11 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
     if (!result.ok) {
       toast(result.error ?? 'Não foi possível guardar o funcionário.');
       return;
+    }
+
+    // Foto substituída: liberta o ficheiro antigo.
+    if (editing?.photoUrl && editing.photoUrl !== draft.photoUrl) {
+      void deleteImage(editing.photoUrl);
     }
 
     toast(
@@ -1572,6 +1661,9 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
         ? `${deleteTarget.name} foi eliminado, incluindo registos de ponto, licenças e folha.`
         : result.error ?? 'Não foi possível eliminar o funcionário.'
     );
+    if (result.ok) {
+      void deleteImage(deleteTarget.photoUrl);
+    }
     setDeleteTarget(null);
     if (result.ok && view === 'profile') {
       setSelectedId(null);
@@ -1723,6 +1815,10 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
         description="Consulte, edite e gerencie o quadro de colaboradores da empresa."
         actions={
           <>
+            <DsButton variant="secondary" size="md" onClick={() => setImportOpen(true)}>
+              <FileUp className="h-4 w-4" />
+              Importar
+            </DsButton>
             <DsButton variant="secondary" size="md" onClick={exportVisible}>
               <Download className="h-4 w-4" />
               Mapa de caracterização
@@ -1807,7 +1903,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
                     >
                       <td className="px-5 py-2.5">
                         <div className="flex min-w-[200px] items-center gap-2.5">
-                          <DsAvatar name={employee.name} size="md" />
+                          <DsAvatar name={employee.name} src={mediaSrc(employee.photoUrl)} size="md" />
                           <div className="min-w-0">
                             <p className="truncate text-ds-label font-semibold text-ds-ink">{employee.name}</p>
                             <p className="truncate text-ds-xs text-ds-muted">{employee.email}</p>
@@ -1920,6 +2016,8 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
         employee={inviteTarget}
         onClose={() => setInviteTarget(null)}
       />
+
+      <EmployeeImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );
 }

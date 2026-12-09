@@ -39,6 +39,7 @@ if (!ENDPOINT || !PROJECT || !API_KEY) {
 const DB_ID = 'kima_rh';
 const DB_NAME = 'Kima RH';
 const TEAM_ID = 'kima-demo';
+const MEDIA_BUCKET_ID = 'media';
 const TENANT_DOC_ID = 'tenant-kima-demo';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -109,9 +110,68 @@ const COLLECTIONS = [
         elements: ['Ativo', 'Inativo', 'Suspenso'],
         required: true,
       },
+      // Logótipo publicado pelo desktop (URL do bucket `media`).
+      { type: 'string', key: 'logoUrl', size: 512, required: false },
       ...SYNC_ATTRS,
     ],
     indexes: [{ key: 'ix_tenants_slug', type: 'unique', attributes: ['slug'], orders: ['ASC'] }],
+  },
+  {
+    id: 'company_settings',
+    name: 'Company settings',
+    attributes: [
+      { type: 'string', key: 'tenantId', size: 36, required: true },
+      // CompanySettings serializadas em JSON.
+      { type: 'string', key: 'data', size: 65535, required: true },
+      ...SYNC_ATTRS,
+    ],
+    indexes: [
+      {
+        key: 'ix_company_settings_tenant',
+        type: 'key',
+        attributes: ['tenantId'],
+        orders: ['ASC'],
+      },
+    ],
+  },
+  {
+    id: 'payroll_rules',
+    name: 'Payroll rules',
+    attributes: [
+      { type: 'string', key: 'tenantId', size: 36, required: true },
+      // PayrollRulesConfig (versões + excepções) serializado em JSON.
+      { type: 'string', key: 'data', size: 262144, required: true },
+      ...SYNC_ATTRS,
+    ],
+    indexes: [
+      {
+        key: 'ix_payroll_rules_tenant',
+        type: 'key',
+        attributes: ['tenantId'],
+        orders: ['ASC'],
+      },
+    ],
+  },
+  {
+    id: 'activity',
+    name: 'Activity log',
+    attributes: [
+      { type: 'string', key: 'tenantId', size: 36, required: true },
+      { type: 'string', key: 'actor', size: 256, required: false },
+      { type: 'string', key: 'message', size: 2048, required: true },
+      // employee | leave | attendance | payroll | org | event | circular | settings
+      { type: 'string', key: 'kind', size: 32, required: true },
+      { type: 'datetime', key: 'at', required: true },
+      ...SYNC_ATTRS,
+    ],
+    indexes: [
+      {
+        key: 'ix_activity_tenant_at',
+        type: 'key',
+        attributes: ['tenantId', 'at'],
+        orders: ['ASC', 'DESC'],
+      },
+    ],
   },
   {
     id: 'departments',
@@ -177,6 +237,8 @@ const COLLECTIONS = [
       },
       { type: 'string', key: 'notes', size: 4096, required: false },
       { type: 'string', key: 'accountUserId', size: 36, required: false },
+      // Foto de perfil (URL do bucket `media`), sincronizada com o mobile.
+      { type: 'string', key: 'photoUrl', size: 512, required: false },
       { type: 'datetime', key: 'birthDate', required: false },
       { type: 'enum', key: 'gender', elements: ['Masculino', 'Feminino', 'Outro'], required: false },
       {
@@ -325,6 +387,25 @@ const COLLECTIONS = [
     indexes: [
       { key: 'ix_attendance_tenant_employee_date', type: 'key', attributes: ['tenantId', 'employeeId', 'date'], orders: ['ASC', 'ASC', 'DESC'] },
       { key: 'ix_attendance_tenant_date', type: 'key', attributes: ['tenantId', 'date'], orders: ['ASC', 'DESC'] },
+    ],
+  },
+  {
+    id: 'attendance_settings',
+    name: 'Attendance Settings',
+    attributes: [
+      { type: 'string', key: 'tenantId', size: 36, required: true },
+      {
+        type: 'enum',
+        key: 'method',
+        elements: ['Biométrico', 'QR Code'],
+        required: true,
+      },
+      { type: 'integer', key: 'qrValiditySeconds', required: false, min: 15, default: 60 },
+      { type: 'boolean', key: 'autoDeductions', required: false, default: true },
+      ...SYNC_ATTRS,
+    ],
+    indexes: [
+      { key: 'ix_attendance_settings_tenant', type: 'key', attributes: ['tenantId'], orders: ['ASC'] },
     ],
   },
   {
@@ -565,6 +646,35 @@ async function ensureIndex(collectionId, index) {
   );
 }
 
+async function ensureMediaBucket() {
+  console.log('\n▸ Bucket de imagens');
+  await createOrIgnore(
+    () =>
+      api('/storage/buckets', {
+        method: 'POST',
+        body: JSON.stringify({
+          bucketId: MEDIA_BUCKET_ID,
+          name: 'Media (logótipos e fotos)',
+          // Leitura pública: as imagens aparecem no app sem sessão extra.
+          permissions: [
+            'read("any")',
+            `create("team:${TEAM_ID}")`,
+            `update("team:${TEAM_ID}")`,
+            `delete("team:${TEAM_ID}")`,
+          ],
+          fileSecurity: false,
+          enabled: true,
+          maximumFileSize: 5 * 1024 * 1024,
+          allowedFileExtensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+          compression: 'none',
+          encryption: false,
+          antivirus: false,
+        }),
+      }),
+    `bucket ${MEDIA_BUCKET_ID}`
+  );
+}
+
 async function ensureTeam() {
   console.log('\n▸ Equipa (tenant)');
   await createOrIgnore(
@@ -631,10 +741,26 @@ async function seed() {
   await upsertDocument(
     'tenants',
     TENANT_DOC_ID,
-    { name: 'Kima RH (Demo)', slug: 'kima-demo', teamId: TEAM_ID, status: 'Ativo', version: 1, clientUpdatedAt: now, originDevice: 'setup' },
+    { name: 'Kima RH (Demo)', slug: 'kima-demo', teamId: TEAM_ID, status: 'Ativo', logoUrl: '', version: 1, clientUpdatedAt: now, originDevice: 'setup' },
     tenantPermissions
   );
   console.log('  ✓ tenant kima-demo');
+
+  await upsertDocument(
+    'attendance_settings',
+    TEAM_ID,
+    {
+      tenantId: TEAM_ID,
+      method: 'QR Code',
+      qrValiditySeconds: 60,
+      autoDeductions: true,
+      version: 1,
+      clientUpdatedAt: now,
+      originDevice: 'setup',
+    },
+    tenantPermissions
+  );
+  console.log('  ✓ attendance settings');
 
   for (const employee of SEED_EMPLOYEES) {
     const { id, joinDate, ...rest } = employee;
@@ -690,12 +816,26 @@ async function main() {
     }
   }
 
+  // A equipa primeiro: as permissões do bucket referenciam-na.
   await ensureTeam();
+
+  // O bucket de imagens pode falhar por limite do plano (403) sem impedir o
+  // resto da configuração — as coleções e o seed continuam a correr.
+  try {
+    await ensureMediaBucket();
+  } catch (error) {
+    console.warn(
+      `  ⚠ bucket ${MEDIA_BUCKET_ID} não foi criado (limite do plano ou permissões): ${error?.message ?? error}`
+    );
+    console.warn('    As imagens (logótipos/fotos) podem não funcionar até resolver o limite de buckets.');
+  }
+
   await seed();
 
   console.log('\n✅ Base de dados pronta.');
   console.log(`   databaseId : ${DB_ID}`);
   console.log(`   tenantId   : ${TEAM_ID}`);
+  console.log(`   bucket     : ${MEDIA_BUCKET_ID}`);
   console.log(`   .env       : VITE_DEFAULT_TENANT_ID=${TEAM_ID}`);
 }
 
@@ -713,6 +853,8 @@ Ativa, no mínimo:
   attributes.read, attributes.write
   indexes.read, indexes.write
   documents.read, documents.write
+  buckets.read, buckets.write
+  files.read, files.write
   users.read, users.write
   teams.read, teams.write
 Depois volta a correr: npm run db:setup

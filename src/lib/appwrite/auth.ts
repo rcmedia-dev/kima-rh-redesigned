@@ -1,6 +1,7 @@
 import { AppwriteException, ID } from 'appwrite';
 import type { Models } from 'appwrite';
 import { account } from './client';
+import { resetPermissionCache } from './permissions';
 
 export type AppwriteUser = Models.User<Models.Preferences>;
 
@@ -39,6 +40,7 @@ export async function loginWithAppwrite(email: string, password: string): Promis
   }
 
   await account.createEmailPasswordSession({ email, password });
+  resetPermissionCache();
   return account.get();
 }
 
@@ -66,6 +68,7 @@ export async function signUpWithAppwrite(
     name: company.name,
   });
   await account.createEmailPasswordSession({ email: company.email, password });
+  resetPermissionCache();
 
   try {
     await account.updatePrefs({
@@ -114,6 +117,8 @@ export async function logoutAppwrite(): Promise<void> {
   } catch {
     // Sessão já inexistente — ignorar.
   }
+
+  resetPermissionCache();
 }
 
 /** Verdadeiro quando há sessão Appwrite válida. */

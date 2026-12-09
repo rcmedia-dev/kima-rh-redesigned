@@ -1,4 +1,5 @@
 import type {
+  AttendancePointSettings,
   AttendanceRecord,
   CalendarEvent,
   Circular,
@@ -30,6 +31,7 @@ export interface PortalData {
   shifts: Shift[];
   shiftAssignments: ShiftAssignment[];
   balance: LeaveBalance;
+  pointSettings: AttendancePointSettings;
   workedMinutes: number;
 }
 

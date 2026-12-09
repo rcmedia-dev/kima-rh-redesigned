@@ -1,5 +1,6 @@
 import { AppwriteException, ID, Permission, Query, Role } from 'appwrite';
 import type {
+  AttendancePointSettings,
   AttendanceRecord,
   CalendarEvent,
   Circular,
@@ -10,6 +11,7 @@ import type {
   Shift,
   ShiftAssignment,
 } from '../types';
+import { DEFAULT_ATTENDANCE_POINT_SETTINGS } from '../types';
 import { DATABASE_ID, TENANT_ID, databases } from './client';
 
 const DB = DATABASE_ID;
@@ -69,6 +71,7 @@ export const toEmployee = (doc: RemoteDocument): Employee => ({
     doc.contract === 'Contrato' || doc.contract === 'Estágio' ? doc.contract : 'Efetivo',
   notes: str(doc.notes),
   accountUserId: str(doc.accountUserId) || undefined,
+  photoUrl: str(doc.photoUrl) || undefined,
 });
 
 export const toAttendance = (doc: RemoteDocument): AttendanceRecord => ({
@@ -215,6 +218,26 @@ export const toShiftAssignment = (doc: RemoteDocument): ShiftAssignment => ({
 });
 
 const tenantQueries = () => [Query.equal('tenantId', TENANT_ID)];
+
+export interface CompanyBranding {
+  name: string;
+  logoUrl: string;
+}
+
+/** Nome e logótipo publicados pelo desktop no documento do tenant. */
+export async function getCompanyBranding(): Promise<CompanyBranding> {
+  try {
+    const doc = (await databases.getDocument(
+      DB,
+      'tenants',
+      `tenant-${TENANT_ID}`
+    )) as unknown as RemoteDocument;
+
+    return { name: str(doc.name, 'Kima RH'), logoUrl: str(doc.logoUrl) };
+  } catch {
+    return { name: 'Kima RH', logoUrl: '' };
+  }
+}
 
 /**
  * Colaborador ligado à conta que iniciou sessão.
@@ -476,6 +499,31 @@ export async function listEvents(): Promise<CalendarEvent[]> {
   } catch (error) {
     // A coleção de eventos é opcional: sem ela o portal mostra a agenda vazia.
     if (error instanceof AppwriteException && error.code === 404) return [];
+    throw error;
+  }
+}
+
+/** Configuração de ponto publicada pelo RH (método e descontos automáticos). */
+export async function getAttendancePointSettings(): Promise<AttendancePointSettings> {
+  try {
+    const response = await databases.listDocuments(DB, 'attendance_settings', [
+      ...tenantQueries(),
+      Query.limit(1),
+    ]);
+
+    const doc = response.documents[0] as unknown as RemoteDocument | undefined;
+    if (!doc) return DEFAULT_ATTENDANCE_POINT_SETTINGS;
+
+    return {
+      method: doc.method === 'Biométrico' ? 'Biométrico' : 'QR Code',
+      qrValiditySeconds: Math.max(15, num(doc.qrValiditySeconds, 60)),
+      autoDeductions: doc.autoDeductions !== false,
+    };
+  } catch (error) {
+    // Coleção ainda não provisionada: assume o método por omissão.
+    if (error instanceof AppwriteException && (error.code === 404 || error.code === 400)) {
+      return DEFAULT_ATTENDANCE_POINT_SETTINGS;
+    }
     throw error;
   }
 }

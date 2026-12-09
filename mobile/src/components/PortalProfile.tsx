@@ -99,8 +99,16 @@ export function PortalProfile({
 
         <div className="relative flex flex-col items-center px-4 pb-[18px] text-center">
           <div className="relative -mt-[42px] rounded-full bg-ds-surface p-1">
-            <div className="grid h-[84px] w-[84px] place-items-center rounded-full bg-ds-brand text-[27px] font-semibold tracking-[-0.02em] text-ds-on-brand">
-              {initials(employee.name)}
+            <div className="grid h-[84px] w-[84px] place-items-center overflow-hidden rounded-full bg-ds-brand text-[27px] font-semibold tracking-[-0.02em] text-ds-on-brand">
+              {employee.photoUrl ? (
+                <img
+                  src={employee.photoUrl}
+                  alt={employee.name}
+                  className="h-[84px] w-[84px] object-cover"
+                />
+              ) : (
+                initials(employee.name)
+              )}
             </div>
             {employee.status === 'Ativo' && (
               <span

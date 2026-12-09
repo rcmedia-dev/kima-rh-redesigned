@@ -5,6 +5,7 @@ import {
   createLeave,
   describeDbError,
   findEmployee,
+  getAttendancePointSettings,
   getCircular,
   listAttendance,
   listCirculars,
@@ -15,11 +16,18 @@ import {
   listShifts,
 } from './appwrite/repository';
 import type { ActionResultLike, LeaveInput } from '../components/portalTypes';
-import { formatClock, localIsoDate, toMinutes } from '../components/portalUtils';
+import {
+  formatClock,
+  localIsoDate,
+  resolveShiftForDate,
+  toMinutes,
+} from '../components/portalUtils';
 import { countDays, workingDaysBetween } from './dates';
 import type { AuthSession } from './session';
 import {
+  DEFAULT_ATTENDANCE_POINT_SETTINGS,
   VACATION_DAYS_PER_YEAR,
+  type AttendancePointSettings,
   type AttendanceRecord,
   type CalendarEvent,
   type Circular,
@@ -41,6 +49,8 @@ export interface PortalSnapshot {
   shifts: Shift[];
   shiftAssignments: ShiftAssignment[];
   balance: LeaveBalance;
+  /** Método de ponto e descontos configurados pelo RH. */
+  pointSettings: AttendancePointSettings;
 }
 
 export interface PortalState {
@@ -123,16 +133,25 @@ export function usePortal(session: AuthSession) {
           return;
         }
 
-        const [attendance, leaveRequests, payroll, events, allCirculars, shifts, shiftAssignments] =
-          await Promise.all([
-            listAttendance(employee.id),
-            listLeave(employee.id),
-            listPayroll(employee.id),
-            listEvents(),
-            listCirculars(),
-            listShifts(),
-            listShiftAssignments(employee.id),
-          ]);
+        const [
+          attendance,
+          leaveRequests,
+          payroll,
+          events,
+          allCirculars,
+          shifts,
+          shiftAssignments,
+          pointSettings,
+        ] = await Promise.all([
+          listAttendance(employee.id),
+          listLeave(employee.id),
+          listPayroll(employee.id),
+          listEvents(),
+          listCirculars(),
+          listShifts(),
+          listShiftAssignments(employee.id),
+          getAttendancePointSettings().catch(() => null),
+        ]);
 
         const nowTime = Date.now();
         const circulars = allCirculars
@@ -157,6 +176,7 @@ export function usePortal(session: AuthSession) {
             shifts,
             shiftAssignments,
             balance: balanceFor(leaveRequests, new Date().getFullYear()),
+            pointSettings: pointSettings ?? DEFAULT_ATTENDANCE_POINT_SETTINGS,
           },
           loading: false,
           error: null,
@@ -207,7 +227,20 @@ export function usePortal(session: AuthSession) {
 
     try {
       if (!record) {
-        const late = (toMinutes(clock) ?? 0) > 9 * 60;
+        // A mesma escala/tolerância usada pelo desktop na folha: sem regras
+        // duplicadas, o atraso só existe depois da tolerância da escala.
+        const shift = resolveShiftForDate(
+          snapshot.shifts,
+          snapshot.shiftAssignments,
+          snapshot.employee.id,
+          today
+        );
+        const expectedStart = shift?.startTime ?? '08:00';
+        const tolerance = shift?.toleranceMinutes ?? 10;
+        const expected = toMinutes(expectedStart);
+        const actual = toMinutes(clock);
+        const late = expected !== null && actual !== null && actual > expected + tolerance;
+
         const created = await createAttendance({
           employeeId: snapshot.employee.id,
           employee: snapshot.employee.name,
@@ -216,7 +249,7 @@ export function usePortal(session: AuthSession) {
           entry: clock,
           exit: '',
           status: late ? 'Atraso' : 'Presente',
-          notes: '',
+          notes: shift ? '' : 'Ponto registado por QR sem escala aplicável.',
         });
 
         setState((prev) =>

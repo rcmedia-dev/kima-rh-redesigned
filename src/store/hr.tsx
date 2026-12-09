@@ -8,6 +8,7 @@ import {
 } from '../mockData';
 import type {
   ActivityEntry,
+  AttendanceMethod,
   AttendanceRecord,
   CalendarEvent,
   Circular,
@@ -40,14 +41,59 @@ import {
 } from '../lib/db/hrRepository';
 import { emptySnapshot, readSnapshot, seedSnapshot, writeSnapshot } from '../lib/db/snapshot';
 import type { DomainSnapshot, SnapshotCompany } from '../lib/db/snapshot';
+import {
+  calculatePayroll,
+  deepClone,
+  mergeRuleValues,
+  parseTimeToMinutes,
+  resolveRules,
+  selectRulesVersion,
+  validateRules,
+} from '../lib/payroll';
+import type {
+  DeepPartial,
+  PayrollRuleOverride,
+  PayrollRulesConfig,
+  PayrollRulesVersion,
+  PayrollRuleValues,
+  ResolvedRules,
+} from '../lib/payroll';
 import { DEMO_TENANT_ID } from '../lib/tenant';
+import {
+  pushAttendancePointSettings,
+  type AttendancePointSettings,
+} from '../lib/appwrite/attendanceSettingsRepository';
+import { pushCompanyBranding } from '../lib/appwrite/companyRepository';
+import { pushEmployee } from '../lib/appwrite/hrRepository';
 import { newId } from '../lib/id';
+import {
+  findShiftForEmployee,
+  primaryShiftForEmployee,
+  shiftHours,
+} from '../lib/shifts';
 import { useRemoteJornada } from './useRemoteJornada';
 import { useRemoteCirculars } from './useRemoteCirculars';
+import { useRemoteEmployees } from './useRemoteEmployees';
+import { useRemoteOrganization } from './useRemoteOrganization';
+import { useRemotePayrollRules } from './useRemotePayrollRules';
+import { useRemoteActivity } from './useRemoteActivity';
 import { circularHtmlIsEmpty, plainTextFromHtml, sanitizeCircularHtml } from '../lib/richText';
 
 export type EmployeeDraft = Omit<Employee, 'id' | 'employeeNumber'>;
 export type PayrollDraft = Omit<PayrollEntry, 'id' | 'approvedAt' | 'paidAt' | 'lockedAt'>;
+export interface PayrollRulesVersionDraft {
+  name: string;
+  effectiveFrom: string;
+  rules: PayrollRuleValues;
+  justification: string;
+}
+export interface PayrollRuleOverrideDraft {
+  scope: PayrollRuleOverride['scope'];
+  target: string;
+  effectiveFrom: string;
+  patch: DeepPartial<PayrollRuleValues>;
+  justification: string;
+}
 export type AttendanceDraft = Omit<AttendanceRecord, 'id'>;
 export type LeaveDraft = Omit<LeaveRequest, 'id' | 'decidedAt' | 'decisionNote' | 'days' | 'workingDays'>;
 export type ShiftDraft = Omit<Shift, 'id' | 'employees'>;
@@ -66,6 +112,13 @@ export interface ActionResult {
 
 export interface GenerationResult extends ActionResult {
   created: number;
+}
+
+export interface ImportEmployeesResult extends ActionResult {
+  created: number;
+  skipped: number;
+  createdDepartments: string[];
+  createdRoles: string[];
 }
 
 export interface LeaveBalance {
@@ -109,6 +162,7 @@ const rangesOverlap = (aStart: string, aEnd: string, bStart: string, bEnd: strin
   Boolean(aStart && aEnd && bStart && bEnd && aStart <= bEnd && bStart <= aEnd);
 
 const NIF_PATTERN = /^[A-Z0-9]{9,14}$/i;
+const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const validateContact = (draft: Pick<Employee, 'nif' | 'phone'>): string | null => {
   const nif = draft.nif.trim();
@@ -223,8 +277,16 @@ interface HrContextValue {
   roles: Role[];
   settings: CompanySettings;
   activity: ActivityEntry[];
+  /** Regras salariais versionadas e excepções (IRT/INSS/atrasos/faltas). */
+  payrollRules: PayrollRulesConfig;
 
   addEmployee: (draft: EmployeeDraft) => ActionResult;
+  /**
+   * Importa funcionários em lote: valida e-mails duplicados contra a base e
+   * dentro do próprio lote, cria departamentos/cargos inexistentes e um
+   * lançamento de folha em rascunho por colaborador.
+   */
+  importEmployees: (drafts: EmployeeDraft[]) => ImportEmployeesResult;
   updateEmployee: (id: string, draft: EmployeeDraft) => ActionResult;
   deleteEmployee: (id: string) => ActionResult;
 
@@ -235,6 +297,13 @@ interface HrContextValue {
   generatePayroll: (period: string) => GenerationResult;
   /** Avança (ou reverte) o lançamento no fluxo Rascunho → … → Fechado. */
   setPayrollStatus: (id: string, status: PayrollStatus) => ActionResult;
+
+  /** Publica uma nova versão global das regras salariais. */
+  savePayrollRulesVersion: (draft: PayrollRulesVersionDraft) => ActionResult;
+  /** Cria uma excepção por categoria/colaborador sobre a versão eficaz. */
+  addPayrollRuleOverride: (draft: PayrollRuleOverrideDraft) => ActionResult;
+  /** Remove uma excepção (mantendo-a no histórico de actividade). */
+  removePayrollRuleOverride: (id: string) => ActionResult;
 
   addAttendance: (draft: AttendanceDraft) => ActionResult;
   updateAttendance: (id: string, draft: AttendanceDraft) => ActionResult;
@@ -277,6 +346,12 @@ interface HrContextValue {
   deleteRole: (id: string) => ActionResult;
 
   updateSettings: (settings: CompanySettings) => ActionResult;
+  /** Guarda o método de ponto e publica-o para o app do colaborador. */
+  saveAttendanceSettings: (draft: {
+    method: AttendanceMethod;
+    qrValiditySeconds: number;
+    autoDeductions: boolean;
+  }) => ActionResult;
 }
 
 const HrContext = createContext<HrContextValue | null>(null);
@@ -308,6 +383,10 @@ export function HrProvider({
     return tenantId === DEMO_TENANT_ID ? seedSnapshot() : emptySnapshot(company);
   });
   const [ready, setReady] = useState(!isDesktop());
+  // Indica se este dispositivo já tinha dados próprios (snapshot ou SQLite).
+  // Serve para decidir se as configurações locais devem ser publicadas em vez
+  // de adotar as do servidor.
+  const hadLocalDataRef = useRef(Boolean(storedSnapshot));
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -331,6 +410,7 @@ export function HrProvider({
 
         if (!storedSnapshot) {
           if (local.employees.length > 0 || local.payroll.length > 0) {
+            hadLocalDataRef.current = true;
             setSnapshot((prev) => ({
               ...prev,
               employees: local.employees,
@@ -355,6 +435,22 @@ export function HrProvider({
     };
   }, [storedSnapshot]);
 
+  useRemoteEmployees({ ready, snapshot, setSnapshot });
+  useRemoteOrganization({
+    ready,
+    snapshot,
+    setSnapshot,
+    tenantId,
+    hadLocalData: hadLocalDataRef.current,
+  });
+  useRemotePayrollRules({
+    ready,
+    snapshot,
+    setSnapshot,
+    tenantId,
+    hadLocalData: hadLocalDataRef.current,
+  });
+  useRemoteActivity({ ready, snapshot, setSnapshot });
   useRemoteJornada({ ready, snapshot, setSnapshot });
   useRemoteCirculars({ ready, snapshot, setSnapshot });
 
@@ -411,8 +507,143 @@ export function HrProvider({
 
     void persistEmployee(employee).catch(logError('guardar funcionário'));
     void persistPayrollEntry(entry).catch(logError('guardar lançamento'));
+    // Mantém foto e restantes dados disponíveis no app do colaborador.
+    void pushEmployee(employee).catch(logError('publicar funcionário'));
 
     return ok(employee.id);
+  }, []);
+
+  const importEmployees = useCallback((drafts: EmployeeDraft[]): ImportEmployeesResult => {
+    const current = snapshotRef.current;
+    const emails = new Set(
+      current.employees.map((employee) => employee.email.trim().toLowerCase())
+    );
+    const departmentNames = new Set(current.departments.map((item) => item.name.toLowerCase()));
+    const roleNames = new Set(current.roles.map((item) => item.name.toLowerCase()));
+
+    const newDepartments: Department[] = [];
+    const newRoles: Role[] = [];
+    const employees: Employee[] = [];
+    const entries: PayrollEntry[] = [];
+    let skipped = 0;
+
+    // A numeração é atribuída dentro do lote: chamar addEmployee em ciclo
+    // reaproveitaria o mesmo snapshot e duplicaria RH-0001.
+    let sequence = current.employees.reduce((max, employee) => {
+      const match = /^(?:RH-)?(\d+)$/i.exec(employee.employeeNumber ?? '');
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+
+    for (const draft of drafts) {
+      const email = draft.email.trim().toLowerCase();
+      if (!email || emails.has(email)) {
+        skipped += 1;
+        continue;
+      }
+      emails.add(email);
+
+      const department = draft.department.trim();
+      if (department && !departmentNames.has(department.toLowerCase())) {
+        departmentNames.add(department.toLowerCase());
+        newDepartments.push({
+          id: newId(),
+          name: department,
+          manager: 'Por definir',
+          employees: 0,
+          roles: 0,
+          budget: 0,
+          status: 'Ativo',
+          description: 'Criado durante a importação de funcionários.',
+        });
+      }
+
+      const role = draft.role.trim();
+      if (role && !roleNames.has(role.toLowerCase())) {
+        roleNames.add(role.toLowerCase());
+        newRoles.push({
+          id: newId(),
+          name: role,
+          department,
+          level: 'Pleno',
+          employees: 0,
+          status: 'Ativo',
+          salary: draft.salary,
+          description: 'Criado durante a importação de funcionários.',
+        });
+      }
+
+      sequence += 1;
+      const employee: Employee = {
+        id: newId(),
+        ...draft,
+        employeeNumber: `RH-${String(sequence).padStart(4, '0')}`,
+        name: draft.name.trim(),
+        email,
+        nif: draft.nif.trim().toUpperCase(),
+        phone: draft.phone.trim(),
+      };
+
+      const entry: PayrollEntry = {
+        id: newId(),
+        employeeId: employee.id,
+        period: CURRENT_PERIOD,
+        employee: employee.name,
+        role: employee.role,
+        department: employee.department,
+        salary: employee.salary,
+        allowances: 0,
+        deductions: 0,
+        overtime: 0,
+        absenceDeductions: 0,
+        status: 'Rascunho',
+        notes: 'Gerado na importação de funcionários.',
+      };
+
+      employees.push(employee);
+      entries.push(entry);
+    }
+
+    if (employees.length === 0) {
+      return {
+        ok: false,
+        error: 'Nenhum dos registos pode ser importado.',
+        created: 0,
+        skipped,
+        createdDepartments: [],
+        createdRoles: [],
+      };
+    }
+
+    setSnapshot((prev) => ({
+      ...prev,
+      employees: [...employees, ...prev.employees],
+      payroll: [...entries, ...prev.payroll],
+      departments: [...newDepartments, ...prev.departments],
+      roles: [...newRoles, ...prev.roles],
+      activity: [
+        logEntry(
+          `importou ${employees.length} funcionário(s) de uma folha de cálculo.`,
+          'employee'
+        ),
+        ...prev.activity,
+      ],
+    }));
+
+    employees.forEach((employee) => {
+      void persistEmployee(employee).catch(logError('guardar funcionário importado'));
+      void pushEmployee(employee).catch(logError('publicar funcionário importado'));
+    });
+    entries.forEach((entry) =>
+      void persistPayrollEntry(entry).catch(logError('guardar lançamento importado'))
+    );
+
+    return {
+      ok: true,
+      created: employees.length,
+      skipped,
+      createdDepartments: newDepartments.map((department) => department.name),
+      createdRoles: newRoles.map((role) => role.name),
+    };
   }, []);
 
   const updateEmployee = useCallback((id: string, draft: EmployeeDraft): ActionResult => {
@@ -493,6 +724,7 @@ export function HrProvider({
     });
 
     void persistEmployee(updated).catch(logError('atualizar funcionário'));
+    void pushEmployee(updated).catch(logError('publicar funcionário'));
     affectedPayroll.forEach((entry) => {
       void persistPayrollEntry(entry).catch(logError('sincronizar lançamento'));
     });
@@ -626,6 +858,8 @@ export function HrProvider({
       ...current,
       ...draft,
       period,
+      // Edições manuais invalidam o cálculo detalhado até novo recálculo.
+      calculation: undefined,
       // O estado só muda pelo fluxo de aprovação, nunca no formulário.
       status: current.status,
     };
@@ -672,39 +906,157 @@ export function HrProvider({
         .filter((entry) => entry.period === period)
         .map((entry) => entry.employeeId)
     );
-    const absences = snapshotRef.current.attendance.filter(
-      (record) =>
-        record.date >= range.start &&
-        record.date <= range.end &&
-        record.status === 'Ausente' &&
-        !record.notes.trim()
+    const periodAttendance = snapshotRef.current.attendance.filter(
+      (record) => record.date >= range.start && record.date <= range.end
     );
 
-    const created: PayrollEntry[] = snapshotRef.current.employees
-      .filter((employee) => employee.status === 'Ativo' && !existing.has(employee.id))
-      .map((employee) => {
-        const employeeAbsences = absences.filter((record) => record.employeeId === employee.id);
-        const dailyRate = Math.round(employee.salary / 30);
+    const activeEmployees = snapshotRef.current.employees.filter(
+      (employee) => employee.status === 'Ativo' && !existing.has(employee.id)
+    );
 
-        return {
-          id: newId(),
-          employeeId: employee.id,
-          period,
-          employee: employee.name,
-          role: employee.role,
-          department: employee.department,
-          salary: employee.salary,
-          allowances: 0,
-          deductions: 0,
-          overtime: 0,
-          absenceDeductions: employeeAbsences.length * dailyRate,
-          status: 'Rascunho' as const,
-          notes:
-            employeeAbsences.length > 0
-              ? `Gerado automaticamente: ${employeeAbsences.length} falta(s) não justificada(s).`
-              : 'Gerado automaticamente a partir do quadro ativo.',
-        };
+    const resolvedRules = new Map<string, ResolvedRules>();
+    for (const employee of activeEmployees) {
+      const resolved = resolveRules({
+        config: snapshotRef.current.payrollRules,
+        period,
+        category: employee.professionalCategory,
+        employeeId: employee.id,
       });
+      if (!resolved) {
+        return {
+          ok: false,
+          created: 0,
+          error: `Não existe uma configuração de regras eficaz para ${period}. Configure-a antes de gerar a folha.`,
+        };
+      }
+      resolvedRules.set(employee.id, resolved);
+    }
+
+    const expectedShiftFor = (employeeId: string, date: string) => {
+      const assignment = snapshotRef.current.shiftAssignments.find(
+        (item) => item.employeeId === employeeId && item.date === date
+      );
+
+      return findShiftForEmployee(
+        snapshotRef.current.shifts,
+        employeeId,
+        weekdayLabel(date),
+        assignment?.shiftId
+      );
+    };
+
+    const created: PayrollEntry[] = activeEmployees.map((employee) => {
+      const resolved = resolvedRules.get(employee.id) as ResolvedRules;
+      const employeeAttendance = periodAttendance.filter(
+        (record) => record.employeeId === employee.id
+      );
+      const scheduleShift = primaryShiftForEmployee(
+        snapshotRef.current.shifts,
+        employee.id,
+        snapshotRef.current.shiftAssignments
+          .filter(
+            (assignment) =>
+              assignment.employeeId === employee.id &&
+              assignment.date >= range.start &&
+              assignment.date <= range.end
+          )
+          .map((assignment) => assignment.shiftId)
+      );
+      const scheduleHours = scheduleShift ? shiftHours(scheduleShift) : null;
+      const dailyHours =
+        scheduleHours && scheduleHours.dailyHours > 0
+          ? scheduleHours.dailyHours
+          : employee.dailyHours ?? 8;
+
+      const dailyHoursForDate = (date: string) => {
+        const dayShift = expectedShiftFor(employee.id, date);
+        const hoursForDay = dayShift ? shiftHours(dayShift).dailyHours : 0;
+        return hoursForDay > 0 ? hoursForDay : dailyHours;
+      };
+
+      const autoDeductions = snapshotRef.current.settings.attendanceAutoDeductions !== false;
+
+      const absences = employeeAttendance
+        .filter((record) => record.status === 'Ausente')
+        .map((record) => ({
+          id: record.id,
+          date: record.date,
+          hours: dailyHoursForDate(record.date),
+          justified: Boolean(record.notes.trim()),
+          reason: record.notes,
+        }));
+
+      const lateness = employeeAttendance
+        .filter((record) => record.status === 'Atraso' && record.entry)
+        .map((record) => {
+          const shift = expectedShiftFor(employee.id, record.date);
+          const expectedStart = shift?.startTime ?? '08:00';
+          const tolerance = shift?.toleranceMinutes ?? resolved.rules.lateness.toleranceMinutes;
+          const expected = parseTimeToMinutes(expectedStart);
+          const actual = parseTimeToMinutes(record.entry);
+          const minutes =
+            expected !== null && actual !== null
+              ? Math.max(0, actual - expected - tolerance)
+              : 0;
+
+          return {
+            id: record.id,
+            date: record.date,
+            expectedStart,
+            actualEntry: record.entry,
+            minutes,
+          };
+        })
+        .filter((record) => record.minutes > 0);
+
+      const calculation = calculatePayroll({
+        employeeId: employee.id,
+        employeeName: employee.name,
+        period,
+        weeklyHours:
+          scheduleHours && scheduleHours.weeklyHours > 0
+            ? scheduleHours.weeklyHours
+            : employee.weeklyHours,
+        dailyHours,
+        earnings: [{ code: 'baseSalary', amount: employee.salary }],
+        lateness: autoDeductions ? lateness : [],
+        absences: autoDeductions ? absences : [],
+        rules: resolved.rules,
+        ruleSetId: resolved.globalVersion.id,
+        ruleVersion: resolved.globalVersion.version,
+      });
+
+      const notes = [
+        absences.length > 0 ? `${absences.length} falta(s) registada(s).` : '',
+        lateness.length > 0 ? `${lateness.length} atraso(s) efectivo(s).` : '',
+        !autoDeductions && (absences.length > 0 || lateness.length > 0)
+          ? 'Descontos automáticos de faltas/atrasos desactivados na Frequência.'
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      return {
+        id: newId(),
+        employeeId: employee.id,
+        period,
+        employee: employee.name,
+        role: employee.role,
+        department: employee.department,
+        salary: employee.salary,
+        allowances: 0,
+        deductions:
+          calculation.inssEmployee +
+          calculation.irt +
+          calculation.lateDeductions +
+          calculation.otherDeductions,
+        overtime: 0,
+        absenceDeductions: calculation.absenceDeductions,
+        status: 'Rascunho' as const,
+        notes: notes || 'Gerado automaticamente a partir do quadro ativo.',
+        calculation,
+      };
+    });
 
     if (created.length === 0) {
       return {
@@ -768,20 +1120,169 @@ export function HrProvider({
     return ok(id);
   }, []);
 
+  const savePayrollRulesVersion = useCallback(
+    (draft: PayrollRulesVersionDraft): ActionResult => {
+      const config = snapshotRef.current.payrollRules;
+      const name = draft.name.trim();
+
+      if (!name) return fail('Indique um nome para a versão.');
+      if (!PERIOD_PATTERN.test(draft.effectiveFrom)) {
+        return fail('Indique um período de vigência válido (AAAA-MM).');
+      }
+
+      const validation = validateRules(draft.rules);
+      if (!validation.ok) {
+        return fail(validation.errors[0]?.message ?? 'As regras indicadas são inválidas.');
+      }
+
+      const latest = [...config.versions].sort((a, b) =>
+        a.effectiveFrom === b.effectiveFrom
+          ? a.version - b.version
+          : a.effectiveFrom < b.effectiveFrom
+            ? -1
+            : 1
+      )[config.versions.length - 1];
+
+      if (latest && draft.effectiveFrom < latest.effectiveFrom) {
+        return fail(
+          'A nova versão não pode vigorar antes da versão actual. Crie uma excepção para correcções retroactivas.'
+        );
+      }
+
+      const version: PayrollRulesVersion = {
+        id: newId(),
+        version: Math.max(0, ...config.versions.map((item) => item.version)) + 1,
+        name,
+        effectiveFrom: draft.effectiveFrom,
+        active: true,
+        rules: deepClone(draft.rules),
+        createdAt: new Date().toISOString(),
+        createdBy: actor,
+        justification: draft.justification.trim() || undefined,
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        payrollRules: {
+          ...prev.payrollRules,
+          versions: [...prev.payrollRules.versions, version],
+        },
+        activity: [
+          logEntry(
+            `publicou a versão ${version.version} das regras salariais (${name}).`,
+            'payroll'
+          ),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(version.id);
+    },
+    []
+  );
+
+  const addPayrollRuleOverride = useCallback(
+    (draft: PayrollRuleOverrideDraft): ActionResult => {
+      const config = snapshotRef.current.payrollRules;
+      const target = draft.target.trim();
+
+      if (!target) {
+        return fail(
+          draft.scope === 'category'
+            ? 'Indique a categoria profissional.'
+            : 'Indique o colaborador.'
+        );
+      }
+      if (!PERIOD_PATTERN.test(draft.effectiveFrom)) {
+        return fail('Indique um período de vigência válido (AAAA-MM).');
+      }
+      if (!draft.justification.trim()) {
+        return fail('Indique a justificação da excepção.');
+      }
+
+      const globalVersion = selectRulesVersion(config, draft.effectiveFrom);
+      if (!globalVersion) {
+        return fail('Não existe uma versão global eficaz para o período indicado.');
+      }
+
+      const validation = validateRules(mergeRuleValues(globalVersion.rules, draft.patch));
+      if (!validation.ok) {
+        return fail(validation.errors[0]?.message ?? 'A excepção produz regras inválidas.');
+      }
+
+      const previousVersions = config.overrides
+        .filter((override) => override.scope === draft.scope && override.target === target)
+        .map((override) => override.version);
+
+      const override: PayrollRuleOverride = {
+        id: newId(),
+        scope: draft.scope,
+        target,
+        effectiveFrom: draft.effectiveFrom,
+        version: Math.max(0, ...previousVersions) + 1,
+        active: true,
+        patch: deepClone(draft.patch),
+        justification: draft.justification.trim(),
+        author: actor,
+        createdAt: new Date().toISOString(),
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        payrollRules: {
+          ...prev.payrollRules,
+          overrides: [...prev.payrollRules.overrides, override],
+        },
+        activity: [
+          logEntry(
+            `criou uma excepção de ${draft.scope === 'category' ? 'categoria' : 'colaborador'} para ${target} (${draft.effectiveFrom}).`,
+            'payroll'
+          ),
+          ...prev.activity,
+        ],
+      }));
+
+      return ok(override.id);
+    },
+    []
+  );
+
+  const removePayrollRuleOverride = useCallback((id: string): ActionResult => {
+    const current = snapshotRef.current.payrollRules.overrides.find(
+      (override) => override.id === id
+    );
+    if (!current) return fail('Excepção não encontrada.');
+
+    setSnapshot((prev) => ({
+      ...prev,
+      payrollRules: {
+        ...prev.payrollRules,
+        overrides: prev.payrollRules.overrides.filter((override) => override.id !== id),
+      },
+      activity: [
+        logEntry(
+          `removeu a excepção de ${current.scope === 'category' ? 'categoria' : 'colaborador'} para ${current.target}.`,
+          'payroll'
+        ),
+        ...prev.activity,
+      ],
+    }));
+
+    return ok(id);
+  }, []);
+
   // ── Frequência ──────────────────────────────────────────────────────────────
   /** Escala prevista para a pessoa no dia (roster explícito ou template). */
   const expectedShiftFor = useCallback((employeeId: string, date: string) => {
     const assignment = snapshotRef.current.shiftAssignments.find(
       (item) => item.employeeId === employeeId && item.date === date
     );
-    const label = weekdayLabel(date);
 
-    return snapshotRef.current.shifts.find(
-      (shift) =>
-        shift.status === 'Ativa' &&
-        (assignment
-          ? shift.id === assignment.shiftId
-          : shift.days.includes(label) && shift.employeeIds.includes(employeeId))
+    return findShiftForEmployee(
+      snapshotRef.current.shifts,
+      employeeId,
+      weekdayLabel(date),
+      assignment?.shiftId
     );
   }, []);
 
@@ -1783,8 +2284,46 @@ export function HrProvider({
       settings: { ...settings },
       activity: [logEntry('atualizou os dados da empresa.', 'settings'), ...prev.activity],
     }));
+
+    // Nome e logótipo alimentam o cabeçalho do app do colaborador.
+    void pushCompanyBranding(settings).catch(logError('publicar marca da empresa'));
+
     return ok();
   }, []);
+
+  const saveAttendanceSettings = useCallback(
+    (draft: { method: AttendanceMethod; qrValiditySeconds: number; autoDeductions: boolean }): ActionResult => {
+      const settings: AttendancePointSettings = {
+        method: draft.method,
+        qrValiditySeconds: Math.max(15, Math.round(draft.qrValiditySeconds)),
+        autoDeductions: draft.autoDeductions,
+      };
+
+      setSnapshot((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          attendanceMethod: settings.method,
+          attendanceQrValiditySeconds: settings.qrValiditySeconds,
+          attendanceAutoDeductions: settings.autoDeductions,
+        },
+        activity: [
+          logEntry(
+            `configurou o registo de ponto por ${settings.method.toLowerCase()}.`,
+            'attendance'
+          ),
+          ...prev.activity,
+        ],
+      }));
+
+      void pushAttendancePointSettings(settings).catch(
+        logError('publicar configuração de ponto')
+      );
+
+      return ok();
+    },
+    []
+  );
 
   // ── Views derivadas ─────────────────────────────────────────────────────────
   const departments = useMemo<Department[]>(
@@ -1833,8 +2372,10 @@ export function HrProvider({
       roles,
       settings: snapshot.settings,
       activity: snapshot.activity,
+      payrollRules: snapshot.payrollRules,
 
       addEmployee,
+      importEmployees,
       updateEmployee,
       deleteEmployee,
 
@@ -1843,6 +2384,9 @@ export function HrProvider({
       deletePayrollEntry,
       generatePayroll,
       setPayrollStatus,
+      savePayrollRulesVersion,
+      addPayrollRuleOverride,
+      removePayrollRuleOverride,
 
       addAttendance,
       updateAttendance,
@@ -1881,6 +2425,7 @@ export function HrProvider({
       deleteRole,
 
       updateSettings,
+      saveAttendanceSettings,
     }),
     [
       ready,
@@ -1888,6 +2433,7 @@ export function HrProvider({
       departments,
       roles,
       addEmployee,
+      importEmployees,
       updateEmployee,
       deleteEmployee,
       addPayrollEntry,
@@ -1895,6 +2441,9 @@ export function HrProvider({
       deletePayrollEntry,
       generatePayroll,
       setPayrollStatus,
+      savePayrollRulesVersion,
+      addPayrollRuleOverride,
+      removePayrollRuleOverride,
       addAttendance,
       updateAttendance,
       deleteAttendance,
@@ -1925,6 +2474,7 @@ export function HrProvider({
       updateRole,
       deleteRole,
       updateSettings,
+      saveAttendanceSettings,
     ]
   );
 

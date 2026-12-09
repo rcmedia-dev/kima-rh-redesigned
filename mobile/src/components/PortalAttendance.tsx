@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { weekdayLabel } from '../lib/dates';
 import { cn } from '../lib/utils';
+import { parseAttendanceQr } from '../lib/attendanceQr';
+import { TENANT_ID } from '../lib/appwrite/client';
 import type { PortalData } from './portalTypes';
 import { IconTile, MdIcon, PageHead, PortalBadge, SectionHead } from './portalUi';
+import { QrScanner } from './QrScanner';
 import {
   durationBetween,
   formatClock,
@@ -20,13 +24,33 @@ interface PortalAttendanceProps {
 }
 
 export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) {
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const isQr = data.pointSettings.method === 'QR Code';
   const record = data.todayRecord;
   const entry = record?.entry ?? '';
   const exit = record?.exit ?? '';
   const hasEntry = Boolean(entry);
   const hasExit = Boolean(exit);
   const statusLabel = hasExit ? 'Ponto concluído' : hasEntry ? 'Em serviço' : 'Fora de serviço';
-  const punchLabel = hasExit ? 'Ponto concluído' : hasEntry ? 'Registar saída' : 'Registar entrada';
+  const punchLabel = hasExit
+    ? 'Ponto concluído'
+    : hasEntry
+      ? 'Ler QR e registar saída'
+      : 'Ler QR e registar entrada';
+
+  const handleScan = (text: string) => {
+    const result = parseAttendanceQr(text, TENANT_ID);
+    setScannerOpen(false);
+
+    if (!result.ok) {
+      setScanError(result.error);
+      return;
+    }
+
+    setScanError('');
+    onPunch();
+  };
 
   const entryMinutes = entry ? toMinutes(entry) : null;
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -66,8 +90,19 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
     <div>
       <PageHead
         title="Ponto"
-        description="Registe as suas entradas e saídas de forma simples."
+        description={
+          isQr
+            ? 'Leia o código QR apresentado no Kima RH para registar a entrada ou saída.'
+            : 'O registo é feito no leitor biométrico da empresa.'
+        }
       />
+
+      {scanError && (
+        <div className="mb-3 flex items-start gap-2 rounded-[16px] border border-ds-danger-soft bg-ds-danger-soft px-3.5 py-3 text-[11.5px] leading-relaxed text-ds-danger-ink">
+          <MdIcon name="fa-triangle-exclamation" className="mt-0.5 text-[14px]" />
+          <span>{scanError}</span>
+        </div>
+      )}
 
       <div className="relative overflow-hidden rounded-[28px] border border-ds-line bg-ds-surface px-[18px] py-[22px] text-center">
         <PortalBadge tone={hasEntry ? 'success' : 'neutral'} dot>
@@ -82,24 +117,51 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
         <div className="my-[22px] flex justify-center">
           <button
             type="button"
-            onClick={onPunch}
-            disabled={hasExit}
-            aria-label="Registar ponto"
+            onClick={() => {
+              if (!isQr) return;
+              setScanError('');
+              setScannerOpen(true);
+            }}
+            disabled={hasExit || !isQr}
+            aria-label={isQr ? 'Ler código QR para registar ponto' : 'Registo biométrico'}
             className={cn(
-              'relative flex h-[140px] w-[140px] flex-col items-center justify-center gap-2 rounded-full text-[12px] font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[0.98]',
-              hasExit ? 'bg-ds-success' : 'bg-ds-brand'
+              'relative flex h-[140px] w-[140px] flex-col items-center justify-center gap-2 rounded-full px-3 text-center text-[12px] font-semibold text-white transition-transform active:scale-[0.98]',
+              hasExit
+                ? 'bg-ds-success'
+                : isQr
+                  ? 'bg-ds-brand hover:scale-[1.02]'
+                  : 'bg-ds-line-strong'
             )}
           >
             <span
               className={cn(
                 'pointer-events-none absolute -inset-[9px] rounded-full border border-dashed',
-                hasExit ? 'border-ds-success-soft' : 'border-ds-brand-tint'
+                hasExit
+                  ? 'border-ds-success-soft'
+                  : isQr
+                    ? 'border-ds-brand-tint'
+                    : 'border-ds-line'
               )}
             />
-            <MdIcon name="fa-clock" className="text-[30px]" />
-            <span>{punchLabel}</span>
+            <MdIcon
+              name={isQr ? 'fa-qrcode' : 'fa-fingerprint'}
+              className="text-[30px]"
+            />
+            <span>
+              {isQr
+                ? hasExit
+                  ? 'Ponto concluído'
+                  : punchLabel
+                : 'Registo biométrico'}
+            </span>
           </button>
         </div>
+
+        <p className="mt-3 text-[11px] text-ds-muted">
+          {isQr
+            ? 'Método ativo: código QR · a empresa renova o código periodicamente.'
+            : 'Método ativo: biometria. Registe o ponto no leitor da empresa.'}
+        </p>
 
         <div className="grid grid-cols-2 gap-2.5 border-t border-ds-line-soft pt-3.5">
           <div className="flex flex-col gap-[3px] text-left">
@@ -118,6 +180,10 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
           </div>
         </div>
       </div>
+
+      {scannerOpen && (
+        <QrScanner onResult={handleScan} onClose={() => setScannerOpen(false)} />
+      )}
 
       <SectionHead title="Hoje" hint={formatWeekdayShortDate(data.today)} />
       <div className="rounded-[20px] border border-ds-line bg-ds-surface px-4 py-2">

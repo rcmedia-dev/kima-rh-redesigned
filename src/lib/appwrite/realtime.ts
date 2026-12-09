@@ -16,6 +16,11 @@ export const realtimeEnabled = Boolean(
 export type RealtimeCollection =
   | 'employees'
   | 'payroll_entries'
+  | 'departments'
+  | 'roles'
+  | 'payroll_rules'
+  | 'company_settings'
+  | 'activity'
   | 'attendance_records'
   | 'leave_requests'
   | 'shifts'

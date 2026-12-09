@@ -1,4 +1,5 @@
 import {
+  COMPANY_WIDE_DEPARTMENT,
   CURRENT_PERIOD,
   DEFAULT_SETTINGS,
   MOCK_ATTENDANCE,
@@ -28,6 +29,8 @@ import type {
   ShiftAssignment,
 } from '../../mockData';
 import { countDays, workingDaysBetween } from '../dates';
+import { createDefaultPayrollRulesConfig } from '../payroll/defaults';
+import type { PayrollRulesConfig } from '../payroll/types';
 import { getActiveTenant, LEGACY_SNAPSHOT_KEY, snapshotKeyFor } from '../tenant';
 
 /**
@@ -37,7 +40,9 @@ import { getActiveTenant, LEGACY_SNAPSHOT_KEY, snapshotKeyFor } from '../tenant'
  * é persistido em localStorage e espelhado no SQLite (funcionários e folha).
  * A versão permite migrar snapshots de esquemas antigos sem perder dados.
  */
-export const SNAPSHOT_VERSION = 7;
+export const SNAPSHOT_VERSION = 8;
+/** Versões antigas aceites e migradas para o esquema actual. */
+const SUPPORTED_VERSIONS = [4, 5, 6, 7, 8] as const;
 
 /** Dados legais da empresa, usados para arrancar um tenant novo. */
 export interface SnapshotCompany {
@@ -63,6 +68,8 @@ export interface DomainSnapshot {
   roles: Role[];
   settings: CompanySettings;
   activity: ActivityEntry[];
+  /** Versões e excepções do motor salarial (IRT/INSS/atrasos/faltas). */
+  payrollRules: PayrollRulesConfig;
 }
 
 const seedActivity = (): ActivityEntry[] => [
@@ -89,6 +96,27 @@ const seedActivity = (): ActivityEntry[] => [
   },
 ];
 
+/**
+ * Escala normal da empresa: horário de referência 08:00–17:00, pausa de 60
+ * minutos e tolerância de 15. Fica activa e abrange toda a empresa, podendo
+ * ser editada como qualquer outra escala.
+ */
+function defaultCompanyShift(): Shift {
+  return {
+    id: 'shift-company-default',
+    name: 'Escala Normal',
+    shift: 'Manhã',
+    days: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'],
+    department: COMPANY_WIDE_DEPARTMENT,
+    ...shiftDefaults('Manhã'),
+    requiredHeadcount: 1,
+    employeeIds: [],
+    employees: 0,
+    status: 'Ativa',
+    notes: 'Horário padrão da empresa. Editável.',
+  };
+}
+
 /** Dados iniciais do modo de demonstração (sem contas criadas). */
 export function seedSnapshot(): DomainSnapshot {
   return {
@@ -100,7 +128,10 @@ export function seedSnapshot(): DomainSnapshot {
     })),
     attendance: MOCK_ATTENDANCE.map((record) => ({ ...record })),
     leaveRequests: MOCK_LEAVE_REQUESTS.map((request) => ({ ...request })),
-    shifts: MOCK_SHIFTS.map((shift) => ({ ...shift, employeeIds: [...shift.employeeIds] })),
+    shifts: [
+      defaultCompanyShift(),
+      ...MOCK_SHIFTS.map((shift) => ({ ...shift, employeeIds: [...shift.employeeIds] })),
+    ],
     shiftAssignments: [],
     events: MOCK_EVENTS.map((event) => ({ ...event, participantIds: [...event.participantIds] })),
     circulars: MOCK_CIRCULARS.map((circular) => ({
@@ -112,6 +143,7 @@ export function seedSnapshot(): DomainSnapshot {
     roles: MOCK_ROLES.map((role) => ({ ...role })),
     settings: { ...DEFAULT_SETTINGS },
     activity: seedActivity(),
+    payrollRules: createDefaultPayrollRulesConfig(),
   };
 }
 
@@ -126,7 +158,7 @@ export function emptySnapshot(company?: SnapshotCompany): DomainSnapshot {
     payroll: [],
     attendance: [],
     leaveRequests: [],
-    shifts: [],
+    shifts: [defaultCompanyShift()],
     shiftAssignments: [],
     events: [],
     circulars: [],
@@ -139,6 +171,7 @@ export function emptySnapshot(company?: SnapshotCompany): DomainSnapshot {
       email: company?.email?.trim() || '',
     },
     activity: [],
+    payrollRules: createDefaultPayrollRulesConfig(),
   };
 }
 
@@ -164,6 +197,13 @@ const normalizePayrollStatus = (value: unknown): PayrollStatus => {
     default:
       return 'Rascunho';
   }
+};
+
+const normalizePayrollRules = (value: unknown): PayrollRulesConfig => {
+  if (!isRecord(value) || !Array.isArray(value.versions) || !Array.isArray(value.overrides)) {
+    return createDefaultPayrollRulesConfig();
+  }
+  return value as unknown as PayrollRulesConfig;
 };
 
 /**
@@ -254,12 +294,25 @@ function normalizeSnapshot(parsed: Record<string, unknown>): DomainSnapshot | nu
     settings: {
       ...DEFAULT_SETTINGS,
       ...(parsed.settings as unknown as CompanySettings),
+      // Snapshots antigos guardavam o logótipo como data URL em `logoDataUrl`.
+      logoUrl: asString(parsed.settings.logoUrl) || asString(parsed.settings.logoDataUrl),
       vacationDaysPerYear: asNumber(
         parsed.settings.vacationDaysPerYear,
         DEFAULT_SETTINGS.vacationDaysPerYear
       ),
+      attendanceMethod:
+        parsed.settings.attendanceMethod === 'Biométrico' ? 'Biométrico' : 'QR Code',
+      attendanceQrValiditySeconds: Math.max(
+        15,
+        asNumber(
+          parsed.settings.attendanceQrValiditySeconds,
+          DEFAULT_SETTINGS.attendanceQrValiditySeconds
+        )
+      ),
+      attendanceAutoDeductions: parsed.settings.attendanceAutoDeductions !== false,
     },
     activity: parsed.activity as ActivityEntry[],
+    payrollRules: normalizePayrollRules(parsed.payrollRules),
   };
 }
 
@@ -299,10 +352,8 @@ export function readSnapshot(tenantId: string = getActiveTenant()): DomainSnapsh
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
     if (
-      parsed.version !== 4 &&
-      parsed.version !== 5 &&
-      parsed.version !== 6 &&
-      parsed.version !== SNAPSHOT_VERSION
+      typeof parsed.version !== 'number' ||
+      !SUPPORTED_VERSIONS.includes(parsed.version as (typeof SUPPORTED_VERSIONS)[number])
     )
       return null;
 

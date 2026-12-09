@@ -1,4 +1,4 @@
-import { AppwriteException, Permission, Query, Role } from 'appwrite';
+import { AppwriteException, Query } from 'appwrite';
 import type {
   Circular,
   CircularAudienceType,
@@ -7,16 +7,11 @@ import type {
 } from '../../mockData';
 import { getDeviceId } from '../device';
 import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
 const TENANT = APPWRITE_TENANT_ID;
 const COLLECTION = 'circulars';
-
-const documentPermissions = [
-  Permission.read(Role.team(TENANT)),
-  Permission.update(Role.team(TENANT)),
-  Permission.delete(Role.team(TENANT)),
-];
 
 type RemoteDocument = Record<string, unknown> & {
   $id: string;
@@ -131,12 +126,13 @@ export async function loadCirculars(): Promise<Circular[]> {
 
 export async function pushCircular(circular: Circular): Promise<void> {
   const data = toData(circular);
+  const permissions = await buildDocumentPermissions();
 
   try {
-    await databases.updateDocument(DB, COLLECTION, circular.id, data, documentPermissions);
+    await databases.updateDocument(DB, COLLECTION, circular.id, data, permissions);
   } catch (error) {
     if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, COLLECTION, circular.id, data, documentPermissions);
+    await databases.createDocument(DB, COLLECTION, circular.id, data, permissions);
   }
 }
 
@@ -147,7 +143,7 @@ export async function softDeleteCircular(id: string): Promise<void> {
       COLLECTION,
       id,
       { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      documentPermissions
+      await buildDocumentPermissions()
     );
   } catch (error) {
     if (!isNotFound(error)) throw error;

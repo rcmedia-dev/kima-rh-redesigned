@@ -1,12 +1,13 @@
 import { toast } from 'sonner';
 import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
-import { CalendarCheck2, Check, ClipboardCheck, Clock, Download, Pencil, Plus, Search, Timer, Trash2, UserCheck } from 'lucide-react';
+import { CalendarCheck2, Check, ClipboardCheck, Clock, Download, Pencil, Plus, Search, Settings2, Timer, Trash2, UserCheck } from 'lucide-react';
 import type { AttendanceRecord } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
 import { formatDateShort, formatDateHuman } from '../lib/dates';
 import { useHr } from '../store/hr';
 import type { ExpectedShift } from '../store/hr';
+import AttendanceSettings from './AttendanceSettings';
 import {
   DsAvatar,
   DsBadge,
@@ -269,7 +270,7 @@ export default function Attendance() {
     deleteAttendance,
     expectedRoster,
   } = useHr();
-  const [view, setView] = useState<'list' | 'form'>('list');
+  const [view, setView] = useState<'list' | 'form' | 'settings'>('list');
   const [editing, setEditing] = useState<AttendanceRecord | null>(null);
   const [initial, setInitial] = useState<{ employeeId?: string; date?: string } | undefined>();
   const [search, setSearch] = useState('');
@@ -397,6 +398,10 @@ export default function Attendance() {
     setStatusFilter('');
   };
 
+  if (view === 'settings') {
+    return <AttendanceSettings onBack={() => setView('list')} />;
+  }
+
   if (view === 'form') {
     return (
       <div className="space-y-5">
@@ -420,6 +425,10 @@ export default function Attendance() {
         description="Registe entradas e saídas, valide a escala esperada do dia e justifique exceções."
         actions={
           <>
+            <DsButton variant="secondary" size="md" onClick={() => setView('settings')}>
+              <Settings2 className="h-4 w-4" />
+              Configurações
+            </DsButton>
             <DsButton variant="secondary" size="md" onClick={exportVisible}>
               <Download className="h-4 w-4" />
               Exportar

@@ -1,4 +1,4 @@
-import { AppwriteException, Permission, Query, Role } from 'appwrite';
+import { AppwriteException, Query } from 'appwrite';
 import {
   DOCUMENT_TYPES,
   EDUCATION_LEVELS,
@@ -9,15 +9,10 @@ import {
 import type { Employee, PayrollEntry } from '../../mockData';
 import { getDeviceId } from '../device';
 import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
 const TENANT = APPWRITE_TENANT_ID;
-
-const documentPermissions = [
-  Permission.read(Role.team(TENANT)),
-  Permission.update(Role.team(TENANT)),
-  Permission.delete(Role.team(TENANT)),
-];
 
 const nowIso = () => new Date().toISOString();
 
@@ -76,6 +71,7 @@ const toEmployee = (doc: RemoteDocument): Employee => ({
     doc.contract === 'Contrato' || doc.contract === 'Estágio' ? doc.contract : 'Efetivo',
   notes: String(doc.notes ?? ''),
   accountUserId: optionalString(doc.accountUserId),
+  photoUrl: optionalString(doc.photoUrl),
   birthDate: optionalDate(doc.birthDate),
   gender: optionalEnum(doc.gender, GENDERS),
   maritalStatus: optionalEnum(doc.maritalStatus, MARITAL_STATUSES),
@@ -155,6 +151,7 @@ const employeeData = (employee: Employee) => ({
   joinDate: fullDate(employee.joinDate),
   contract: employee.contract,
   notes: employee.notes,
+  photoUrl: employee.photoUrl ?? null,
   birthDate: employee.birthDate ? fullDate(employee.birthDate) : null,
   gender: employee.gender ?? null,
   maritalStatus: employee.maritalStatus ?? null,
@@ -222,11 +219,13 @@ async function upsertDocument(
   id: string,
   data: Record<string, unknown>
 ) {
+  const permissions = await buildDocumentPermissions();
+
   try {
-    await databases.updateDocument(DB, collection, id, data, documentPermissions);
+    await databases.updateDocument(DB, collection, id, data, permissions);
   } catch (error) {
     if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, collection, id, data, documentPermissions);
+    await databases.createDocument(DB, collection, id, data, permissions);
   }
 }
 
@@ -269,7 +268,7 @@ export async function softDeleteRemote(
       collection,
       id,
       { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      documentPermissions
+      await buildDocumentPermissions()
     );
   } catch (error) {
     if (!isNotFound(error)) throw error;

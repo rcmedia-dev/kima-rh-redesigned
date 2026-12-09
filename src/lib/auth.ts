@@ -21,6 +21,8 @@ export interface CompanyProfile {
   name: string;
   nif: string;
   email: string;
+  /** Pessoa responsável pela conta; indicada pelo utilizador, não vem da AGT. */
+  responsibleName?: string;
 }
 
 export interface AuthSession {
@@ -36,6 +38,7 @@ export interface AuthSession {
 export interface SignUpInput {
   companyName: string;
   nif: string;
+  responsibleName: string;
   companyEmail: string;
   password: string;
 }
@@ -60,6 +63,7 @@ interface StoredAccount {
   name: string;
   email: string;
   nif?: string;
+  responsibleName?: string;
   salt: string;
   passwordHash: string;
   createdAt: string;
@@ -92,7 +96,7 @@ export function isDemoMode(): boolean {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const NIF_RE = /^\d{9}$/;
+const NIF_RE = /^5\d{9}$/;
 
 export const isValidEmail = (value: string) => EMAIL_RE.test(value.trim());
 
@@ -100,7 +104,9 @@ export const isValidEmail = (value: string) => EMAIL_RE.test(value.trim());
 export function nifProblem(nif: string): string | null {
   const digits = nif.replace(/\s+/g, '');
   if (!digits) return 'Indique o NIF da empresa.';
-  if (!NIF_RE.test(digits)) return 'O NIF deve ter 9 dígitos.';
+  if (!/^\d+$/.test(digits)) return 'O NIF só pode conter dígitos.';
+  if (digits.length !== 10) return 'O NIF da empresa deve ter 10 dígitos.';
+  if (!NIF_RE.test(digits)) return 'O NIF de empresa deve começar por 5.';
   return null;
 }
 
@@ -143,6 +149,7 @@ const toSession = (
       name: companyName,
       nif: company?.nif?.trim() || '',
       email: company?.email?.trim().toLowerCase() || normalizedEmail,
+      responsibleName: company?.responsibleName?.trim() || '',
     },
   };
 };
@@ -160,6 +167,7 @@ const sessionFromAppwriteUser = (user: {
     name: read('companyName') || user.name,
     nif: read('companyNif'),
     email: read('companyEmail') || user.email,
+    responsibleName: read('responsibleName'),
   });
 };
 
@@ -299,6 +307,7 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
     name: account.name,
     nif: account.nif ?? '',
     email: account.email,
+    responsibleName: account.responsibleName ?? '',
   });
   saveLocalSession(session);
   return session;
@@ -308,12 +317,14 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
 export async function signUp({
   companyName,
   nif,
+  responsibleName,
   companyEmail,
   password,
 }: SignUpInput): Promise<AuthSession> {
   const normalizedName = companyName.trim();
   const normalizedEmail = companyEmail.trim().toLowerCase();
   const normalizedNif = nif.replace(/\s+/g, '');
+  const normalizedResponsible = responsibleName.trim();
 
   if (normalizedName.length < 2) {
     throw new Error('Indique o nome da empresa.');
@@ -321,6 +332,9 @@ export async function signUp({
   const nifIssue = nifProblem(normalizedNif);
   if (nifIssue) {
     throw new Error(nifIssue);
+  }
+  if (normalizedResponsible.length < 2) {
+    throw new Error('Indique o nome do responsável pela conta.');
   }
   if (!isValidEmail(normalizedEmail)) {
     throw new Error('Indique o e-mail da empresa.');
@@ -334,6 +348,7 @@ export async function signUp({
     name: normalizedName,
     nif: normalizedNif,
     email: normalizedEmail,
+    responsibleName: normalizedResponsible,
   };
 
   if (remoteEnabled) {
@@ -358,6 +373,7 @@ export async function signUp({
     name: normalizedName,
     email: normalizedEmail,
     nif: normalizedNif,
+    responsibleName: normalizedResponsible,
     salt,
     passwordHash: await hashSecret(password, salt),
     createdAt: new Date().toISOString(),

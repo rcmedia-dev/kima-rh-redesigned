@@ -48,6 +48,7 @@ export interface CompanySignUp {
   name: string;
   nif: string;
   email: string;
+  responsibleName?: string;
 }
 
 /**
@@ -65,7 +66,7 @@ export async function signUpWithAppwrite(
     userId: ID.unique(),
     email: company.email,
     password,
-    name: company.name,
+    name: company.responsibleName?.trim() || company.name,
   });
   await account.createEmailPasswordSession({ email: company.email, password });
   resetPermissionCache();
@@ -75,6 +76,7 @@ export async function signUpWithAppwrite(
       companyName: company.name,
       companyNif: company.nif,
       companyEmail: company.email,
+      responsibleName: company.responsibleName?.trim() || '',
     });
   } catch (error) {
     // A conta já está criada; os dados da empresa podem ser completados depois.

@@ -234,7 +234,9 @@ Com duas empresas A e B provisionadas:
 3. ✅ `npm run db:setup` com `OWNER_EMAIL` — conta gestora já era membro da equipa e ficou com `prefs.tenantId=kima-demo`.
 4. ✅ Bucket `media`: `$permissions` atualizadas para `create("users")` (necessário para empresas que não pertencem à equipa do piloto).
 5. ✅ Teste ponta-a-ponta: conta descartável → `provision-company` → equipa `emp-<userId>`, membership `owner`, documento `tenant-<teamId>` e `prefs.tenantId` corretos; limpeza feita.
-6. ⏳ Falta publicar o build (desktop + mobile) como 0.2.0 e testar com duas empresas reais (secção 8).
+6. ✅ Desktop 0.2.0 compilado e assinado em CI (run `48563429270`, sucesso) e publicado como **rascunho** (`releaseDraft: true`) — falta só publicar em https://github.com/rcmedia-dev/kima-rh-redesigned/releases/tag/v0.2.0.
+7. ⏳ Mobile 0.2.0 (APK) ainda não foi compilado — requer Android SDK numa máquina local (não disponível neste ambiente). Comando: `cd mobile && npm run android:build`; depois instalar manualmente via Obtainium.
+8. ⏳ Testar com duas empresas reais (secção 8).
 
 Notas de deployment (aprendidas no processo):
 - A API de Appwrite usa **PUT** para atualizar funções e buckets (PATCH devolve 404 em HTML).

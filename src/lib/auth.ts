@@ -171,39 +171,19 @@ type AppwriteUserLike = {
  */
 async function resolveAppwriteTenant(
   user: AppwriteUserLike,
-  company: Partial<CompanyProfile>
+  _company: Partial<CompanyProfile>
 ): Promise<string> {
   const prefs = user.prefs ?? {};
   const stored = typeof prefs.tenantId === 'string' ? prefs.tenantId.trim() : '';
   if (stored) return stored;
 
-  // Contas criadas antes da migração: têm os dados da empresa nas prefs mas
-  // ainda apontam para o tenant do piloto. Provisionar aqui criaria uma
-  // empresa nova e vazia — mantém-se o tenant por omissão até ao backfill.
-  const legacyCompany = typeof prefs.companyNif === 'string' && prefs.companyNif.trim();
-  const fallbackTenant = import.meta.env.VITE_DEFAULT_TENANT_ID?.trim() || '';
-  if (legacyCompany && fallbackTenant) {
-    return fallbackTenant;
-  }
-
-  try {
-    const { provisionCompany } = await import('./appwrite/provisioning');
-    return await provisionCompany({
-      companyName: company.name?.trim() || user.name,
-      nif: company.nif ?? '',
-      companyEmail: company.email || user.email,
-      responsibleName: company.responsibleName,
-    });
-  } catch (error) {
-    if (fallbackTenant) {
-      console.warn(
-        '[Kima RH] provision-company indisponível; a usar o tenant por omissão.',
-        error
-      );
-      return fallbackTenant;
-    }
-    throw new Error('Não foi possível associar a conta à empresa. Tente novamente.');
-  }
+  // Contas existentes (criadas antes do provisionamento por empresa) não podem
+  // ser provisionadas aqui: isso criaria uma empresa nova e vazia e os dados
+  // antigos (guardados sob kima-demo) deixariam de aparecer. O provisionamento
+  // só acontece no registo (signUpWithAppwrite). Em login, recai-se no tenant
+  // por omissão, onde vivem os dados do piloto.
+  const fallbackTenant = import.meta.env.VITE_DEFAULT_TENANT_ID?.trim() || 'kima-demo';
+  return fallbackTenant;
 }
 
 /** Sessão a partir do utilizador Appwrite, recuperando a empresa das preferências. */

@@ -81,6 +81,12 @@ if (Test-Path $rustup) {
 }
 $env:RUSTUP_TOOLCHAIN = $gnuToolchain
 
+# As atualizações automáticas exigem artefactos assinados (createUpdaterArtifacts).
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
+  Write-Host "TAURI_SIGNING_PRIVATE_KEY não está definida: o build falhará ao assinar a atualização." -ForegroundColor Yellow
+  Write-Host "  `$env:TAURI_SIGNING_PRIVATE_KEY = ""$env:USERPROFILE\.tauri\kima-rh.key""" -ForegroundColor Yellow
+}
+
 Write-Host "A compilar o executável (target x86_64-pc-windows-gnu)..." -ForegroundColor Cyan
 & npx tauri build --target x86_64-pc-windows-gnu
 if ($LASTEXITCODE -ne 0) {

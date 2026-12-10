@@ -27,6 +27,11 @@ import { exportExcel } from '../lib/excel';
 import { formatPeriod } from '../lib/dates';
 import { formatMoney, parseMoney } from '../lib/money';
 import { mediaSrc } from '../lib/media';
+import { cn } from '../lib/utils';
+import { buildDeductionBreakdown } from '../lib/payroll/entryDetail';
+import { computeHourlyRate } from '../lib/payroll/payrollCalculationEngine';
+import { resolveRules } from '../lib/payroll/rulesEngine';
+import type { PayrollRulesConfig } from '../lib/payroll/types';
 import { useHr } from '../store/hr';
 import type { PayrollDraft } from '../store/hr';
 import PayrollDetail from './PayrollDetail';
@@ -93,11 +98,19 @@ interface PayrollFormProps {
   entry: PayrollEntry | null;
   employees: Employee[];
   defaultPeriod: string;
+  payrollRules: PayrollRulesConfig;
   onSubmit: (values: FormValues) => void;
   onCancel: () => void;
 }
 
-function PayrollForm({ entry, employees, defaultPeriod, onSubmit, onCancel }: PayrollFormProps) {
+function PayrollForm({
+  entry,
+  employees,
+  defaultPeriod,
+  payrollRules,
+  onSubmit,
+  onCancel,
+}: PayrollFormProps) {
   const [values, setValues] = useState<FormValues>(() => toFormValues(entry, defaultPeriod));
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -149,12 +162,47 @@ function PayrollForm({ entry, employees, defaultPeriod, onSubmit, onCancel }: Pa
   const absenceDeductions = parseMoney(values.absenceDeductions);
   const net = Math.max(salary + allowances + overtime - deductions - absenceDeductions, 0);
 
+  const resolved = resolveRules({
+    config: payrollRules,
+    period: values.period,
+    category: selectedEmployee?.professionalCategory,
+    employeeId: values.employeeId,
+  });
+  const weeklyHours =
+    selectedEmployee?.weeklyHours && selectedEmployee.weeklyHours > 0
+      ? selectedEmployee.weeklyHours
+      : 40;
+  const dailyHours =
+    selectedEmployee?.dailyHours && selectedEmployee.dailyHours > 0
+      ? selectedEmployee.dailyHours
+      : 8;
+  const hourlyRate = computeHourlyRate(salary, weeklyHours).toNumber();
+  const absenceHours =
+    entry?.calculation?.absenceHours && entry.calculation.absenceHours > 0
+      ? entry.calculation.absenceHours
+      : hourlyRate > 0
+        ? absenceDeductions / hourlyRate
+        : 0;
+  const absenceDays = dailyHours > 0 ? Math.round(absenceHours / dailyHours) : 0;
+  const deductionBreakdown = resolved
+    ? buildDeductionBreakdown({
+        salary,
+        allowances,
+        overtime,
+        deductions,
+        absenceDeductions,
+        rules: resolved.rules,
+        weeklyHours,
+        dailyHours,
+        absenceHours,
+        absenceDays,
+      })
+    : null;
+
   const summary = [
     { label: 'Salário base', value: salary },
     { label: 'Subsídios', value: allowances },
     { label: 'Horas extra', value: overtime },
-    { label: 'Descontos', value: deductions },
-    { label: 'Faltas', value: absenceDeductions },
   ];
 
   return (
@@ -285,7 +333,7 @@ function PayrollForm({ entry, employees, defaultPeriod, onSubmit, onCancel }: Pa
 
           <section className="mt-6 border-t border-ds-line-soft pt-5">
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Resumo</h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {summary.map((item) => (
                 <div key={item.label} className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
                   <span className="text-ds-micro font-bold uppercase text-ds-muted">{item.label}</span>
@@ -297,6 +345,60 @@ function PayrollForm({ entry, employees, defaultPeriod, onSubmit, onCancel }: Pa
                 <strong className="text-ds-heading text-ds-brand-ink tabular-nums">{formatMoney(net)}</strong>
               </div>
             </div>
+
+            {deductionBreakdown ? (
+              <div className="mt-4 overflow-hidden rounded-ds-sm border border-ds-line">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-line-soft bg-ds-surface-muted px-4 py-2.5">
+                  <div>
+                    <p className="text-ds-label font-bold text-ds-ink">Descontos (detalhe)</p>
+                    <p className="text-ds-xs text-ds-subtle">
+                      INSS, IRT, faltas por dia e por hora, atrasos e outros descontos.
+                    </p>
+                  </div>
+                  <span className="text-ds-label font-bold text-ds-danger-ink tabular-nums">
+                    − {formatMoney(deductionBreakdown.total)}
+                  </span>
+                </div>
+                <ul className="divide-y divide-ds-line-soft">
+                  {deductionBreakdown.items.map((item) => (
+                    <li key={item.id} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-ds-label font-medium text-ds-ink">{item.label}</p>
+                        <p className="mt-0.5 text-ds-xs text-ds-muted">{item.formulaOrBasis}</p>
+                        {item.meta && (
+                          <p className="mt-0.5 text-ds-xs text-ds-subtle">{item.meta}</p>
+                        )}
+                      </div>
+                      <span
+                        className={cn(
+                          'shrink-0 text-ds-label font-semibold tabular-nums',
+                          item.amount > 0 ? 'text-ds-danger-ink' : 'text-ds-subtle'
+                        )}
+                      >
+                        {formatMoney(item.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex items-center justify-between gap-3 border-t border-ds-line-strong bg-ds-surface-muted px-4 py-2.5">
+                  <span className="text-ds-label font-bold text-ds-ink">Total de descontos</span>
+                  <span className="text-ds-heading font-bold text-ds-danger-ink tabular-nums">
+                    − {formatMoney(deductionBreakdown.total)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
+                  <span className="text-ds-micro font-bold uppercase text-ds-muted">Descontos</span>
+                  <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(deductions)}</strong>
+                </div>
+                <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
+                  <span className="text-ds-micro font-bold uppercase text-ds-muted">Faltas</span>
+                  <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(absenceDeductions)}</strong>
+                </div>
+              </div>
+            )}
             <p className="mt-2 text-ds-xs text-ds-subtle">AOA · salário base + subsídios + horas extra − descontos − faltas.</p>
           </section>
         </DsCardBody>
@@ -327,6 +429,7 @@ export default function Payroll() {
     deletePayrollEntry,
     generatePayroll,
     setPayrollStatus,
+    payrollRules,
   } = useHr();
   const [view, setView] = useState<'list' | 'form' | 'settings' | 'detail'>('list');
   const [origin, setOrigin] = useState<'list' | 'detail'>('list');
@@ -573,6 +676,7 @@ export default function Payroll() {
           entry={editing}
           employees={employees}
           defaultPeriod={periodFilter}
+          payrollRules={payrollRules}
           onSubmit={saveEntry}
           onCancel={closeForm}
         />

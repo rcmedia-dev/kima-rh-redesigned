@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsv } from '../importFile';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { parseCsv, readImportFile, repairEmptyInlineStrings } from '../importFile';
+
+const toBuffer = (bytes: Uint8Array): ArrayBuffer =>
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+
+const workbookWith = (sheetXml: string): ArrayBuffer =>
+  toBuffer(zipSync({ 'xl/worksheets/sheet1.xml': strToU8(sheetXml) }));
 
 describe('parseCsv', () => {
   it('deteta o ponto e vírgula e remove células vazias', () => {
@@ -23,5 +30,62 @@ describe('parseCsv', () => {
   it('ignora o BOM inicial', () => {
     const rows = parseCsv('\uFEFFNome;E-mail\nAna;ana@empresa.com');
     expect(rows[0][0]).toBe('Nome');
+  });
+});
+
+describe('repairEmptyInlineStrings', () => {
+  it('remove o tipo das células inline vazias e mantém as preenchidas', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<worksheet><sheetData><row r="6">
+<c r="AD6" s="9" t="inlineStr"></c>
+<c r="AE6" t="inlineStr"><is><t>Ana</t></is></c>
+<c r="AF6" t="inlineStr"/>
+</row></sheetData></worksheet>`;
+
+    const repaired = repairEmptyInlineStrings(workbookWith(xml));
+    expect(repaired).not.toBeNull();
+
+    const entries = unzipSync(new Uint8Array(repaired!));
+    const output = strFromU8(entries['xl/worksheets/sheet1.xml']);
+
+    expect(output).toContain('<c r="AD6" s="9"/>');
+    expect(output).toContain('<c r="AF6"/>');
+    expect(output).toContain('<c r="AE6" t="inlineStr"><is><t>Ana</t></is></c>');
+  });
+
+  it('devolve null quando o livro já está correto', () => {
+    const xml = '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Nome</t></is></c></row></sheetData></worksheet>';
+
+    expect(repairEmptyInlineStrings(workbookWith(xml))).toBeNull();
+  });
+});
+
+describe('readImportFile', () => {
+  it('lê um CSV normal', async () => {
+    const file = new File(['Nome;E-mail\nAna;ana@empresa.com\n'], 'folha.csv');
+    const sheet = await readImportFile(file);
+
+    expect(sheet.headers).toEqual(['Nome', 'E-mail']);
+    expect(sheet.rows[0].values[0]).toBe('Ana');
+  });
+
+  it('explica que um .xlsx renomeado não é válido', async () => {
+    const file = new File(['Nome;E-mail\nAna;ana@empresa.com'], 'folha.xlsx');
+
+    await expect(readImportFile(file)).rejects.toMatchObject({ name: 'ImportFileError' });
+    await expect(readImportFile(file)).rejects.toThrow(/não é um \.xlsx válido/);
+  });
+
+  it('deteta um ficheiro vazio', async () => {
+    const file = new File([], 'vazia.xlsx');
+
+    await expect(readImportFile(file)).rejects.toThrow(/vazio/);
+  });
+
+  it('reconhece um .xlsx protegido por palavra-passe (OLE)', async () => {
+    const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const file = new File([ole], 'protegida.xlsx');
+
+    await expect(readImportFile(file)).rejects.toThrow(/palavra-passe/);
   });
 });

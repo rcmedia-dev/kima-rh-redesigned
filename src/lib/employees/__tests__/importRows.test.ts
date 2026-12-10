@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyzeColumns,
   autoMapColumns,
   buildImportPreview,
   buildImportTemplate,
+  buildRejectedRowsCsv,
   findHeaderRow,
   missingRequiredFields,
   parseImportDate,
@@ -75,10 +77,87 @@ describe('mapeamento de cabeçalhos', () => {
     expect(missingRequiredFields(mapping)).toHaveLength(0);
   });
 
-  it('sinaliza colunas obrigatórias em falta', () => {
-    const mapping = mappingFrom(['Nome', 'E-mail']);
+  it('só o nome é obrigatório', () => {
+    const mapping = mappingFrom(['E-mail', 'Departamento']);
     const missing = missingRequiredFields(mapping).map((field) => field.key);
-    expect(missing).toEqual(['department', 'role', 'salary', 'joinDate']);
+    expect(missing).toEqual(['name']);
+
+    expect(missingRequiredFields(mappingFrom(['Nome', 'E-mail']))).toHaveLength(0);
+  });
+});
+
+describe('analyzeColumns', () => {
+  it('tolera gralhas e palavras a mais no cabeçalho', () => {
+    const analysis = analyzeColumns([
+      'Nome complto',
+      'Vencimnto',
+      'Data de admissão',
+      'Salário Base Mensal (AOA)',
+    ]);
+
+    expect(analysis.mapping[0]).toBe('name');
+    expect(analysis.mapping[1]).toBe('salary');
+    expect(analysis.mapping[2]).toBe('joinDate');
+    // "Salário" já pertence à coluna 1: nunca é atribuído duas vezes.
+    expect(analysis.mapping[3]).toBe('ignore');
+  });
+
+  it('usa o conteúdo quando o cabeçalho não ajuda', () => {
+    const analysis = analyzeColumns(
+      ['', 'Coluna 2'],
+      [
+        { line: 2, values: ['Ana Manuel', 'ana@empresa.com'] },
+        { line: 3, values: ['Beto Silva', 'beto@empresa.com'] },
+        { line: 4, values: ['Carla Dias', 'carla@empresa.com'] },
+      ]
+    );
+
+    expect(analysis.mapping[1]).toBe('email');
+  });
+
+  it('sugere em vez de adivinhar quando há duas leituras (telefone vs NISS)', () => {
+    const analysis = analyzeColumns(
+      ['Nº'],
+      [
+        { line: 2, values: ['923000111'] },
+        { line: 3, values: ['924000222'] },
+        { line: 4, values: ['925000333'] },
+      ]
+    );
+
+    expect(analysis.mapping[0]).toBe('ignore');
+    expect(analysis.suggestions).toHaveLength(1);
+    expect(analysis.suggestions[0].column).toBe(0);
+    expect(['phone', 'niss']).toContain(analysis.suggestions[0].field);
+  });
+
+  it('não associa o mesmo campo a duas colunas', () => {
+    const analysis = analyzeColumns(['Telefone', 'Telemóvel', 'Nome']);
+
+    expect(analysis.mapping[0]).toBe('phone');
+    expect(analysis.mapping[1]).toBe('ignore');
+    expect(analysis.mapping[2]).toBe('name');
+  });
+});
+
+describe('buildRejectedRowsCsv', () => {
+  it('exporta as linhas rejeitadas com o motivo', () => {
+    const headers = ['Nome', 'E-mail'];
+    const preview = buildImportPreview({
+      existingEmails: [],
+      knownDepartments: [],
+      knownRoles: [],
+      mapping: { 0: 'name', 1: 'email' },
+      rows: [
+        { line: 2, values: ['Ana Manuel', 'ana@empresa.com'] },
+        { line: 3, values: ['Jo', 'beto@empresa.com'] },
+      ],
+    });
+
+    const csv = buildRejectedRowsCsv(headers, preview.rows);
+    expect(csv).toContain('Motivo da rejeição');
+    expect(csv).toContain('Jo;beto@empresa.com;Indique o nome completo.');
+    expect(csv).not.toContain('Ana Manuel');
   });
 });
 
@@ -156,16 +235,45 @@ describe('buildImportPreview', () => {
     expect(preview.rows[2].errors[0]).toMatch(/E-mail repetido na folha \(também na linha 3\)/);
   });
 
-  it('exige nome, e-mail, departamento, cargo, salário e admissão', () => {
+  it('só o nome bloqueia: salário inválido é aviso e fica por completar', () => {
     const preview = buildImportPreview({
       ...baseOptions,
       mapping: mappingFrom(HEADERS),
-      rows: [row(2, ['', '', '', '', 'abc', '', '', ''])],
+      rows: [row(2, ['Ana Manuel', '', '', '', 'abc', '', '', ''])],
+    });
+
+    expect(preview.ready).toBe(1);
+    expect(preview.rows[0].errors).toEqual([]);
+    expect(preview.rows[0].warnings.some((warning) => /salário/i.test(warning))).toBe(true);
+    expect(preview.rows[0].draft?.salary).toBe(0);
+    expect(preview.rows[0].draft?.notes).toMatch(/Salário base por completar/);
+    expect(preview.withoutSalary).toBe(1);
+  });
+
+  it('rejeita apenas o nome em falta', () => {
+    const preview = buildImportPreview({
+      ...baseOptions,
+      mapping: mappingFrom(HEADERS),
+      rows: [row(2, ['', '', '', '', '', '', '', ''])],
     });
 
     expect(preview.ready).toBe(0);
-    expect(preview.rows[0].errors.length).toBeGreaterThanOrEqual(6);
-    expect(preview.rows[0].errors.some((error) => /data de admissão/i.test(error))).toBe(true);
+    expect(preview.rows[0].errors).toEqual(['Indique o nome completo.']);
+  });
+
+  it('importa uma linha sem e-mail, departamento, cargo, salário ou admissão', () => {
+    const preview = buildImportPreview({
+      ...baseOptions,
+      mapping: mappingFrom(HEADERS),
+      rows: [row(2, ['Ana Manuel Domingos', '', '', '', '', '', '', ''])],
+    });
+
+    expect(preview.ready).toBe(1);
+    expect(preview.rows[0].errors).toHaveLength(0);
+    expect(preview.rows[0].draft).not.toBeNull();
+    expect(preview.rows[0].draft?.email).toBe('');
+    expect(preview.rows[0].draft?.salary).toBe(0);
+    expect(preview.rows[0].draft?.joinDate).toBe('');
   });
 
   it('normaliza enums desconhecidos em aviso, sem bloquear', () => {
@@ -184,9 +292,10 @@ describe('buildImportPreview', () => {
 });
 
 describe('buildImportTemplate', () => {
-  it('inclui os cabeçalhos obrigatórios', () => {
+  it('inclui os cabeçalhos do modelo', () => {
     const csv = buildImportTemplate();
     expect(csv).toContain('Nome completo');
+    expect(csv).toContain('E-mail');
     expect(csv).toContain('Data de admissão');
     expect(csv.split('\n')).toHaveLength(3);
   });

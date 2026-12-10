@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # Compila, assina os artefactos de atualização e publica o Release com
+      # `latest.json`, o instalador NSIS (.nsis.zip) e a respetiva assinatura.
+      # Requer os segredos TAURI_SIGNING_PRIVATE_KEY e, se a chave tiver
+      # palavra-passe, TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Kima RH v__VERSION__'
+          releaseBody: 'Atualização do Kima RH. A aplicação deteta e instala esta versão automaticamente.'
+          releaseDraft: true
+          prerelease: false

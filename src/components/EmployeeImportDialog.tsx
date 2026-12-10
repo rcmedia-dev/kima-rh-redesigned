@@ -16,16 +16,20 @@ import { formatMoney } from '../lib/money';
 import { cn } from '../lib/utils';
 import {
   IMPORT_FIELDS,
-  autoMapColumns,
+  analyzeColumns,
   buildImportPreview,
   buildImportTemplate,
+  buildRejectedRowsCsv,
   missingRequiredFields,
+  type ColumnAnalysis,
+  type ColumnMatch,
   type ImportField,
+  type ImportFieldKey,
   type ImportMapping,
   type ImportPreview,
   type ParsedSheet,
 } from '../lib/employees/importRows';
-import { ImportFileError, readImportFile } from '../lib/employees/importFile';
+import { isImportFileError, readImportFile } from '../lib/employees/importFile';
 import { DsBadge, DsButton, DsDialog, DsSelect } from './ds';
 
 type Step = 'upload' | 'mapping' | 'preview' | 'done';
@@ -45,16 +49,31 @@ const FIELD_OPTIONS = [
   })),
 ];
 
-const downloadTemplate = () => {
-  const blob = new Blob([buildImportTemplate()], { type: 'text/csv;charset=utf-8' });
+const downloadTextFile = (content: string, fileName: string) => {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'kima-modelo-importacao-funcionarios.csv';
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+};
+
+const downloadTemplate = () =>
+  downloadTextFile(buildImportTemplate(), 'kima-modelo-importacao-funcionarios.csv');
+
+const fieldLabel = (key: ImportFieldKey) =>
+  IMPORT_FIELDS.find((field) => field.key === key)?.label ?? key;
+
+/** Converte a resposta do IPC em bytes, seja array, ArrayBuffer ou vista. */
+const toBinary = (value: number[] | ArrayBuffer | Uint8Array): Uint8Array<ArrayBuffer> => {
+  if (Array.isArray(value)) return new Uint8Array(value);
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value);
+  // Resposta inesperada (ex.: base64): deixa cair para o input HTML.
+  throw new Error('Resposta inesperada ao ler o ficheiro.');
 };
 
 export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProps) {
@@ -65,6 +84,7 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
   const [fileName, setFileName] = useState('');
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mapping, setMapping] = useState<ImportMapping>({});
+  const [analysis, setAnalysis] = useState<ColumnAnalysis | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [result, setResult] = useState<ImportEmployeesResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -76,6 +96,7 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
     setFileName('');
     setSheet(null);
     setMapping({});
+    setAnalysis(null);
     setPreview(null);
     setResult(null);
     setLoading(false);
@@ -92,12 +113,14 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
       const parsed = await readImportFile(file);
       setSheet(parsed);
       setFileName(file.name);
-      setMapping(autoMapColumns(parsed.headers));
+      const result = analyzeColumns(parsed.headers, parsed.rows);
+      setMapping(result.mapping);
+      setAnalysis(result);
       setPreview(null);
       setStep('mapping');
     } catch (error) {
       toast(
-        error instanceof ImportFileError
+        isImportFileError(error)
           ? error.message
           : 'Não foi possível ler o ficheiro selecionado.'
       );
@@ -132,25 +155,52 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
       });
       if (!selected || typeof selected !== 'string') return;
 
-      const bytes = await invoke<number[]>('read_file', { path: selected });
+      const bytes = await invoke<number[] | ArrayBuffer | Uint8Array>('read_file', {
+        path: selected,
+      });
       const name = selected.split(/[\\/]/).pop() || 'folha.xlsx';
-      await handleFile(new File([new Uint8Array(bytes)], name));
+      await handleFile(new File([toBinary(bytes)], name));
     } catch {
       // Binário sem o comando de leitura ou diálogo indisponível: input HTML.
       inputRef.current?.click();
     }
   };
 
+  /** Um campo só pode pertencer a uma coluna: ao escolher, liberta as outras. */
   const updateMapping = (column: number, value: string) => {
-    setMapping((prev) => ({ ...prev, [column]: value as ImportField }));
+    const field = value as ImportField;
+    setMapping((prev) => {
+      const next: ImportMapping = { ...prev, [column]: field };
+      if (field !== 'ignore') {
+        for (const key of Object.keys(next)) {
+          const index = Number(key);
+          if (index !== column && next[index] === field) next[index] = 'ignore';
+        }
+      }
+      return next;
+    });
+
+    setAnalysis((prev) =>
+      prev
+        ? { ...prev, suggestions: prev.suggestions.filter((item) => item.column !== column) }
+        : prev
+    );
   };
 
+  const applySuggestion = (match: ColumnMatch) => updateMapping(match.column, match.field);
+
+  const downloadRejected = () => {
+    if (!preview || !sheet) return;
+    downloadTextFile(
+      buildRejectedRowsCsv(sheet.headers, preview.rows),
+      'kima-importacao-pendentes.csv'
+    );
+  };
+
+  // A pré-visualização nunca é bloqueada: se faltar uma coluna, as linhas
+  // aparecem com o motivo e o utilizador decide o que fazer.
   const runPreview = () => {
     if (!sheet) return;
-    if (missing.length > 0) {
-      toast(`Associe as colunas obrigatórias: ${missing.map((field) => field.label).join(', ')}.`);
-      return;
-    }
 
     const next = buildImportPreview({
       rows: sheet.rows,
@@ -204,12 +254,7 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
             <ArrowLeft className="h-4 w-4" />
             Voltar
           </DsButton>
-          <DsButton
-            variant="primary"
-            size="md"
-            onClick={runPreview}
-            disabled={missing.length > 0}
-          >
+          <DsButton variant="primary" size="md" onClick={runPreview}>
             Pré-visualizar {sheet ? `${sheet.rows.length} linha(s)` : ''}
           </DsButton>
         </>
@@ -300,8 +345,8 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
               <div>
                 <p className="text-ds-label font-semibold text-ds-ink">Ainda não tem a folha?</p>
                 <p className="text-ds-sm text-ds-muted">
-                  Descarregue o modelo com as colunas obrigatórias: nome, e-mail, departamento,
-                  cargo, salário e admissão.
+                  Descarregue o modelo. Só o nome é obrigatório; as restantes colunas podem ficar
+                  em branco.
                 </p>
               </div>
               <DsButton variant="ghost" size="md" onClick={downloadTemplate}>
@@ -337,30 +382,56 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
                   </tr>
                 </thead>
                 <tbody>
-                  {sheet.headers.map((header, column) => (
-                    <tr key={`${header}-${column}`} className="border-t border-ds-line-soft">
-                      <td className="px-4 py-2 text-ds-label font-medium text-ds-ink">
-                        {header || <span className="text-ds-subtle">Sem título</span>}
-                      </td>
-                      <td className="px-4 py-2">
-                        <DsSelect
-                          value={mapping[column] ?? 'ignore'}
-                          onChange={(event) => updateMapping(column, event.target.value)}
-                          aria-label={`Campo da coluna ${header || column + 1}`}
-                          className="h-[34px] text-ds-sm"
-                          options={FIELD_OPTIONS.filter(
-                            (option) =>
-                              option.value === 'ignore' ||
-                              mapping[column] === option.value ||
-                              !usedFields.has(option.value as ImportField)
+                  {sheet.headers.map((header, column) => {
+                    const suggestion = analysis?.suggestions.find(
+                      (item) => item.column === column
+                    );
+                    const applied = analysis?.applied.find(
+                      (item) => item.column === column && mapping[column] === item.field
+                    );
+
+                    return (
+                      <tr key={`${header}-${column}`} className="border-t border-ds-line-soft">
+                        <td className="px-4 py-2 text-ds-label font-medium text-ds-ink">
+                          {header || <span className="text-ds-subtle">Sem título</span>}
+                        </td>
+                        <td className="px-4 py-2">
+                          <DsSelect
+                            value={mapping[column] ?? 'ignore'}
+                            onChange={(event) => updateMapping(column, event.target.value)}
+                            aria-label={`Campo da coluna ${header || column + 1}`}
+                            className="h-[34px] text-ds-sm"
+                            options={FIELD_OPTIONS.filter(
+                              (option) =>
+                                option.value === 'ignore' ||
+                                mapping[column] === option.value ||
+                                !usedFields.has(option.value as ImportField)
+                            )}
+                          />
+                          {applied && applied.source !== 'alias' && (
+                            <p className="mt-1 text-ds-xs text-ds-muted">
+                              Associação automática · {Math.round(applied.confidence * 100)}%
+                            </p>
                           )}
-                        />
-                      </td>
-                      <td className="max-w-[220px] truncate px-4 py-2 text-ds-sm text-ds-muted">
-                        {sheet.rows[0]?.values[column] || <span className="text-ds-subtle">—</span>}
-                      </td>
-                    </tr>
-                  ))}
+                          {suggestion && (
+                            <button
+                              type="button"
+                              onClick={() => applySuggestion(suggestion)}
+                              className="mt-1 text-ds-xs font-semibold text-ds-brand-ink hover:underline"
+                            >
+                              Sugerir: {fieldLabel(suggestion.field)} ·{' '}
+                              {Math.round(suggestion.confidence * 100)}%
+                            </button>
+                          )}
+                        </td>
+                        <td className="max-w-[220px] truncate px-4 py-2 text-ds-sm text-ds-muted">
+                          {sheet.rows[0]?.values[column] || (
+                            <span className="text-ds-subtle">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -437,7 +508,13 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
                       <td className="px-3 py-2 text-ds-sm text-ds-body">{row.department || '—'}</td>
                       <td className="px-3 py-2 text-ds-sm text-ds-body">{row.role || '—'}</td>
                       <td className="px-3 py-2 text-right text-ds-sm text-ds-body tabular-nums">
-                        {row.salary === null ? '—' : formatMoney(row.salary)}
+                        {row.salary === null || row.salary === 0 ? (
+                          <span className="text-ds-subtle">
+                            {row.ready ? 'Por completar' : '—'}
+                          </span>
+                        ) : (
+                          formatMoney(row.salary)
+                        )}
                       </td>
                       <td className="px-3 py-2 text-ds-sm text-ds-body tabular-nums">
                         {row.joinDate || '—'}
@@ -480,11 +557,27 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
               </p>
             )}
 
-            {preview.withErrors > 0 && (
-              <p className="text-ds-sm text-ds-muted">
-                As linhas com erros ficam de fora; corrija a folha e volte a importar apenas essas
-                linhas.
+            {preview.withoutSalary > 0 && (
+              <p className="flex items-start gap-2 rounded-ds border border-ds-warning bg-ds-warning-soft px-3.5 py-2.5 text-ds-sm text-ds-warning-ink">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {preview.withoutSalary} linha(s) sem salário base: entram com 0 e ficam
+                  marcadas por completar na ficha do colaborador.
+                </span>
               </p>
+            )}
+
+            {preview.withErrors > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-ds-line bg-ds-surface px-4 py-3">
+                <p className="text-ds-sm text-ds-muted">
+                  As linhas com erro ficam de fora. Descarregue-as, corrija no Excel e importe só
+                  esse ficheiro.
+                </p>
+                <DsButton variant="ghost" size="sm" onClick={downloadRejected}>
+                  <Download className="h-4 w-4" />
+                  Descarregar {preview.withErrors} linha(s) com erro
+                </DsButton>
+              </div>
             )}
           </div>
         )}

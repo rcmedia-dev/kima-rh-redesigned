@@ -7,6 +7,7 @@ import {
   PROFESSIONAL_SITUATIONS,
 } from '../../mockData';
 import type { Employee, PayrollEntry } from '../../mockData';
+import type { PayrollCalculationResult } from '../payroll/types';
 import { getDeviceId } from '../device';
 import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
 import { buildDocumentPermissions } from './permissions';
@@ -53,6 +54,19 @@ const optionalDate = (value: unknown): string | undefined => {
 
 const optionalEnum = <T extends string>(value: unknown, options: readonly T[]): T | undefined =>
   typeof value === 'string' && options.includes(value as T) ? (value as T) : undefined;
+
+/** Restaura o cálculo do motor guardado como JSON; ignora valores inválidos. */
+const parseCalculation = (value: unknown): PayrollCalculationResult | undefined => {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(value) as PayrollCalculationResult;
+    return parsed && typeof parsed === 'object' && Array.isArray(parsed.components)
+      ? parsed
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 const toEmployee = (doc: RemoteDocument): Employee => ({
   id: doc.$id,
@@ -134,6 +148,7 @@ const toPayroll = (doc: RemoteDocument): PayrollEntry => ({
   approvedAt: typeof doc.approvedAt === 'string' ? doc.approvedAt : undefined,
   paidAt: typeof doc.paidAt === 'string' && doc.paidAt ? doc.paidAt : undefined,
   lockedAt: typeof doc.lockedAt === 'string' && doc.lockedAt ? doc.lockedAt : undefined,
+  calculation: parseCalculation(doc.calculationJson),
 });
 
 const employeeData = (employee: Employee) => ({
@@ -205,6 +220,7 @@ const payrollData = (entry: PayrollEntry) => ({
   approvedAt: entry.approvedAt ?? null,
   paidAt: entry.paidAt ?? null,
   lockedAt: entry.lockedAt ?? null,
+  calculationJson: entry.calculation ? JSON.stringify(entry.calculation) : null,
   version: 1,
   clientUpdatedAt: nowIso(),
   originDevice: getDeviceId(),

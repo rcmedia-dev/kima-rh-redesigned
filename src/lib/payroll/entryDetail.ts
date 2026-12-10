@@ -8,9 +8,15 @@ import type {
 } from '../../mockData';
 import { payrollNet } from '../../mockData';
 import { findShiftForEmployee, primaryShiftForEmployee, shiftHours } from '../shifts';
-import { parseTimeToMinutes } from './payrollCalculationEngine';
+import { calculateAngolaTaxes } from './angolaTaxEngine';
+import { computeDailyRate, computeHourlyRate, parseTimeToMinutes } from './payrollCalculationEngine';
 import { resolveRules } from './rulesEngine';
-import type { PayrollCalculationResult, PayrollComponentResult, PayrollRulesConfig } from './types';
+import type {
+  PayrollCalculationResult,
+  PayrollComponentResult,
+  PayrollRuleValues,
+  PayrollRulesConfig,
+} from './types';
 
 export type DeductionCategory = 'social' | 'fiscal' | 'attendance' | 'other' | 'grouped';
 export type DeductionTone = 'brand' | 'info' | 'warning' | 'danger' | 'neutral';
@@ -74,6 +80,50 @@ export interface BuildPayrollEntryDetailInput {
 }
 
 /**
+ * Valores exactos do motor, quando disponíveis. Sem eles a discriminação é
+ * reconstruída a partir das regras em vigor e do total registado no lançamento.
+ */
+export interface DeductionBreakdownPrecision {
+  inssEmployee?: number;
+  inssEmployer?: number;
+  inssBase?: number;
+  irt?: number;
+  irtTaxableBase?: number;
+  taxableIncome?: number;
+  irtExemptTotal?: number;
+  irtBracketLabel?: string;
+  absenceDeductions?: number;
+  lateDeductions?: number;
+}
+
+export interface DeductionBreakdownInput {
+  salary: number;
+  allowances?: number;
+  overtime?: number;
+  /** Total dos descontos registado no lançamento (INSS, IRT, atrasos e outros). */
+  deductions?: number;
+  /** Desconto por faltas registado no lançamento. */
+  absenceDeductions?: number;
+  rules: PayrollRuleValues;
+  weeklyHours?: number;
+  dailyHours?: number;
+  absenceHours?: number;
+  absenceDays?: number;
+  lateMinutes?: number;
+  precision?: DeductionBreakdownPrecision;
+}
+
+export interface DeductionBreakdownResult {
+  items: PayrollDeductionItem[];
+  total: number;
+  gross: number;
+  hourlyRate: number;
+  dailyRate: number;
+  absenceHours: number;
+  absenceDays: number;
+}
+
+/**
  * Formata um valor monetário preservando cêntimos quando existem (ex.: 480000 → "480.000",
  * 22153.85 → "22.153,85"). Garante leitura exacta nos descontos calculados ao cêntimo.
  */
@@ -94,6 +144,197 @@ const pct = (part: number, total: number): number => {
   if (total <= 0 || part <= 0) return 0;
   return Math.min(100, (part / total) * 100);
 };
+
+const safe = (value: number | undefined): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+
+const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * Discrimina os descontos de um lançamento: INSS, IRT, faltas por dia e por
+ * hora, atrasos e outros. O total devolvido corresponde sempre ao valor
+ * registado no lançamento, mesmo quando os impostos são reconstruídos.
+ */
+export function buildDeductionBreakdown({
+  salary,
+  allowances = 0,
+  overtime = 0,
+  deductions = 0,
+  absenceDeductions = 0,
+  rules,
+  weeklyHours,
+  dailyHours,
+  absenceHours = 0,
+  absenceDays = 0,
+  lateMinutes = 0,
+  precision,
+}: DeductionBreakdownInput): DeductionBreakdownResult {
+  const salarySafe = safe(salary);
+  const allowancesSafe = safe(allowances);
+  const overtimeSafe = safe(overtime);
+  const gross = salarySafe + allowancesSafe + overtimeSafe;
+
+  const declared = safe(deductions);
+  const absenceDeclared = safe(precision?.absenceDeductions ?? absenceDeductions);
+  const totalDeclared = declared + absenceDeclared;
+
+  const earnings = [
+    { code: 'baseSalary', amount: salarySafe },
+    ...(allowancesSafe > 0 ? [{ code: 'other', amount: allowancesSafe }] : []),
+    ...(overtimeSafe > 0 ? [{ code: 'overtime', amount: overtimeSafe }] : []),
+  ];
+  const taxes = calculateAngolaTaxes(earnings, rules);
+
+  const hoursPerDay = dailyHours && dailyHours > 0 ? dailyHours : 8;
+  const hoursWeek = weeklyHours && weeklyHours > 0 ? weeklyHours : 40;
+  const hourlyRate = computeHourlyRate(salarySafe, hoursWeek).toNumber();
+  const dailyRate = computeDailyRate(computeHourlyRate(salarySafe, hoursWeek), hoursPerDay).toNumber();
+
+  const inssBase = precision?.inssBase ?? taxes.inssBase;
+  const inssEmployer = safe(precision?.inssEmployer ?? taxes.inssEmployer);
+  const irtTaxableBase = precision?.irtTaxableBase ?? taxes.irtTaxableBase;
+  const taxableIncome = precision?.taxableIncome ?? taxes.taxableIncome;
+  const irtExemptTotal = precision?.irtExemptTotal ?? taxes.irtExemptTotal;
+  const irtBracketLabel = precision?.irtBracketLabel ?? taxes.irtBracketLabel;
+
+  const inss = Math.min(declared, safe(precision?.inssEmployee ?? taxes.inssEmployee));
+  const irt = Math.min(round2(declared - inss), safe(precision?.irt ?? taxes.irt));
+
+  const hours = safe(absenceHours);
+  const days = Math.round(safe(absenceDays));
+  const fullDayHours = Math.min(hours, days * hoursPerDay);
+  const dayShare = hours > 0 ? fullDayHours / hours : days > 0 ? 1 : 0;
+  const dayAmount = round2(absenceDeclared * dayShare);
+  const hourAmount = round2(absenceDeclared - dayAmount);
+
+  const lateMinutesSafe = Math.round(safe(lateMinutes));
+  const lateEstimate =
+    precision?.lateDeductions !== undefined
+      ? safe(precision.lateDeductions)
+      : rules.lateness.method === 'daily'
+        ? (dailyRate * lateMinutesSafe) / (hoursPerDay * 60)
+        : (hourlyRate * lateMinutesSafe) / 60;
+  const afterTaxes = Math.max(0, round2(declared - inss - irt));
+  const lateness = round2(Math.min(afterTaxes, lateEstimate));
+  const other = round2(Math.max(0, afterTaxes - lateness));
+
+  const inssRate = rules.inss.employeeRate;
+  const employerRate = rules.inss.employerRate;
+
+  const items: PayrollDeductionItem[] = [];
+  const push = (
+    item: Omit<PayrollDeductionItem, 'percentOfGross' | 'percentOfDeductions'>
+  ) => {
+    items.push({
+      ...item,
+      amount: round2(item.amount),
+      percentOfGross: pct(item.amount, gross),
+      percentOfDeductions: pct(item.amount, totalDeclared),
+    });
+  };
+
+  push({
+    id: 'inss',
+    label: 'INSS do trabalhador',
+    category: 'social',
+    amount: inss,
+    formulaOrBasis: `${inssRate}% sobre base de incidência de ${formatExactMoney(inssBase)} AOA`,
+    meta: `Segurança social · empresa contribui ${employerRate}% (${formatExactMoney(inssEmployer)} AOA)`,
+    tone: 'info',
+  });
+
+  push({
+    id: 'irt',
+    label: 'IRT (Imposto sobre o Rendimento)',
+    category: 'fiscal',
+    amount: irt,
+    formulaOrBasis:
+      irt > 0
+        ? `Rendimento colectável de ${formatExactMoney(taxableIncome)} AOA`
+        : `Isento · rendimento colectável de ${formatExactMoney(taxableIncome)} AOA`,
+    meta:
+      [
+        irtBracketLabel ? `Escalão: ${irtBracketLabel}` : undefined,
+        irtExemptTotal > 0 ? `Isenções: ${formatExactMoney(irtExemptTotal)} AOA` : undefined,
+        irt > 0 ? `Base tributável ${formatExactMoney(irtTaxableBase)} AOA` : undefined,
+      ]
+        .filter(Boolean)
+        .join(' · ') || undefined,
+    tone: 'brand',
+  });
+
+  if (days > 0) {
+    push({
+      id: 'absences',
+      label: 'Faltas por dia',
+      category: 'attendance',
+      amount: dayAmount,
+      formulaOrBasis: `${days} ${days === 1 ? 'dia' : 'dias'} × ${formatExactMoney(dailyRate)} AOA/dia`,
+      meta: `${formatHoursInline(hours)} de ausência no período · taxa diária ${formatExactMoney(dailyRate)} AOA`,
+      tone: 'danger',
+    });
+  }
+
+  if ((hours > 0 || days > 0) && (hourAmount > 0 || hours > fullDayHours)) {
+    push({
+      id: 'absences-hours',
+      label: 'Faltas por hora',
+      category: 'attendance',
+      amount: hourAmount,
+      formulaOrBasis: `${formatHoursInline(Math.max(0, hours - fullDayHours))} × ${formatExactMoney(hourlyRate)} AOA/h`,
+      meta: `Taxa horária legal: ${formatExactMoney(hourlyRate)} AOA/h`,
+      tone: 'danger',
+    });
+  }
+
+  if (days === 0 && hours === 0) {
+    push({
+      id: 'absences',
+      label: 'Faltas',
+      category: 'attendance',
+      amount: absenceDeclared,
+      formulaOrBasis:
+        absenceDeclared > 0
+          ? 'Valor registado no lançamento para o período'
+          : 'Sem faltas descontadas neste período',
+      meta: `Taxa horária ${formatExactMoney(hourlyRate)} AOA/h · taxa diária ${formatExactMoney(dailyRate)} AOA`,
+      tone: 'danger',
+    });
+  }
+
+  if (lateMinutesSafe > 0 || lateness > 0) {
+    push({
+      id: 'lateness',
+      label: 'Atrasos',
+      category: 'attendance',
+      amount: lateness,
+      formulaOrBasis: `${lateMinutesSafe} min efectivos após tolerância`,
+      meta: `${formatExactMoney(hourlyRate)} AOA/h · método ${rules.lateness.method === 'daily' ? 'por dia' : 'por hora'}`,
+      tone: 'warning',
+    });
+  }
+
+  if (other > 0) {
+    push({
+      id: 'other',
+      label: 'Outros descontos',
+      category: 'other',
+      amount: other,
+      formulaOrBasis: 'Ajustes manuais aplicados ao lançamento',
+      tone: 'neutral',
+    });
+  }
+
+  return {
+    items,
+    total: totalDeclared,
+    gross,
+    hourlyRate,
+    dailyRate,
+    absenceHours: hours,
+    absenceDays: days,
+  };
+}
 
 const buildEarnings = (
   entry: PayrollEntry,
@@ -215,6 +456,11 @@ const buildAttendanceEvents = ({
 /**
  * Constrói o resumo exacto de remunerações, descontos e ocorrências de
  * frequência de um lançamento de folha de pagamento.
+ *
+ * Os descontos são sempre discriminados (INSS, IRT, faltas por dia/hora,
+ * atrasos e outros). Quando o lançamento tem cálculo do motor usam-se os
+ * valores exactos; caso contrário reconstroem-se a partir das regras em vigor,
+ * mantendo o total registado.
  */
 export function buildPayrollEntryDetail({
   entry,
@@ -253,117 +499,6 @@ export function buildPayrollEntryDetail({
         : 8)
     : null;
 
-  const deductions: PayrollDeductionItem[] = [];
-
-  if (calculation) {
-    deductions.push({
-      id: 'inss',
-      label: 'INSS do trabalhador',
-      category: 'social',
-      amount: calculation.inssEmployee,
-      percentOfGross: pct(calculation.inssEmployee, gross),
-      percentOfDeductions: pct(calculation.inssEmployee, totalDeductions),
-      formulaOrBasis: `${inssEmployeeRate}% sobre base de incidência de ${formatExactMoney(calculation.inssBase)} AOA`,
-      meta: `Segurança social · empresa contribui ${inssEmployerRate}% (${formatExactMoney(calculation.inssEmployer)} AOA)`,
-      tone: 'info',
-    });
-
-    deductions.push({
-      id: 'irt',
-      label: 'IRT (Imposto sobre o Rendimento)',
-      category: 'fiscal',
-      amount: calculation.irt,
-      percentOfGross: pct(calculation.irt, gross),
-      percentOfDeductions: pct(calculation.irt, totalDeductions),
-      formulaOrBasis:
-        calculation.irt > 0
-          ? `Rendimento colectável de ${formatExactMoney(calculation.taxableIncome)} AOA`
-          : `Isento · rendimento colectável de ${formatExactMoney(calculation.taxableIncome)} AOA`,
-      meta: [
-        calculation.irtBracketLabel ? `Escalão: ${calculation.irtBracketLabel}` : undefined,
-        calculation.irtExemptTotal > 0
-          ? `Isenções: ${formatExactMoney(calculation.irtExemptTotal)} AOA`
-          : undefined,
-      ]
-        .filter(Boolean)
-        .join(' · ') || undefined,
-      tone: 'brand',
-    });
-
-    deductions.push({
-      id: 'absences',
-      label: 'Faltas não justificadas',
-      category: 'attendance',
-      amount: calculation.absenceDeductions,
-      percentOfGross: pct(calculation.absenceDeductions, gross),
-      percentOfDeductions: pct(calculation.absenceDeductions, totalDeductions),
-      formulaOrBasis:
-        calculation.absenceHours > 0
-          ? `${formatHoursInline(calculation.absenceHours)} × ${formatExactMoney(calculation.hourlyRate)} AOA/h`
-          : 'Sem faltas descontadas neste período',
-      meta:
-        calculation.absenceHours > 0
-          ? `Taxa horária legal: ${formatExactMoney(calculation.hourlyRate)} AOA/h`
-          : undefined,
-      tone: 'danger',
-    });
-
-    deductions.push({
-      id: 'lateness',
-      label: 'Atrasos',
-      category: 'attendance',
-      amount: calculation.lateDeductions,
-      percentOfGross: pct(calculation.lateDeductions, gross),
-      percentOfDeductions: pct(calculation.lateDeductions, totalDeductions),
-      formulaOrBasis:
-        calculation.lateMinutes > 0
-          ? `${calculation.lateMinutes} min efectivos após tolerância`
-          : 'Sem atrasos descontados neste período',
-      tone: 'warning',
-    });
-
-    if (calculation.otherDeductions > 0) {
-      deductions.push({
-        id: 'other',
-        label: 'Outros descontos',
-        category: 'other',
-        amount: calculation.otherDeductions,
-        percentOfGross: pct(calculation.otherDeductions, gross),
-        percentOfDeductions: pct(calculation.otherDeductions, totalDeductions),
-        formulaOrBasis: 'Ajustes manuais aplicados ao lançamento',
-        tone: 'neutral',
-      });
-    }
-  } else {
-    deductions.push({
-      id: 'grouped',
-      label: 'Descontos registados',
-      category: 'grouped',
-      amount: entry.deductions,
-      percentOfGross: pct(entry.deductions, gross),
-      percentOfDeductions: pct(entry.deductions, totalDeductions),
-      formulaOrBasis:
-        entry.deductions > 0
-          ? 'Valor global registado no lançamento (impostos, INSS e ajustes)'
-          : 'Sem descontos globais registados',
-      tone: 'brand',
-    });
-
-    deductions.push({
-      id: 'absences',
-      label: 'Desconto por faltas',
-      category: 'attendance',
-      amount: entry.absenceDeductions,
-      percentOfGross: pct(entry.absenceDeductions, gross),
-      percentOfDeductions: pct(entry.absenceDeductions, totalDeductions),
-      formulaOrBasis:
-        entry.absenceDeductions > 0
-          ? 'Valor registado por ausências no período'
-          : 'Sem descontos por faltas registados',
-      tone: 'danger',
-    });
-  }
-
   const attendanceEvents = buildAttendanceEvents({
     entry,
     employee,
@@ -372,6 +507,84 @@ export function buildPayrollEntryDetail({
     shiftAssignments,
     defaultTolerance: resolved?.rules.lateness.toleranceMinutes ?? 10,
   });
+
+  const absenceEvents = attendanceEvents.filter((event) => event.status === 'Ausente');
+  const dailyHours = employee?.dailyHours && employee.dailyHours > 0 ? employee.dailyHours : 8;
+  const absenceHoursFromEvents = absenceEvents.reduce(
+    (sum, event) => sum + (event.absenceHours ?? 0),
+    0
+  );
+  const absenceHours = calculation?.absenceHours
+    ? calculation.absenceHours
+    : absenceHoursFromEvents;
+  const absenceDays = absenceEvents.length > 0
+    ? absenceEvents.length
+    : absenceHours > 0
+      ? Math.round(absenceHours / dailyHours)
+      : 0;
+  const lateMinutes = calculation?.lateMinutes
+    ? calculation.lateMinutes
+    : attendanceEvents.reduce((sum, event) => sum + (event.effectiveLateMinutes ?? 0), 0);
+
+  const fallbackRules = resolved?.rules ?? null;
+
+  const breakdown = fallbackRules
+    ? buildDeductionBreakdown({
+        salary: entry.salary,
+        allowances: entry.allowances,
+        overtime: entry.overtime,
+        deductions: calculation ? entry.deductions : entry.deductions,
+        absenceDeductions: entry.absenceDeductions,
+        rules: fallbackRules,
+        weeklyHours: employee?.weeklyHours,
+        dailyHours,
+        absenceHours,
+        absenceDays,
+        lateMinutes,
+        precision: calculation
+          ? {
+              inssEmployee: calculation.inssEmployee,
+              inssEmployer: calculation.inssEmployer,
+              inssBase: calculation.inssBase,
+              irt: calculation.irt,
+              irtTaxableBase: calculation.irtTaxableBase,
+              taxableIncome: calculation.taxableIncome,
+              irtExemptTotal: calculation.irtExemptTotal,
+              irtBracketLabel: calculation.irtBracketLabel,
+              absenceDeductions: calculation.absenceDeductions,
+              lateDeductions: calculation.lateDeductions,
+            }
+          : undefined,
+      })
+    : null;
+
+  const deductions: PayrollDeductionItem[] = breakdown
+    ? breakdown.items
+    : [
+        {
+          id: 'grouped',
+          label: 'Total de descontos',
+          category: 'grouped',
+          amount: entry.deductions,
+          percentOfGross: pct(entry.deductions, gross),
+          percentOfDeductions: pct(entry.deductions, totalDeductions),
+          formulaOrBasis: 'Valor global registado no lançamento',
+          tone: 'brand',
+        },
+        {
+          id: 'absences',
+          label: 'Desconto por faltas',
+          category: 'attendance',
+          amount: entry.absenceDeductions,
+          percentOfGross: pct(entry.absenceDeductions, gross),
+          percentOfDeductions: pct(entry.absenceDeductions, totalDeductions),
+          formulaOrBasis:
+            entry.absenceDeductions > 0
+              ? 'Valor registado por ausências no período'
+              : 'Sem descontos por faltas registados',
+          tone: 'danger',
+        },
+      ];
 
   return {
     hasDetailedCalculation: Boolean(calculation),
@@ -388,3 +601,4 @@ export function buildPayrollEntryDetail({
     inssEmployerRate,
   };
 }
+

@@ -163,11 +163,13 @@ describe('buildPayrollEntryDetail', () => {
     expect(detail.gross).toBe(420000);
     expect(detail.totalDeductions).toBe(44200);
     expect(detail.net).toBe(375800);
-    expect(detail.deductions).toHaveLength(2);
-    expect(detail.deductions[0].id).toBe('grouped');
-    expect(detail.deductions[0].amount).toBe(31200);
-    expect(detail.deductions[1].id).toBe('absences');
-    expect(detail.deductions[1].amount).toBe(13000);
+
+    const byId = Object.fromEntries(detail.deductions.map((item) => [item.id, item]));
+    expect(byId.inss).toBeDefined();
+    expect(byId.irt).toBeDefined();
+    expect(byId.inss.amount + byId.irt.amount).toBeLessThanOrEqual(31200);
+    expect(byId.absences.amount).toBe(13000);
+    expect(detail.deductions.reduce((sum, item) => sum + item.amount, 0)).toBeCloseTo(44200, 2);
   });
 
   it('evita NaN quando o bruto é zero', () => {

@@ -272,7 +272,7 @@ export default function PayrollDetail({
                 <DsCardDescription>
                   {detail.hasDetailedCalculation
                     ? 'Parcelas exatas apuradas pelo motor salarial e registos de frequência.'
-                    : 'Valores registados diretamente no lançamento de folha.'}
+                    : 'Parcelas reconstruídas a partir das regras em vigor e do total registado no lançamento.'}
                 </DsCardDescription>
               </div>
               <DsBadge tone={detail.totalDeductions > 0 ? 'warning' : 'neutral'}>
@@ -387,6 +387,13 @@ export default function PayrollDetail({
               })}
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ds-line-strong bg-ds-surface-muted px-5 py-3.5">
+              <span className="text-ds-label font-bold text-ds-ink">Total de descontos</span>
+              <span className="text-ds-heading font-bold text-ds-danger-ink tabular-nums">
+                − {formatExactMoney(detail.totalDeductions)} AOA
+              </span>
+            </div>
+
             <DsCardFooter className="flex flex-wrap items-center justify-between gap-2 bg-ds-surface-muted">
               <span className="text-ds-xs text-ds-muted tabular-nums">
                 Bruto {formatExactMoney(detail.gross)} − Descontos{' '}
@@ -395,7 +402,7 @@ export default function PayrollDetail({
               </span>
               {!detail.hasDetailedCalculation && (
                 <span className="text-ds-xs text-ds-subtle">
-                  Lançamento manual sem discriminação automática por imposto.
+                  INSS, IRT e faltas descritos a partir das regras em vigor; o total mantém o valor registado.
                 </span>
               )}
             </DsCardFooter>

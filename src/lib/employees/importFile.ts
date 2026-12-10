@@ -8,12 +8,26 @@
  */
 
 import readXlsxFile from 'read-excel-file';
+import { zipSync, strFromU8, strToU8, unzipSync } from 'fflate';
 import { findHeaderRow, type ParsedSheet } from './importRows';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 5000;
 
-export class ImportFileError extends Error {}
+export class ImportFileError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ImportFileError';
+  }
+}
+
+/**
+ * Reconhece o erro por nome e não só por `instanceof`: com HMR/duplicação de
+ * módulos a classe pode deixar de ser a mesma e a mensagem específica perdia-se.
+ */
+export const isImportFileError = (error: unknown): error is ImportFileError =>
+  error instanceof ImportFileError ||
+  (error instanceof Error && error.name === 'ImportFileError');
 
 /** Divide uma linha CSV respeitando aspas duplas e aspas escapadas (""). */
 const splitCsvLine = (line: string, delimiter: string): string[] => {
@@ -97,6 +111,64 @@ const cellToString = (value: unknown): string => {
   return String(value).trim();
 };
 
+/** Lê os bytes do ficheiro sem depender de `File.prototype.arrayBuffer`. */
+async function readFileBytes(file: File): Promise<ArrayBuffer> {
+  if (typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(new ImportFileError('Não foi possível ler o ficheiro.'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+const ZIP_SIGNATURE = [0x50, 0x4b]; // "PK"
+
+const shortDetail = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.length > 120 ? `${message.slice(0, 120)}…` : message;
+};
+
+/**
+ * Células de texto vazio no formato inline: `<c r="A1" t="inlineStr"></c>`.
+ * Alguns exportadores escrevem-nas assim e o `read-excel-file` 5.x rejeita-as.
+ */
+const EMPTY_INLINE_CELL =
+  /<c\b([^>]*?)\s+t=("|')inlineStr\2([^>]*?)(?:\/>|>(?:\s*<is\s*\/>|\s*<is>\s*<\/is>)?\s*<\/c>)/g;
+
+/**
+ * Remove o tipo às células de texto vazio (passam a célula vazia normal) e
+ * volta a comprimir o livro. Devolve `null` quando não há nada a reparar.
+ */
+export function repairEmptyInlineStrings(buffer: ArrayBuffer): ArrayBuffer | null {
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(new Uint8Array(buffer));
+  } catch {
+    return null;
+  }
+
+  let changed = false;
+  for (const name of Object.keys(entries)) {
+    if (!/^xl\/worksheets\/[^/]+\.xml$/i.test(name)) continue;
+    const xml = strFromU8(entries[name]);
+    const repaired = xml.replace(EMPTY_INLINE_CELL, '<c$1$3/>');
+    if (repaired !== xml) {
+      entries[name] = strToU8(repaired);
+      changed = true;
+    }
+  }
+
+  if (!changed) return null;
+
+  const zipped = zipSync(entries);
+  return zipped.buffer.slice(
+    zipped.byteOffset,
+    zipped.byteOffset + zipped.byteLength
+  ) as ArrayBuffer;
+}
+
 async function parseSpreadsheet(file: File): Promise<string[][]> {
   const name = file.name.toLowerCase();
   const extension = name.slice(name.lastIndexOf('.'));
@@ -115,8 +187,62 @@ async function parseSpreadsheet(file: File): Promise<string[][]> {
     throw new ImportFileError('Formato não suportado. Use um ficheiro .xlsx ou .csv.');
   }
 
-  const rows = await readXlsxFile(file);
-  return rows.map((row) => row.map(cellToString));
+  // Passamos os bytes (e não o File) porque é o formato mais estável entre
+  // WebViews: evita depender de `instanceof File` dentro da biblioteca.
+  const buffer = await readFileBytes(file);
+
+  if (buffer.byteLength === 0) {
+    throw new ImportFileError(
+      'O ficheiro está vazio (0 bytes). Copie-o para o computador e tente novamente.'
+    );
+  }
+
+  const head = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+  const startsWith = (...signature: number[]) =>
+    signature.every((byte, index) => head[index] === byte);
+
+  if (!startsWith(...ZIP_SIGNATURE)) {
+    // Um .xlsx é sempre um ZIP. A assinatura permite dizer o que é na verdade.
+    if (startsWith(0xd0, 0xcf, 0x11, 0xe0)) {
+      throw new ImportFileError(
+        'O ficheiro está protegido por palavra-passe (ou é um .xls antigo renomeado). Remova a proteção no Excel e guarde novamente como .xlsx.'
+      );
+    }
+    if (startsWith(0x3c)) {
+      throw new ImportFileError(
+        'O ficheiro é HTML/XML renomeado para .xlsx. Abra-o no Excel e use «Guardar como» → Pasta de trabalho do Excel (.xlsx).'
+      );
+    }
+    throw new ImportFileError(
+      'O ficheiro não é um .xlsx válido (veio como .xls, CSV ou HTML renomeado). Abra-o no Excel e use «Guardar como» → Pasta de trabalho do Excel (.xlsx).'
+    );
+  }
+
+  try {
+    const rows = await readXlsxFile(buffer);
+    return rows.map((row) => row.map(cellToString));
+  } catch (error) {
+    // Antes de desistir, reparamos as células de texto vazio e tentamos de novo.
+    const repaired = repairEmptyInlineStrings(buffer);
+    if (repaired) {
+      try {
+        const rows = await readXlsxFile(repaired);
+        return rows.map((row) => row.map(cellToString));
+      } catch (retryError) {
+        throw new ImportFileError(
+          `Não foi possível interpretar o .xlsx. Confirme que não está protegido por palavra-passe ou corrompido. (${shortDetail(
+            retryError
+          )})`
+        );
+      }
+    }
+
+    throw new ImportFileError(
+      `Não foi possível interpretar o .xlsx. Confirme que não está protegido por palavra-passe ou corrompido. (${shortDetail(
+        error
+      )})`
+    );
+  }
 }
 
 /**
@@ -132,9 +258,11 @@ export async function readImportFile(file: File): Promise<ParsedSheet> {
   try {
     grid = await parseSpreadsheet(file);
   } catch (error) {
-    if (error instanceof ImportFileError) throw error;
+    if (isImportFileError(error)) throw error;
     throw new ImportFileError(
-      'Não foi possível ler o ficheiro. Confirme que é um .xlsx ou .csv válido.'
+      `Não foi possível ler o ficheiro. Confirme que é um .xlsx ou .csv válido. (${shortDetail(
+        error
+      )})`
     );
   }
 

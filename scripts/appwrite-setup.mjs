@@ -347,14 +347,20 @@ const COLLECTIONS = [
       { type: 'float', key: 'salary', required: false, min: 0, default: 0 },
       { type: 'float', key: 'allowances', required: false, min: 0, default: 0 },
       { type: 'float', key: 'deductions', required: false, min: 0, default: 0 },
+      { type: 'float', key: 'overtime', required: false, min: 0, default: 0 },
+      { type: 'float', key: 'absenceDeductions', required: false, min: 0, default: 0 },
       {
         type: 'enum',
         key: 'status',
-        elements: ['Pendente', 'Processado', 'Pago'],
+        elements: ['Rascunho', 'Em revisão', 'Aprovado', 'Pago', 'Fechado', 'Pendente', 'Processado'],
         required: true,
       },
       { type: 'string', key: 'period', size: 7, required: false },
+      { type: 'string', key: 'approvedAt', size: 32, required: false },
       { type: 'string', key: 'paidAt', size: 32, required: false },
+      { type: 'string', key: 'lockedAt', size: 32, required: false },
+      // PayrollCalculationResult serializado em JSON (INSS, IRT, faltas, etc.).
+      { type: 'string', key: 'calculationJson', size: 65535, required: false },
       { type: 'string', key: 'notes', size: 2048, required: false },
       ...SYNC_ATTRS,
     ],
@@ -635,6 +641,27 @@ async function waitForAttributes(collectionId) {
   throw new Error(`Timeout à espera dos atributos de ${collectionId}`);
 }
 
+async function ensureEnumElements(collectionId, attribute) {
+  if (attribute.type !== 'enum') return;
+  const { attributes } = await api(`/databases/${DB_ID}/collections/${collectionId}/attributes`);
+  const current = attributes.find((item) => item.key === attribute.key);
+  if (!current) return;
+
+  const existing = Array.isArray(current.elements) ? current.elements : [];
+  const missing = attribute.elements.filter((element) => !existing.includes(element));
+  if (missing.length === 0) return;
+
+  await api(`/databases/${DB_ID}/collections/${collectionId}/attributes/enum/${attribute.key}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      elements: [...existing, ...missing],
+      required: attribute.required,
+    }),
+  });
+  console.log(`  ↻ attribute ${collectionId}.${attribute.key} (novos valores: ${missing.join(', ')})`);
+  await sleep(120);
+}
+
 async function ensureIndex(collectionId, index) {
   await createOrIgnore(
     () =>
@@ -807,6 +834,13 @@ async function main() {
   for (const collection of COLLECTIONS) {
     await waitForAttributes(collection.id);
     console.log(`  ✓ ${collection.id}`);
+  }
+
+  console.log('\n▸ Migração de valores enumerados');
+  for (const collection of COLLECTIONS) {
+    for (const attribute of collection.attributes) {
+      await ensureEnumElements(collection.id, attribute);
+    }
   }
 
   console.log('\n▸ Índices');

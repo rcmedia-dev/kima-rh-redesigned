@@ -462,7 +462,10 @@ export function HrProvider({
   // ── Funcionários ────────────────────────────────────────────────────────────
   const addEmployee = useCallback((draft: EmployeeDraft): ActionResult => {
     const email = draft.email.trim().toLowerCase();
-    if (snapshotRef.current.employees.some((item) => item.email.trim().toLowerCase() === email)) {
+    if (
+      email &&
+      snapshotRef.current.employees.some((item) => item.email.trim().toLowerCase() === email)
+    ) {
       return fail('Já existe um funcionário com este e-mail.');
     }
 
@@ -536,11 +539,11 @@ export function HrProvider({
 
     for (const draft of drafts) {
       const email = draft.email.trim().toLowerCase();
-      if (!email || emails.has(email)) {
+      if (email && emails.has(email)) {
         skipped += 1;
         continue;
       }
-      emails.add(email);
+      if (email) emails.add(email);
 
       const department = draft.department.trim();
       if (department && !departmentNames.has(department.toLowerCase())) {
@@ -654,7 +657,7 @@ export function HrProvider({
     const duplicate = snapshotRef.current.employees.some(
       (employee) => employee.id !== id && employee.email.trim().toLowerCase() === email
     );
-    if (duplicate) return fail('Já existe um funcionário com este e-mail.');
+    if (email && duplicate) return fail('Já existe um funcionário com este e-mail.');
 
     const contactError = validateContact(draft);
     if (contactError) return fail(contactError);

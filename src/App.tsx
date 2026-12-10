@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Dashboard from './components/Dashboard';
@@ -20,6 +21,14 @@ import { HrProvider } from './store/hr';
 import { NotificationProvider } from './lib/notifications';
 import { useHashTab } from './lib/router';
 import { clearActiveTenant, setActiveTenant } from './lib/tenant';
+import {
+  checkForUpdate,
+  installUpdate,
+  isUpdateSupported,
+  relaunchApp,
+  shouldAutoCheck,
+  updateErrorMessage,
+} from './lib/updater';
 import {
   requestPasswordReset,
   resetPassword,
@@ -46,6 +55,25 @@ const TAB_LABELS: Record<string, string> = {
 };
 
 type AuthView = 'login' | 'signup' | 'reset';
+
+/** Instala a atualização a partir do aviso, mostrando o progresso. */
+async function installUpdateFromToast(version: string) {
+  const id = toast.loading(`A transferir a versão ${version}…`);
+  try {
+    await installUpdate((progress) => {
+      toast.loading(
+        progress.percent != null
+          ? `A transferir a versão ${version}… ${progress.percent}%`
+          : `A transferir a versão ${version}…`,
+        { id },
+      );
+    });
+    toast.success('Atualização instalada. A aplicação vai reiniciar.', { id });
+    await relaunchApp();
+  } catch (error) {
+    toast.error(updateErrorMessage(error), { id, duration: 10000 });
+  }
+}
 
 /** Abre diretamente a recuperação quando o URL aponta para `#/reset-password`. */
 const readAuthView = (): AuthView => {
@@ -86,6 +114,34 @@ function App() {
       cancelled = true;
     };
   }, []);
+
+  // Verificação automática de atualizações (desktop, no máximo 1×/dia).
+  useEffect(() => {
+    if (!user || !isUpdateSupported() || !shouldAutoCheck()) return;
+
+    const timer = window.setTimeout(() => {
+      checkForUpdate()
+        .then((info) => {
+          if (!info) return;
+          toast(`Versão ${info.version} disponível`, {
+            description:
+              'Instale para obter as melhorias mais recentes. A aplicação vai reiniciar no fim.',
+            duration: 20000,
+            action: {
+              label: 'Instalar',
+              onClick: () => {
+                void installUpdateFromToast(info.version);
+              },
+            },
+          });
+        })
+        .catch(() => {
+          // Falhas de rede na verificação automática não interrompem o utilizador.
+        });
+    }, 5000);
+
+    return () => window.clearTimeout(timer);
+  }, [user]);
 
   const enterApp = (session: AuthSession) => {
     setActiveTenant(session.tenantId);

@@ -11,9 +11,10 @@ import { DsField, DsInput, DsSelect } from './ds/Form';
 import { DsButton } from './ds/Button';
 import { readSnapshot } from '../lib/db/snapshot';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
+import { AboutPanel } from './AboutPanel';
 
 /* ── Types ── */
-type Panel = 'empresa' | 'politicas' | 'dados' | 'senha';
+type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'sobre';
 
 interface NavItem {
   id: Panel;
@@ -27,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'politicas', label: 'Políticas de RH',  icon: CalendarDays },
   { id: 'dados',     label: 'Dados e backup',   icon: Database },
   { id: 'senha',     label: 'Palavra-passe',    icon: Lock },
+  { id: 'sobre',     label: 'Sobre',            icon: Info },
 ];
 
 const SECTOR_OPTIONS = [
@@ -626,6 +628,7 @@ export default function Settings() {
           {active === 'politicas' && <PanelPoliticas onSave={showToast} />}
           {active === 'dados'     && <PanelDados />}
           {active === 'senha'     && <PanelSenha   onSave={showToast} />}
+          {active === 'sobre'     && <AboutPanel />}
         </div>
       </div>
     </div>

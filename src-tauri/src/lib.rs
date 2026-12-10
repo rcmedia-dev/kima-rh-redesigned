@@ -331,13 +331,21 @@ pub fn run() {
     },
   ];
 
-  tauri::Builder::default()
+  let builder = tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .plugin(
       tauri_plugin_sql::Builder::default()
         .add_migrations("sqlite:kima.db", migrations)
         .build(),
-    )
+    );
+
+  // O updater não suporta Android/iOS; a dependência também é só de desktop.
+  #[cfg(not(any(target_os = "android", target_os = "ios")))]
+  let builder = builder
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .plugin(tauri_plugin_process::init());
+
+  builder
     .invoke_handler(tauri::generate_handler![
       write_file,
       read_file,

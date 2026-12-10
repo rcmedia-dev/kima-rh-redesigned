@@ -135,7 +135,8 @@ const appwriteAuth = () => import('./appwrite/auth');
 const toSession = (
   email: string,
   name?: string,
-  company?: Partial<CompanyProfile>
+  company?: Partial<CompanyProfile>,
+  tenantId?: string
 ): AuthSession => {
   const normalizedEmail = email.trim().toLowerCase();
   const companyName = company?.name?.trim() || name?.trim() || normalizedEmail.split('@')[0];
@@ -144,7 +145,8 @@ const toSession = (
     email: normalizedEmail,
     name: companyName,
     role: resolveRole(),
-    tenantId: tenantIdForEmail(normalizedEmail),
+    // Remoto: ID da equipa Appwrite da empresa. Local: hash determinístico.
+    tenantId: tenantId?.trim() || tenantIdForEmail(normalizedEmail),
     company: {
       name: companyName,
       nif: company?.nif?.trim() || '',
@@ -154,21 +156,70 @@ const toSession = (
   };
 };
 
-/** Sessão a partir do utilizador Appwrite, recuperando a empresa das preferências. */
-const sessionFromAppwriteUser = (user: {
+type AppwriteUserLike = {
   email: string;
   name: string;
   prefs?: Record<string, unknown>;
-}): AuthSession => {
+};
+
+/**
+ * Tenant do utilizador: preferência gravada → provisionamento → fallback.
+ *
+ * Contas criadas antes da migração não têm `prefs.tenantId`; a função de
+ * provisionamento é idempotente e repara-as no login. Se a função ainda não
+ * estiver publicada, o tenant por omissão mantém a app a funcionar.
+ */
+async function resolveAppwriteTenant(
+  user: AppwriteUserLike,
+  company: Partial<CompanyProfile>
+): Promise<string> {
+  const prefs = user.prefs ?? {};
+  const stored = typeof prefs.tenantId === 'string' ? prefs.tenantId.trim() : '';
+  if (stored) return stored;
+
+  // Contas criadas antes da migração: têm os dados da empresa nas prefs mas
+  // ainda apontam para o tenant do piloto. Provisionar aqui criaria uma
+  // empresa nova e vazia — mantém-se o tenant por omissão até ao backfill.
+  const legacyCompany = typeof prefs.companyNif === 'string' && prefs.companyNif.trim();
+  const fallbackTenant = import.meta.env.VITE_DEFAULT_TENANT_ID?.trim() || '';
+  if (legacyCompany && fallbackTenant) {
+    return fallbackTenant;
+  }
+
+  try {
+    const { provisionCompany } = await import('./appwrite/provisioning');
+    return await provisionCompany({
+      companyName: company.name?.trim() || user.name,
+      nif: company.nif ?? '',
+      companyEmail: company.email || user.email,
+      responsibleName: company.responsibleName,
+    });
+  } catch (error) {
+    if (fallbackTenant) {
+      console.warn(
+        '[Kima RH] provision-company indisponível; a usar o tenant por omissão.',
+        error
+      );
+      return fallbackTenant;
+    }
+    throw new Error('Não foi possível associar a conta à empresa. Tente novamente.');
+  }
+}
+
+/** Sessão a partir do utilizador Appwrite, recuperando a empresa das preferências. */
+const sessionFromAppwriteUser = async (user: AppwriteUserLike): Promise<AuthSession> => {
   const prefs = user.prefs ?? {};
   const read = (key: string) => (typeof prefs[key] === 'string' ? (prefs[key] as string) : '');
 
-  return toSession(user.email, user.name, {
+  const company = {
     name: read('companyName') || user.name,
     nif: read('companyNif'),
     email: read('companyEmail') || user.email,
     responsibleName: read('responsibleName'),
-  });
+  };
+
+  const tenantId = await resolveAppwriteTenant(user, company);
+  return toSession(user.email, user.name, company, tenantId);
 };
 
 // ── Armazenamento local ──────────────────────────────────────────────────────
@@ -265,7 +316,7 @@ export async function restoreSession(): Promise<AuthSession | null> {
   if (remoteEnabled) {
     const { getSessionUser } = await appwriteAuth();
     const user = await getSessionUser();
-    return user ? sessionFromAppwriteUser(user) : null;
+    return user ? await sessionFromAppwriteUser(user) : null;
   }
   return getLocalSession();
 }
@@ -277,7 +328,7 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
     try {
       const user = await loginWithAppwrite(email.trim(), password);
       clearLocalSession();
-      return sessionFromAppwriteUser(user);
+      return await sessionFromAppwriteUser(user);
     } catch (error) {
       throw new Error(describeAuthError(error));
     }
@@ -356,7 +407,7 @@ export async function signUp({
     try {
       const user = await signUpWithAppwrite(company, password);
       clearLocalSession();
-      return toSession(user.email, user.name, company);
+      return await sessionFromAppwriteUser(user);
     } catch (error) {
       throw new Error(describeAuthError(error));
     }

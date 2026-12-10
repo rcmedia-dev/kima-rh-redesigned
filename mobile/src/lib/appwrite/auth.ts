@@ -1,13 +1,30 @@
 import { AppwriteException } from 'appwrite';
 import type { AuthSession } from '../session';
-import { TENANT_ID, account, appwriteConfigured } from './client';
+import { account, appwriteConfigured } from './client';
+import { setTenantId } from './tenantContext';
 
-const toSession = (user: { $id: string; email: string; name: string }): AuthSession => ({
-  userId: user.$id,
-  email: user.email,
-  name: user.name,
-  tenantId: TENANT_ID,
-});
+type AppwriteUser = {
+  $id: string;
+  email: string;
+  name: string;
+  prefs?: Record<string, unknown>;
+};
+
+const toSession = (user: AppwriteUser): AuthSession => {
+  const prefs = user.prefs ?? {};
+  const prefTenant = typeof prefs.tenantId === 'string' ? prefs.tenantId.trim() : '';
+  const tenantId = prefTenant || import.meta.env.VITE_DEFAULT_TENANT_ID?.trim() || '';
+
+  // Os repositórios leem o tenant deste módulo em cada chamada.
+  setTenantId(tenantId);
+
+  return {
+    userId: user.$id,
+    email: user.email,
+    name: user.name,
+    tenantId,
+  };
+};
 
 /** Sessão Appwrite ativa, ou null. */
 export async function restoreSession(): Promise<AuthSession | null> {
@@ -45,6 +62,8 @@ export async function signOut(): Promise<void> {
   } catch {
     // Sessão já inexistente — ignorar.
   }
+
+  setTenantId(null);
 }
 
 /** Mensagem amigável para erros de início de sessão. */

@@ -1,10 +1,6 @@
 import { ID, Query } from 'appwrite';
-import {
-  APPWRITE_DATABASE_ID,
-  APPWRITE_TENANT_ID,
-  account,
-  databases,
-} from './client';
+import { APPWRITE_DATABASE_ID, account, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const COLLECTION = 'invites';
@@ -99,7 +95,7 @@ export async function createInvite(employee: {
     collectionId: COLLECTION,
     documentId: ID.unique(),
     data: {
-      tenantId: APPWRITE_TENANT_ID,
+      tenantId: getRemoteTenant(),
       employeeId: employee.id,
       email: employee.email.trim().toLowerCase(),
       tokenHash,
@@ -124,7 +120,7 @@ export async function listEmployeeInvites(employeeId: string): Promise<EmployeeI
     databaseId: APPWRITE_DATABASE_ID,
     collectionId: COLLECTION,
     queries: [
-      Query.equal('tenantId', APPWRITE_TENANT_ID),
+      Query.equal('tenantId', getRemoteTenant()),
       Query.equal('employeeId', employeeId),
       Query.orderDesc('createdAt'),
       Query.limit(20),
@@ -140,7 +136,7 @@ export async function listTenantInvites(): Promise<EmployeeInvite[]> {
     databaseId: APPWRITE_DATABASE_ID,
     collectionId: COLLECTION,
     queries: [
-      Query.equal('tenantId', APPWRITE_TENANT_ID),
+      Query.equal('tenantId', getRemoteTenant()),
       Query.orderDesc('createdAt'),
       Query.limit(500),
     ],

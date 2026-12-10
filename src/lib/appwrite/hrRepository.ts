@@ -9,11 +9,11 @@ import {
 import type { Employee, PayrollEntry } from '../../mockData';
 import type { PayrollCalculationResult } from '../payroll/types';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 
 const nowIso = () => new Date().toISOString();
 
@@ -152,7 +152,7 @@ const toPayroll = (doc: RemoteDocument): PayrollEntry => ({
 });
 
 const employeeData = (employee: Employee) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   employeeNumber: employee.employeeNumber,
   nif: employee.nif,
   name: employee.name,
@@ -204,7 +204,7 @@ const employeeData = (employee: Employee) => ({
 });
 
 const payrollData = (entry: PayrollEntry) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   employeeId: entry.employeeId,
   period: entry.period,
   employee: entry.employee,
@@ -247,7 +247,7 @@ async function upsertDocument(
 
 export async function loadRemoteSnapshot(): Promise<RemoteSnapshot> {
   const queries = [
-    Query.equal('tenantId', TENANT),
+    Query.equal('tenantId', getRemoteTenant()),
     Query.orderDesc('clientUpdatedAt'),
     Query.limit(500),
   ];
@@ -297,7 +297,7 @@ export async function pullChanges(
   since: string | null
 ): Promise<RemoteChange[]> {
   const queries = [
-    Query.equal('tenantId', TENANT),
+    Query.equal('tenantId', getRemoteTenant()),
     Query.orderAsc('clientUpdatedAt'),
     Query.limit(200),
   ];

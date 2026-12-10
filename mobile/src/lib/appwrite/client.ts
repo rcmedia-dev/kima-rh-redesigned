@@ -18,7 +18,9 @@ if (!appwriteConfigured) {
   );
 }
 
-export const appwriteClient = new Client().setEndpoint(endpoint).setProject(project);
+export const appwriteClient = new Client()
+  .setEndpoint(appwriteConfigured ? endpoint : 'https://appwrite.invalid/v1')
+  .setProject(project || 'unconfigured');
 
 export const account = new Account(appwriteClient);
 export const databases = new Databases(appwriteClient);
@@ -27,8 +29,7 @@ export const functions = new Functions(appwriteClient);
 /** Base de dados partilhada com o desktop. */
 export const DATABASE_ID = 'kima_rh';
 
-/** ID da equipa Appwrite que identifica a empresa (tenant). */
-export const TENANT_ID = import.meta.env.VITE_DEFAULT_TENANT_ID?.trim() || 'kima-demo';
+// O tenant ativo vem da sessão (`account.prefs.tenantId`) — ver tenantContext.
 
 /** Function server-side que valida o convite e cria a conta do colaborador. */
 export const ACCEPT_INVITE_FUNCTION_ID =

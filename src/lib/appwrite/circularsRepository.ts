@@ -6,11 +6,11 @@ import type {
   CircularStatus,
 } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 const COLLECTION = 'circulars';
 
 type RemoteDocument = Record<string, unknown> & {
@@ -78,7 +78,7 @@ export const toCircular = (doc: RemoteDocument): Circular => ({
 });
 
 const toData = (circular: Circular) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   title: circular.title,
   category: circular.category,
   summary: circular.summary,
@@ -105,7 +105,7 @@ const isNotFound = (error: unknown) =>
 export async function loadCirculars(): Promise<Circular[]> {
   try {
     const response = await databases.listDocuments(DB, COLLECTION, [
-      Query.equal('tenantId', TENANT),
+      Query.equal('tenantId', getRemoteTenant()),
       Query.limit(200),
     ]);
 

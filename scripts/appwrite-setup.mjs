@@ -38,9 +38,12 @@ if (!ENDPOINT || !PROJECT || !API_KEY) {
 
 const DB_ID = 'kima_rh';
 const DB_NAME = 'Kima RH';
-const TEAM_ID = 'kima-demo';
+// Tenant semeado: por omissão o do piloto. Novas empresas são criadas pela
+// Function `provision-company`, não por este script.
+const TEAM_ID = process.env.TENANT_ID?.trim() || 'kima-demo';
+const TEAM_NAME = process.env.TENANT_NAME?.trim() || 'Kima RH (Demo)';
 const MEDIA_BUCKET_ID = 'media';
-const TENANT_DOC_ID = 'tenant-kima-demo';
+const TENANT_DOC_ID = `tenant-${TEAM_ID}`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -656,6 +659,8 @@ async function ensureEnumElements(collectionId, attribute) {
     body: JSON.stringify({
       elements: [...existing, ...missing],
       required: attribute.required,
+      // O Appwrite 2.8+ exige `default` no PATCH de enums (null = sem default).
+      default: current.default ?? null,
     }),
   });
   console.log(`  ↻ attribute ${collectionId}.${attribute.key} (novos valores: ${missing.join(', ')})`);
@@ -675,28 +680,50 @@ async function ensureIndex(collectionId, index) {
 
 async function ensureMediaBucket() {
   console.log('\n▸ Bucket de imagens');
+
+  const mediaPermissions = [
+    'read("any")',
+    // As empresas novas não pertencem à equipa do piloto: o upload tem de
+    // estar aberto a qualquer conta autenticada.
+    'create("users")',
+    `update("team:${TEAM_ID}")`,
+    `delete("team:${TEAM_ID}")`,
+  ];
+
+  const settings = {
+    name: 'Media (logótipos e fotos)',
+    permissions: mediaPermissions,
+    fileSecurity: false,
+    enabled: true,
+    maximumFileSize: 5 * 1024 * 1024,
+    allowedFileExtensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+    compression: 'none',
+    encryption: false,
+    antivirus: false,
+  };
+
+  // PUT primeiro: o bucket pode já existir e criar consome quota do plano.
+  // (A API de Storage usa PUT para atualizar buckets, não PATCH.)
+  try {
+    await api(`/storage/buckets/${MEDIA_BUCKET_ID}`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+    console.log('  ↻ bucket atualizado');
+    return;
+  } catch (error) {
+    if (error.status !== 404) {
+      console.warn(`  ⚠ não foi possível atualizar o bucket: ${error?.message ?? error}`);
+      if (error.status === 403) return;
+      throw error;
+    }
+  }
+
   await createOrIgnore(
     () =>
       api('/storage/buckets', {
         method: 'POST',
-        body: JSON.stringify({
-          bucketId: MEDIA_BUCKET_ID,
-          name: 'Media (logótipos e fotos)',
-          // Leitura pública: as imagens aparecem no app sem sessão extra.
-          permissions: [
-            'read("any")',
-            `create("team:${TEAM_ID}")`,
-            `update("team:${TEAM_ID}")`,
-            `delete("team:${TEAM_ID}")`,
-          ],
-          fileSecurity: false,
-          enabled: true,
-          maximumFileSize: 5 * 1024 * 1024,
-          allowedFileExtensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'],
-          compression: 'none',
-          encryption: false,
-          antivirus: false,
-        }),
+        body: JSON.stringify({ bucketId: MEDIA_BUCKET_ID, ...settings }),
       }),
     `bucket ${MEDIA_BUCKET_ID}`
   );
@@ -705,7 +732,7 @@ async function ensureMediaBucket() {
 async function ensureTeam() {
   console.log('\n▸ Equipa (tenant)');
   await createOrIgnore(
-    () => api('/teams', { method: 'POST', body: JSON.stringify({ teamId: TEAM_ID, name: 'Kima RH (Demo)' }) }),
+    () => api('/teams', { method: 'POST', body: JSON.stringify({ teamId: TEAM_ID, name: TEAM_NAME }) }),
     `team ${TEAM_ID}`
   );
 }
@@ -812,6 +839,49 @@ async function seed() {
   }
 }
 
+/**
+ * Contas criadas antes da migração: associa a conta do piloto à equipa e grava
+ * `prefs.tenantId`. Opcional — só corre com `OWNER_EMAIL` definido no .env.
+ */
+async function ensurePilotAccount() {
+  const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  console.log('\n▸ Conta do piloto');
+
+  if (!email) {
+    console.log('  (defina OWNER_EMAIL no .env para associar automaticamente)');
+    return;
+  }
+
+  // `/users?search=` pode expirar em bases grandes; pagina e compara o e-mail.
+  let user = null;
+  for (let offset = 0; offset < 1000 && !user; offset += 100) {
+    const page = await api(`/users?limit=100&offset=${offset}`);
+    const users = page.users ?? [];
+    user = users.find((item) => String(item.email || '').toLowerCase() === email) ?? null;
+    if (users.length < 100) break;
+  }
+
+  if (!user) {
+    console.log(`  ⚠ nenhuma conta com ${email} neste projeto`);
+    return;
+  }
+
+  await createOrIgnore(
+    () =>
+      api(`/teams/${TEAM_ID}/memberships`, {
+        method: 'POST',
+        body: JSON.stringify({ roles: ['owner'], email: user.email, userId: user.$id }),
+      }),
+    `membership ${email}`
+  );
+
+  await api(`/users/${user.$id}/prefs`, {
+    method: 'PATCH',
+    body: JSON.stringify({ prefs: { ...(user.prefs ?? {}), tenantId: TEAM_ID } }),
+  });
+  console.log(`  ✓ ${email} associada ao tenant ${TEAM_ID}`);
+}
+
 async function main() {
   console.log(`Appwrite: ${ENDPOINT} · projeto ${PROJECT}`);
 
@@ -865,6 +935,7 @@ async function main() {
   }
 
   await seed();
+  await ensurePilotAccount();
 
   console.log('\n✅ Base de dados pronta.');
   console.log(`   databaseId : ${DB_ID}`);

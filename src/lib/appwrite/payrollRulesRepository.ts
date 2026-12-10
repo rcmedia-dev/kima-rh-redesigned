@@ -1,13 +1,13 @@
 import { AppwriteException } from 'appwrite';
 import type { PayrollRulesConfig } from '../payroll/types';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 const COLLECTION = 'payroll_rules';
-const DOCUMENT_ID = TENANT;
+const DOCUMENT_ID = () => getRemoteTenant();
 
 const nowIso = () => new Date().toISOString();
 
@@ -36,7 +36,7 @@ function parseRules(raw: unknown): PayrollRulesConfig | null {
 /** Carrega as regras salariais partilhadas, ou null se ainda não existirem. */
 export async function loadRemotePayrollRules(): Promise<PayrollRulesConfig | null> {
   try {
-    const doc = await databases.getDocument(DB, COLLECTION, DOCUMENT_ID);
+    const doc = await databases.getDocument(DB, COLLECTION, DOCUMENT_ID());
     return parseRules((doc as unknown as Record<string, unknown>).data);
   } catch (error) {
     if (error instanceof AppwriteException && error.code >= 500) throw error;
@@ -47,7 +47,7 @@ export async function loadRemotePayrollRules(): Promise<PayrollRulesConfig | nul
 /** Publica as regras salariais (cria o documento se faltar). */
 export async function pushPayrollRules(config: PayrollRulesConfig): Promise<void> {
   const data = {
-    tenantId: TENANT,
+    tenantId: getRemoteTenant(),
     data: JSON.stringify(config),
     version: 1,
     clientUpdatedAt: nowIso(),
@@ -57,9 +57,9 @@ export async function pushPayrollRules(config: PayrollRulesConfig): Promise<void
   const permissions = await buildDocumentPermissions();
 
   try {
-    await databases.updateDocument(DB, COLLECTION, DOCUMENT_ID, data, permissions);
+    await databases.updateDocument(DB, COLLECTION, DOCUMENT_ID(), data, permissions);
   } catch (error) {
     if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, COLLECTION, DOCUMENT_ID, data, permissions);
+    await databases.createDocument(DB, COLLECTION, DOCUMENT_ID(), data, permissions);
   }
 }

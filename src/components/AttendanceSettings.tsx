@@ -16,7 +16,7 @@ import {
   attendanceQrText,
   createAttendanceQrPayload,
 } from '../lib/attendancePoint';
-import { APPWRITE_TENANT_ID } from '../lib/appwrite/client';
+import { getRemoteTenant } from '../lib/appwrite/tenantContext';
 import { useHr } from '../store/hr';
 import { cn } from '../lib/utils';
 import {
@@ -113,7 +113,7 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
   const payload = useMemo(
     () =>
       createAttendanceQrPayload({
-        tenantId: APPWRITE_TENANT_ID,
+        tenantId: getRemoteTenant(),
         validitySeconds: savedValidity,
         now: issuedAt,
       }),

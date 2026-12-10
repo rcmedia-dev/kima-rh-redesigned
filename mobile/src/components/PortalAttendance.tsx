@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { weekdayLabel } from '../lib/dates';
 import { cn } from '../lib/utils';
 import { parseAttendanceQr } from '../lib/attendanceQr';
-import { TENANT_ID } from '../lib/appwrite/client';
+import { getTenantId } from '../lib/appwrite/tenantContext';
 import type { PortalData } from './portalTypes';
 import { IconTile, MdIcon, PageHead, PortalBadge, SectionHead } from './portalUi';
 import { QrScanner } from './QrScanner';
@@ -40,7 +40,7 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
       : 'Ler QR e registar entrada';
 
   const handleScan = (text: string) => {
-    const result = parseAttendanceQr(text, TENANT_ID);
+    const result = parseAttendanceQr(text, getTenantId());
     setScannerOpen(false);
 
     if (!result.ok) {

@@ -2,6 +2,7 @@ import { AppwriteException, ID } from 'appwrite';
 import type { Models } from 'appwrite';
 import { account } from './client';
 import { resetPermissionCache } from './permissions';
+import { provisionCompany } from './provisioning';
 
 export type AppwriteUser = Models.User<Models.Preferences>;
 
@@ -83,6 +84,17 @@ export async function signUpWithAppwrite(
     console.warn('[Kima RH] não foi possível guardar os dados da empresa no Appwrite.', error);
   }
 
+  // Cria a equipa (tenant) da empresa e liga a conta a ela. Se falhar, a conta
+  // fica criada sem empresa e o login seguinte volta a tentar (a função é
+  // idempotente); não escondemos o problema do utilizador.
+  await provisionCompany({
+    companyName: company.name,
+    nif: company.nif,
+    companyEmail: company.email,
+    responsibleName: company.responsibleName,
+  });
+
+  resetPermissionCache();
   return account.get();
 }
 

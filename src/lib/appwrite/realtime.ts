@@ -2,6 +2,7 @@ import { Realtime } from 'appwrite';
 import type { RealtimeResponseEvent, RealtimeSubscription } from 'appwrite';
 import { getDeviceId } from '../device';
 import { APPWRITE_DATABASE_ID, appwriteClient } from './client';
+import { getRemoteTenant } from './tenantContext';
 
 /**
  * Subscrição realtime (WebSocket) das coleções Appwrite partilhadas com o
@@ -72,7 +73,12 @@ export function subscribeToCollection(
       if (!action) return;
       if (closed) return;
 
-      handler({ action, payload: response.payload ?? {} });
+      const payload = response.payload ?? {};
+      // O canal é por coleção; cada empresa só reage aos seus documentos.
+      const payloadTenant = typeof payload.tenantId === 'string' ? payload.tenantId : '';
+      if (payloadTenant && payloadTenant !== getRemoteTenant()) return;
+
+      handler({ action, payload });
     })
     .then((created) => {
       if (closed) {

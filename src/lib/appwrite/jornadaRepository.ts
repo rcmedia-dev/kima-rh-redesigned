@@ -7,11 +7,11 @@ import type {
   ShiftAssignment,
 } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 
 const nowIso = () => new Date().toISOString();
 const dateOnly = (value: unknown) => String(value ?? '').slice(0, 10);
@@ -148,7 +148,7 @@ const syncData = () => ({
 });
 
 const attendanceData = (record: AttendanceRecord) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   employeeId: record.employeeId,
   employee: record.employee,
   department: record.department,
@@ -161,7 +161,7 @@ const attendanceData = (record: AttendanceRecord) => ({
 });
 
 const leaveData = (request: LeaveRequest) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   employeeId: request.employeeId,
   employee: request.employee,
   department: request.department,
@@ -179,7 +179,7 @@ const leaveData = (request: LeaveRequest) => ({
 });
 
 const shiftData = (shift: Shift) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   name: shift.name,
   shift: shift.shift,
   days: shift.days,
@@ -196,7 +196,7 @@ const shiftData = (shift: Shift) => ({
 });
 
 const assignmentData = (assignment: ShiftAssignment) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   shiftId: assignment.shiftId,
   employeeId: assignment.employeeId,
   date: assignment.date,
@@ -204,7 +204,7 @@ const assignmentData = (assignment: ShiftAssignment) => ({
 });
 
 const eventData = (event: CalendarEvent) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   title: event.title,
   type: event.type,
   date: event.date,
@@ -225,7 +225,7 @@ const isNotFound = (error: unknown) =>
 async function listCollection(collection: JornadaCollection): Promise<RemoteDocument[]> {
   try {
     const response = await databases.listDocuments(DB, collection, [
-      Query.equal('tenantId', TENANT),
+      Query.equal('tenantId', getRemoteTenant()),
       Query.limit(500),
     ]);
     return response.documents as unknown as RemoteDocument[];

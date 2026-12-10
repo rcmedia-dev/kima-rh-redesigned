@@ -58,6 +58,27 @@ export function clearActiveTenant(): void {
   setActiveTenant(null);
 }
 
+/**
+ * Copia o snapshot do tenant antigo (derivado do e-mail) para o tenant novo
+ * (equipa Appwrite), na primeira sessão após a migração. Não apaga o original.
+ */
+export function migrateSnapshotTenant(email: string, tenantId: string): void {
+  if (typeof window === 'undefined') return;
+
+  try {
+    const from = snapshotKeyFor(tenantIdForEmail(email));
+    const to = snapshotKeyFor(tenantId);
+    if (from === to) return;
+
+    const previous = window.localStorage.getItem(from);
+    if (previous && !window.localStorage.getItem(to)) {
+      window.localStorage.setItem(to, previous);
+    }
+  } catch {
+    // Sem localStorage não há nada a migrar.
+  }
+}
+
 /** Empresa ativa; no modo de demonstração usa o tenant `demo`. */
 export function getActiveTenant(): string {
   if (activeTenant) return activeTenant;

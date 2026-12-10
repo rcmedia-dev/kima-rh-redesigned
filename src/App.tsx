@@ -20,7 +20,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { HrProvider } from './store/hr';
 import { NotificationProvider } from './lib/notifications';
 import { useHashTab } from './lib/router';
-import { clearActiveTenant, setActiveTenant } from './lib/tenant';
+import { clearActiveTenant, migrateSnapshotTenant, setActiveTenant } from './lib/tenant';
+import { setRemoteTenant } from './lib/appwrite/tenantContext';
 import {
   checkForUpdate,
   installUpdate,
@@ -97,8 +98,11 @@ function App() {
       .then((session) => {
         if (cancelled) return;
         if (session) {
+          migrateSnapshotTenant(session.email, session.tenantId);
+          setRemoteTenant(session.tenantId);
           setActiveTenant(session.tenantId);
         } else {
+          setRemoteTenant(null);
           clearActiveTenant();
         }
         setUser(session);
@@ -144,6 +148,8 @@ function App() {
   }, [user]);
 
   const enterApp = (session: AuthSession) => {
+    migrateSnapshotTenant(session.email, session.tenantId);
+    setRemoteTenant(session.tenantId);
     setActiveTenant(session.tenantId);
     setUser(session);
     setAuthEmail(session.email);
@@ -173,6 +179,7 @@ function App() {
 
   const handleLogout = async () => {
     await signOut();
+    setRemoteTenant(null);
     clearActiveTenant();
     setUser(null);
     setAuthView('login');

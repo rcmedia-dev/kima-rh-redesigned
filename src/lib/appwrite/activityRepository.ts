@@ -1,11 +1,11 @@
 import { AppwriteException, Query } from 'appwrite';
 import type { ActivityEntry } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 const COLLECTION = 'activity';
 /** Quantos registos mais recentes são carregados do servidor. */
 export const ACTIVITY_LIMIT = 500;
@@ -37,7 +37,7 @@ const toActivity = (doc: RemoteDocument): ActivityEntry => ({
 });
 
 const activityData = (entry: ActivityEntry) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   at: entry.at || nowIso(),
   actor: entry.actor,
   message: entry.message,
@@ -51,7 +51,7 @@ const activityData = (entry: ActivityEntry) => ({
 /** Registos mais recentes do servidor. */
 export async function loadRemoteActivity(): Promise<ActivityEntry[]> {
   const response = await databases.listDocuments(DB, COLLECTION, [
-    Query.equal('tenantId', TENANT),
+    Query.equal('tenantId', getRemoteTenant()),
     Query.orderDesc('at'),
     Query.limit(ACTIVITY_LIMIT),
   ]);

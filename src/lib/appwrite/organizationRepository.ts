@@ -2,11 +2,11 @@ import { AppwriteException, Query } from 'appwrite';
 import { DEFAULT_SETTINGS } from '../../mockData';
 import type { CompanySettings, Department, Role } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 const SETTINGS_COLLECTION = 'company_settings';
 
 const nowIso = () => new Date().toISOString();
@@ -49,7 +49,7 @@ const toRole = (doc: RemoteDocument): Role => ({
 });
 
 const departmentData = (department: Department) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   name: department.name,
   manager: department.manager,
   budget: department.budget,
@@ -62,7 +62,7 @@ const departmentData = (department: Department) => ({
 });
 
 const roleData = (role: Role) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   name: role.name,
   department: role.department,
   level: role.level,
@@ -99,7 +99,7 @@ async function listCollection<T>(
 ): Promise<T[]> {
   try {
     const response = await databases.listDocuments(DB, collection, [
-      Query.equal('tenantId', TENANT),
+      Query.equal('tenantId', getRemoteTenant()),
       Query.orderAsc('clientUpdatedAt'),
       Query.limit(500),
     ]);
@@ -172,7 +172,7 @@ export async function loadRemoteOrganization(): Promise<RemoteOrganization> {
     const doc = (await databases.getDocument(
       DB,
       SETTINGS_COLLECTION,
-      TENANT
+      getRemoteTenant()
     )) as unknown as RemoteDocument | null;
     settings = parseSettingsJson(doc?.data);
   } catch (error) {
@@ -212,7 +212,7 @@ export async function softDeleteOrganization(
 /** Publica as configurações da empresa (cria o documento se faltar). */
 export async function pushCompanySettings(settings: CompanySettings): Promise<void> {
   const data = {
-    tenantId: TENANT,
+    tenantId: getRemoteTenant(),
     data: JSON.stringify(settings),
     version: 1,
     clientUpdatedAt: nowIso(),
@@ -222,9 +222,9 @@ export async function pushCompanySettings(settings: CompanySettings): Promise<vo
   const permissions = await buildDocumentPermissions();
 
   try {
-    await databases.updateDocument(DB, SETTINGS_COLLECTION, TENANT, data, permissions);
+    await databases.updateDocument(DB, SETTINGS_COLLECTION, getRemoteTenant(), data, permissions);
   } catch (error) {
     if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, SETTINGS_COLLECTION, TENANT, data, permissions);
+    await databases.createDocument(DB, SETTINGS_COLLECTION, getRemoteTenant(), data, permissions);
   }
 }

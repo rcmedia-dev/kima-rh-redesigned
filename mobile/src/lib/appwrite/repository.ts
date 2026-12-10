@@ -12,14 +12,15 @@ import type {
   ShiftAssignment,
 } from '../types';
 import { DEFAULT_ATTENDANCE_POINT_SETTINGS } from '../types';
-import { DATABASE_ID, TENANT_ID, databases } from './client';
+import { DATABASE_ID, databases } from './client';
+import { getTenantId } from './tenantContext';
 
 const DB = DATABASE_ID;
 
-const documentPermissions = [
-  Permission.read(Role.team(TENANT_ID)),
-  Permission.update(Role.team(TENANT_ID)),
-  Permission.delete(Role.team(TENANT_ID)),
+const documentPermissions = () => [
+  Permission.read(Role.team(getTenantId())),
+  Permission.update(Role.team(getTenantId())),
+  Permission.delete(Role.team(getTenantId())),
 ];
 
 type RemoteDocument = Record<string, unknown> & { $id: string; $updatedAt?: string };
@@ -217,7 +218,7 @@ export const toShiftAssignment = (doc: RemoteDocument): ShiftAssignment => ({
   date: dateOnly(doc.date),
 });
 
-const tenantQueries = () => [Query.equal('tenantId', TENANT_ID)];
+const tenantQueries = () => [Query.equal('tenantId', getTenantId())];
 
 export interface CompanyBranding {
   name: string;
@@ -230,7 +231,7 @@ export async function getCompanyBranding(): Promise<CompanyBranding> {
     const doc = (await databases.getDocument(
       DB,
       'tenants',
-      `tenant-${TENANT_ID}`
+      `tenant-${getTenantId()}`
     )) as unknown as RemoteDocument;
 
     return { name: str(doc.name, 'Kima RH'), logoUrl: str(doc.logoUrl) };
@@ -310,13 +311,13 @@ export async function createAttendance(draft: AttendanceDraft): Promise<Attendan
     'attendance_records',
     ID.unique(),
     {
-      tenantId: TENANT_ID,
+      tenantId: getTenantId(),
       ...draft,
       version: 1,
       clientUpdatedAt: nowIso(),
       originDevice: 'mobile',
     },
-    documentPermissions
+    documentPermissions()
   );
 
   return toAttendance(doc as unknown as RemoteDocument);
@@ -373,13 +374,13 @@ export async function createLeave(draft: LeaveDraft): Promise<LeaveRequest> {
     'leave_requests',
     ID.unique(),
     {
-      tenantId: TENANT_ID,
+      tenantId: getTenantId(),
       ...draft,
       version: 1,
       clientUpdatedAt: nowIso(),
       originDevice: 'mobile',
     },
-    documentPermissions
+    documentPermissions()
   );
 
   return toLeave(doc as unknown as RemoteDocument);

@@ -237,6 +237,27 @@ export default async ({ req, res, log, error }) => {
     );
   }
 
+  // O tenant fica na conta: é o valor que o app mobile usa em todas as
+  // queries. Sem ele, o colaborador cairia no tenant por omissão do build.
+  try {
+    await users.updatePrefs({
+      userId: user.$id,
+      prefs: { ...(user.prefs || {}), tenantId: invite.tenantId },
+    });
+  } catch (prefsError) {
+    error(`Falha ao gravar o tenant nas preferências: ${prefsError.message}`);
+    await teams
+      .deleteMembership({ teamId: invite.tenantId, membershipId: membership.$id })
+      .catch(() => undefined);
+    await users.delete({ userId: user.$id }).catch(() => undefined);
+    return jsonError(
+      res,
+      500,
+      'prefs_failed',
+      'Não foi possível associar a conta à empresa. Contacte o RH.'
+    );
+  }
+
   const acceptedAt = nowIso();
 
   try {

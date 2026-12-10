@@ -1,5 +1,6 @@
 import { AppwriteException } from 'appwrite';
-import { APPWRITE_DATABASE_ID, APPWRITE_TENANT_ID, databases } from './client';
+import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getRemoteTenant } from './tenantContext';
 import { buildDocumentPermissions } from './permissions';
 
 /**
@@ -11,7 +12,6 @@ import { buildDocumentPermissions } from './permissions';
  */
 
 const DB = APPWRITE_DATABASE_ID;
-const TENANT = APPWRITE_TENANT_ID;
 const COLLECTION = 'attendance_settings';
 
 const remoteEnabled = Boolean(
@@ -26,7 +26,7 @@ export interface AttendancePointSettings {
 }
 
 const dataFor = (settings: AttendancePointSettings) => ({
-  tenantId: TENANT,
+  tenantId: getRemoteTenant(),
   method: settings.method,
   qrValiditySeconds: Math.max(15, settings.qrValiditySeconds),
   autoDeductions: settings.autoDeductions,
@@ -48,9 +48,9 @@ export async function pushAttendancePointSettings(
   const data = dataFor(settings);
 
   try {
-    await databases.updateDocument(DB, COLLECTION, TENANT, data, await buildDocumentPermissions());
+    await databases.updateDocument(DB, COLLECTION, getRemoteTenant(), data, await buildDocumentPermissions());
   } catch (error) {
     if (!isMissing(error)) throw error;
-    await databases.createDocument(DB, COLLECTION, TENANT, data, await buildDocumentPermissions());
+    await databases.createDocument(DB, COLLECTION, getRemoteTenant(), data, await buildDocumentPermissions());
   }
 }

@@ -1,5 +1,6 @@
 import { Permission, Role } from 'appwrite';
-import { account, APPWRITE_TENANT_ID, teams } from './client';
+import { account, teams } from './client';
+import { getRemoteTenant } from './tenantContext';
 
 /**
  * Permissões dos documentos partilhados.
@@ -14,14 +15,19 @@ import { account, APPWRITE_TENANT_ID, teams } from './client';
  *   qualquer dispositivo onde inicie sessão);
  * - as permissões da equipa só são incluídas quando a conta é realmente membro
  *   (necessárias para o app do colaborador ler os dados partilhados).
+ *
+ * O cache é por tenant: ao mudar de empresa (login/logout) é recarregado.
  */
 
 let cachedUserId: string | null | undefined;
 let cachedIsTeamMember: boolean | undefined;
+let cachedTenantId: string | null = null;
 let inFlight: Promise<void> | null = null;
 
 async function loadIdentity(): Promise<void> {
-  if (cachedUserId !== undefined && cachedIsTeamMember !== undefined) return;
+  const tenantId = getRemoteTenant();
+  cachedTenantId = tenantId;
+  cachedIsTeamMember = undefined;
 
   try {
     const user = await account.get();
@@ -32,14 +38,19 @@ async function loadIdentity(): Promise<void> {
 
   try {
     const list = await teams.list();
-    cachedIsTeamMember = list.teams.some((team) => team.$id === APPWRITE_TENANT_ID);
+    cachedIsTeamMember = Boolean(tenantId) && list.teams.some((team) => team.$id === tenantId);
   } catch {
     cachedIsTeamMember = false;
   }
 }
 
+const isFresh = () =>
+  cachedTenantId === getRemoteTenant() &&
+  cachedUserId !== undefined &&
+  cachedIsTeamMember !== undefined;
+
 async function ensureIdentity(): Promise<void> {
-  if (cachedUserId !== undefined && cachedIsTeamMember !== undefined) return;
+  if (isFresh()) return;
   if (!inFlight) {
     inFlight = loadIdentity().finally(() => {
       inFlight = null;
@@ -52,6 +63,7 @@ async function ensureIdentity(): Promise<void> {
 export function resetPermissionCache(): void {
   cachedUserId = undefined;
   cachedIsTeamMember = undefined;
+  cachedTenantId = null;
   inFlight = null;
 }
 
@@ -69,11 +81,12 @@ export async function buildDocumentPermissions(): Promise<string[]> {
     );
   }
 
-  if (cachedIsTeamMember) {
+  const tenantId = getRemoteTenant();
+  if (cachedIsTeamMember && tenantId) {
     permissions.push(
-      Permission.read(Role.team(APPWRITE_TENANT_ID)),
-      Permission.update(Role.team(APPWRITE_TENANT_ID)),
-      Permission.delete(Role.team(APPWRITE_TENANT_ID))
+      Permission.read(Role.team(tenantId)),
+      Permission.update(Role.team(tenantId)),
+      Permission.delete(Role.team(tenantId))
     );
   }
 

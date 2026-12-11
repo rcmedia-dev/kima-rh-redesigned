@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kima RH — Autenticação (split screen)</title>
+<style>
+  :root {
+    --ds-canvas: #f4f5f9;
+    --ds-surface: #ffffff;
+    --ds-surface-muted: #fbfcfe;
+    --ds-line: #e6e8ef;
+    --ds-line-soft: #f2f4f9;
+    --ds-line-strong: #d7dce6;
+    --ds-ink: #0f172a;
+    --ds-body: #334155;
+    --ds-muted: #64748b;
+    --ds-subtle: #94a3b8;
+    --ds-faint: #a3aec0;
+    --ds-brand: #7c3aed;
+    --ds-brand-strong: #6d28d9;
+    --ds-brand-ink: #5b21b6;
+    --ds-brand-soft: #f5f3ff;
+    --ds-brand-tint: #ede9fe;
+    --ds-success: #10b981;
+    --ds-success-ink: #047857;
+    --ds-success-soft: #ecfdf5;
+    --ds-info: #3b82f6;
+    --ds-info-ink: #1d4ed8;
+    --ds-info-soft: #eff6ff;
+    --ds-warning: #f59e0b;
+    --ds-warning-ink: #b45309;
+    --ds-warning-soft: #fffbeb;
+    --ds-danger: #f43f5e;
+    --ds-danger-ink: #be123c;
+    --ds-danger-soft: #fff1f2;
+    --ds-ring: rgba(124, 58, 237, 0.14);
+    --ds-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -32px rgba(15, 23, 42, 0.35);
+    --splash-bg: #efecfd;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13.5px; line-height: 1.5; color: var(--ds-body);
+    background: var(--ds-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .ic { width: 18px; height: 18px; flex: none; }
+
+  .screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  @media (min-width: 1024px) {
+    .screen { grid-template-columns: 1.02fr 1fr; height: 100vh; overflow: hidden; }
+    .pane { overflow-y: auto; }
+  }
+
+  /* ---------- Painel visual (imagem) ---------- */
+  .visual {
+    position: relative; display: none; overflow: hidden;
+    isolation: isolate;
+    background:
+      radial-gradient(900px 620px at 18% -6%, #f7f4ff, transparent 62%),
+      linear-gradient(160deg, #ece7fd 0%, #f3efff 100%);
+  }
+  @media (min-width: 1024px) {
+    .visual {
+      display: flex; align-items: center; justify-content: center;
+      padding: 32px;
+    }
+  }
+  .visual-stage {
+    width: 100%; height: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .visual__img {
+    display: block;
+    width: auto; height: auto;
+    max-width: 100%; max-height: 100%;
+    object-fit: contain; object-position: center;
+    user-select: none;
+  }
+  .visual::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    box-shadow: inset 0 0 120px rgba(76, 29, 149, 0.06);
+  }
+
+  /* ---------- Formulário ---------- */
+  .pane {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 22px;
+    background: var(--ds-surface);
+  }
+  .pane::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(640px 320px at 100% -8%, rgba(124, 58, 237, 0.06), transparent 68%),
+      radial-gradient(420px 280px at -10% 108%, rgba(99, 102, 241, 0.05), transparent 66%);
+  }
+  @media (min-width: 640px) { .pane { padding: 40px 32px; } }
+  @media (min-width: 1024px) { .pane { padding: 40px 56px; } }
+
+  .pane-inner { position: relative; width: 100%; max-width: 400px; }
+
+  .mobile-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; }
+  @media (min-width: 1024px) { .mobile-brand { display: none; } }
+  .mobile-brand .mark {
+    width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 800; font-size: 14px;
+  }
+  .mobile-brand .name { font-size: 16px; font-weight: 700; color: var(--ds-ink); line-height: 1.2; }
+  .mobile-brand .tag { font-size: 11.5px; color: var(--ds-muted); }
+
+  .view { display: none; animation: fade 220ms ease; }
+  .view.is-active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .view h1 {
+    margin: 0; font-size: 25px; line-height: 1.15; font-weight: 700;
+    letter-spacing: -0.02em; color: var(--ds-ink);
+  }
+  .view .sub { margin: 6px 0 0; font-size: 13.5px; color: var(--ds-muted); }
+
+  /* Stepper (signup) */
+  .stepper { display: flex; align-items: center; gap: 8px; margin: 24px 0 0; }
+  .stepper .step { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .stepper .node {
+    width: 26px; height: 26px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11.5px; font-weight: 700;
+    border: 1px solid var(--ds-line-strong); color: var(--ds-subtle); background: var(--ds-surface);
+  }
+  .stepper .label { font-size: 11.5px; font-weight: 600; color: var(--ds-subtle); white-space: nowrap; }
+  .stepper .bar { flex: 1; height: 2px; border-radius: 2px; background: var(--ds-line); min-width: 10px; }
+  .stepper .step.is-active .node {
+    border-color: transparent; color: #fff;
+    background: linear-gradient(140deg, var(--ds-brand), var(--ds-brand-strong));
+    box-shadow: 0 6px 14px -8px var(--ds-brand);
+  }
+  .stepper .step.is-active .label { color: var(--ds-brand-ink); }
+
+  /* Campos */
+  .form { margin-top: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--ds-body); }
+  .control { position: relative; }
+  .control .lead-ic {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--ds-subtle); pointer-events: none; display: flex;
+  }
+  .control .lead-ic .ic { width: 16px; height: 16px; }
+  .control input {
+    width: 100%; height: 44px; border-radius: 9px;
+    border: 1px solid var(--ds-line-strong); background: var(--ds-surface);
+    color: var(--ds-ink); padding: 0 14px 0 42px; outline: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .control input::placeholder { color: var(--ds-faint); }
+  .control input:focus { border-color: var(--ds-brand); box-shadow: 0 0 0 3px var(--ds-ring); }
+  .control .trail {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--ds-subtle); font-size: 11px; font-weight: 700;
+  }
+  .control .trail.ok { color: var(--ds-success-ink); }
+  .hint { font-size: 11.5px; color: var(--ds-subtle); }
+
+  .link-inline {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--ds-brand-ink); font-size: 11.5px; font-weight: 600;
+  }
+  .link-inline:hover { text-decoration: underline; }
+
+  /* Botões */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 9px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 600; transition: 140ms ease; text-decoration: none;
+  }
+  .btn .ic { width: 16px; height: 16px; }
+  .btn-primary {
+    color: #fff; background: linear-gradient(135deg, var(--ds-brand), var(--ds-brand-strong));
+    box-shadow: 0 8px 18px -12px var(--ds-brand);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-primary:active { filter: brightness(0.96); }
+  .btn-block { width: 100%; }
+
+  .divider { display: flex; align-items: center; gap: 12px; margin: 2px 0; color: var(--ds-subtle); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--ds-line); }
+
+  .footer-link { margin-top: 24px; font-size: 12.5px; color: var(--ds-muted); }
+  .footer-link button {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--ds-brand-ink); font-weight: 600;
+  }
+  .footer-link button:hover { text-decoration: underline; }
+
+  .note { margin-top: 22px; font-size: 11.5px; color: var(--ds-subtle); line-height: 1.55; }
+  .note a { color: var(--ds-brand-ink); font-weight: 600; text-decoration: none; }
+  .note a:hover { text-decoration: underline; }
+
+  /* Controle de pré-visualização (fora do design final) */
+  .preview-switch {
+    position: fixed; z-index: 50; right: 18px; bottom: 18px;
+    display: flex; align-items: center; gap: 4px; padding: 5px;
+    border-radius: 999px; background: rgba(15, 23, 42, 0.92);
+    box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(8px);
+  }
+  .preview-switch span {
+    font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45); padding: 0 6px;
+  }
+  .preview-switch button {
+    border: 0; background: transparent; color: rgba(255, 255, 255, 0.72);
+    font-size: 11.5px; font-weight: 600; padding: 7px 13px; border-radius: 999px;
+    transition: 140ms ease;
+  }
+  .preview-switch button.on { background: #fff; color: #1e1b4b; }
+  .preview-switch button:not(.on):hover { color: #fff; }
+
+  @media (max-width: 1023px) {
+    .preview-switch { right: 50%; transform: translateX(50%); }
+  }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <!-- Painel com a imagem -->
+    <aside class="visual">
+      <div class="visual-stage">
+        <img class="visual__img" src="./splash-and-sidepanel-image.png" alt="Ilustração de equipas e gestão de recursos humanos" />
+      </div>
+    </aside>
+
+    <!-- Formulário -->
+    <main class="pane">
+      <div class="pane-inner">
+        <div class="mobile-brand">
+          <div class="mark">RH</div>
+          <div><div class="name">Kima RH</div><div class="tag">Recursos Humanos</div></div>
+        </div>
+
+        <!-- LOGIN -->
+        <section class="view is-active" id="view-login">
+          <h1>Bem-vindo de volta</h1>
+          <p class="sub">Inicie sessão com o e-mail da empresa para acessar o painel de recursos humanos.</p>
+
+          <form class="form" onsubmit="return false">
+            <div class="field">
+              <label for="login-email">E-mail da empresa</label>
+              <div class="control">
+                <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+                <input id="login-email" type="email" autocomplete="email" placeholder="geral@empresa.ao" />
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label for="login-pass">Palavra-passe</label>
+                <button type="button" class="link-inline">Esqueceu-se?</button>
+              </div>
+              <div class="control">
+                <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">
+              Entrar
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </form>
+
+          <p class="footer-link">Ainda não tem conta? <button type="button" data-goto="signup">Criar conta</button></p>
+
+          <p class="note">Cada empresa tem os seus próprios dados: funcionários, folha e histórico não são partilhados com outras contas.</p>
+        </section>
+
+        <!-- SIGNUP (passo NIF) -->
+        <section class="view" id="view-signup">
+          <h1>Criar conta da empresa</h1>
+          <p class="sub">Comece por indicar o NIF da sua empresa. Vamos validá-lo junto da AGT.</p>
+
+          <div class="stepper">
+            <div class="step is-active"><div class="node">1</div><div class="label">NIF</div></div>
+            <div class="bar"></div>
+            <div class="step"><div class="node">2</div><div class="label">Confirmação</div></div>
+            <div class="bar"></div>
+            <div class="step"><div class="node">3</div><div class="label">Acesso</div></div>
+          </div>
+
+          <form class="form" onsubmit="return false">
+            <div class="field">
+              <div class="field-head">
+                <label for="signup-nif">NIF da empresa</label>
+                <span class="trail" id="nifCount">0/10</span>
+              </div>
+              <div class="control">
+                <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/></svg></span>
+                <input id="signup-nif" inputmode="numeric" autocomplete="off" placeholder="5000000000" maxlength="10" />
+              </div>
+              <p class="hint">Empresas têm um NIF com 10 dígitos, começado por 5. Sem espaços nem pontos.</p>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              Validar NIF
+            </button>
+          </form>
+
+          <p class="footer-link">Já tem conta? <button type="button" data-goto="login">Iniciar sessão</button></p>
+
+          <p class="note">Os dados públicos da empresa são consultados junto da Agência Geral de Tributação (AGT). Apenas o NIF é usado nesta verificação.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Controle só do protótipo -->
+  <div class="preview-switch" aria-label="Pré-visualizar ecrã">
+    <span>Preview</span>
+    <button type="button" data-goto="login" class="on">Login</button>
+    <button type="button" data-goto="signup">Signup</button>
+  </div>
+
+<script>
+  const views = { login: document.getElementById('view-login'), signup: document.getElementById('view-signup') };
+
+  function showView(name) {
+    Object.entries(views).forEach(([key, el]) => el.classList.toggle('is-active', key === name));
+    document.querySelectorAll('[data-goto]').forEach((btn) => btn.classList.toggle('on', btn.dataset.goto === name));
+    const target = name === 'signup' ? document.getElementById('signup-nif') : document.getElementById('login-email');
+    if (target) target.focus();
+  }
+
+  document.querySelectorAll('[data-goto]').forEach((btn) => {
+    btn.addEventListener('click', () => showView(btn.dataset.goto));
+  });
+
+  const nif = document.getElementById('signup-nif');
+  const nifCount = document.getElementById('nifCount');
+  nif.addEventListener('input', () => {
+    const digits = nif.value.replace(/\D/g, '').slice(0, 10);
+    nif.value = digits;
+    nifCount.textContent = digits.length + '/10';
+    nifCount.classList.toggle('ok', /^5\d{9}$/.test(digits));
+  });
+
+  if (location.hash === '#signup') showView('signup');
+</script>
+</body>
+</html>

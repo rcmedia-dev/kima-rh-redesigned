@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kima RH — Protótipo 10% funcional</title>
+<style>
+  :root{
+    --canvas:#f4f5f9; --surface:#fff; --muted-surface:#fbfcfe; --rail:#1e293b;
+    --line:#e6e8ef; --line-soft:#f2f4f9; --line-strong:#d7dce6;
+    --ink:#0f172a; --body:#334155; --muted:#64748b; --subtle:#94a3b8;
+    --brand:#7c3aed; --brand-strong:#6d28d9; --brand-ink:#5b21b6; --brand-soft:#f5f3ff; --brand-tint:#ede9fe;
+    --success:#10b981; --success-ink:#047857; --success-soft:#ecfdf5;
+    --info:#3b82f6; --info-ink:#1d4ed8; --info-soft:#eff6ff;
+    --warning:#f59e0b; --warning-ink:#b45309; --warning-soft:#fffbeb;
+    --danger:#f43f5e; --danger-ink:#be123c; --danger-soft:#fff1f2;
+    --radius:12px; --radius-sm:9px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--canvas); color:var(--body);
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:13.5px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;cursor:pointer}
+  input,select,textarea{font:inherit;color:var(--ink)}
+  h1,h2,h3,h4,p{margin:0}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  .app{display:flex;min-height:100vh}
+
+  /* ── Sidebar ─────────────────────────────────────────────── */
+  .rail{
+    width:248px;flex:none;background:var(--rail);color:#e2e8f0;
+    display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+  }
+  .brand{display:flex;gap:10px;align-items:center;padding:20px 18px 16px}
+  .brand .logo{
+    width:36px;height:36px;border-radius:9px;flex:none;
+    background:linear-gradient(135deg,#7c3aed,#6366f1);
+    display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;
+  }
+  .brand b{display:block;color:#fff;font-size:15px;letter-spacing:-.01em}
+  .brand span{display:block;font-size:11px;color:#94a3b8}
+  .nav{flex:1;overflow-y:auto;padding:0 10px 12px}
+  .nav-label{
+    font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:#7c8ba1;padding:14px 10px 6px;
+  }
+  .nav button{
+    display:flex;align-items:center;gap:10px;width:100%;
+    background:none;border:0;color:#cbd5e1;text-align:left;
+    padding:8px 10px;border-radius:9px;font-size:13px;margin-bottom:2px;
+  }
+  .nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nav button.active{background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;font-weight:600}
+  .nav button .ic{width:16px;height:16px;flex:none;opacity:.9}
+  .rail-foot{border-top:1px solid rgba(255,255,255,.09);padding:12px}
+  .role-switch{display:flex;background:rgba(255,255,255,.06);border-radius:9px;padding:3px;gap:3px}
+  .role-switch button{
+    flex:1;border:0;background:none;color:#94a3b8;border-radius:7px;
+    font-size:11.5px;padding:5px 4px;
+  }
+  .role-switch button.active{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+  .version{font-size:10.5px;color:#64748b;text-align:center;margin-top:9px}
+
+  /* ── Main / topbar ───────────────────────────────────────── */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:16px 26px;border-bottom:1px solid var(--line);background:var(--surface);
+    position:sticky;top:0;z-index:5;
+  }
+  .topbar h1{font-size:21px;font-weight:700;color:var(--ink);letter-spacing:-.02em;line-height:1.2}
+  .topbar .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;border-radius:999px;
+    padding:4px 10px;font-size:11.5px;font-weight:600;white-space:nowrap;
+  }
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .pill.demo{background:var(--warning-soft);color:var(--warning-ink)}
+  .pill.ok{background:var(--success-soft);color:var(--success-ink)}
+  .pill.brand{background:var(--brand-soft);color:var(--brand-ink)}
+  .avatar{
+    width:30px;height:30px;border-radius:50%;background:var(--brand-tint);color:var(--brand-ink);
+    display:grid;place-items:center;font-weight:700;font-size:11.5px;flex:none;
+  }
+  .content{padding:22px 26px 48px;max-width:1240px;width:100%;margin:0 auto}
+  .page{display:none}
+  .page.active{display:block;animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* ── Building blocks ─────────────────────────────────────── */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card + .card{margin-top:14px}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .card-head h3{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+  .card-head p{font-size:12px;color:var(--muted);margin-top:2px}
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g-32{grid-template-columns:1.55fr 1fr}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px}
+  .kpi .lbl{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .val{font-size:24px;font-weight:700;color:var(--ink);letter-spacing:-.02em;margin-top:5px;line-height:1.15}
+  .kpi .hint{font-size:11.5px;color:var(--subtle);margin-top:3px}
+  .kpi .hint b{color:var(--success-ink);font-weight:600}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);
+    color:var(--body);padding:7px 13px;font-size:12.5px;font-weight:600;white-space:nowrap;
+  }
+  .btn:hover{background:var(--line-soft)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,#7c3aed,#6366f1);border-color:transparent;color:#fff}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.success{background:var(--success);border-color:transparent;color:#fff}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--brand-ink)}
+  .btn.ghost:hover{background:var(--brand-soft)}
+  .btn.sm{padding:4px 9px;font-size:11.5px}
+  .btn.danger{color:var(--danger-ink);border-color:#fecdd3}
+  .btn.danger:hover{background:var(--danger-soft)}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
+    font-size:11px;font-weight:600;background:var(--line-soft);color:var(--muted);
+  }
+  .chip.ok{background:var(--success-soft);color:var(--success-ink)}
+  .chip.warn{background:var(--warning-soft);color:var(--warning-ink)}
+  .chip.bad{background:var(--danger-soft);color:var(--danger-ink)}
+  .chip.brand{background:var(--brand-soft);color:var(--brand-ink)}
+  .chip.info{background:var(--info-soft);color:var(--info-ink)}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+  .field label{font-size:12px;font-weight:600;color:var(--body)}
+  .field input,.field select,.field textarea{
+    border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+    padding:8px 10px;font-size:13px;background:#fff;width:100%;
+  }
+  .field textarea{resize:vertical;min-height:170px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.6}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid rgba(124,58,237,.18);border-color:var(--brand)}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--muted);font-weight:700;padding:9px 12px;background:var(--muted-surface);
+    border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  table td{padding:9px 12px;border-bottom:1px solid var(--line-soft);font-size:12.5px;vertical-align:middle}
+  table tr:last-child td{border-bottom:0}
+  table tbody tr:hover{background:#fcfcff}
+  td.num,th.num{text-align:right}
+  .who{display:flex;align-items:center;gap:9px}
+  .who .avatar{width:28px;height:28px;font-size:10.5px}
+  .who b{display:block;font-size:12.5px;color:var(--ink);font-weight:600;line-height:1.3}
+  .who span{display:block;font-size:11px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .subtle{color:var(--subtle)}
+  .small{font-size:11.5px}
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:12.5px}
+  .banner{
+    display:flex;gap:12px;align-items:flex-start;border:1px solid #ddd6fe;
+    background:linear-gradient(135deg,#faf5ff,#eef2ff);border-radius:var(--radius);
+    padding:13px 15px;margin-bottom:16px;
+  }
+  .banner .ico{width:30px;height:30px;border-radius:8px;background:#fff;display:grid;place-items:center;flex:none;color:var(--brand)}
+  .banner b{color:var(--brand-ink);font-size:12.5px}
+  .banner p{font-size:12px;color:#4c1d95;opacity:.85;margin-top:1px}
+  .banner .btn{margin-left:auto;flex:none}
+
+  /* progress */
+  .progress{height:7px;border-radius:999px;background:var(--line-soft);overflow:hidden}
+  .progress > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#6366f1);transition:width .4s}
+  .progress.green > i{background:linear-gradient(90deg,#10b981,#34d399)}
+  .mrow{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;font-size:12px;margin-bottom:9px}
+  .mrow .lbl{color:var(--body)}
+  .mrow .pct{text-align:right;color:var(--muted);font-weight:600;font-size:11.5px}
+  .checklist{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+  .check{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--muted-surface)}
+  .check .mark{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;flex:none;margin-top:1px}
+  .check.done .mark{background:var(--success-soft);color:var(--success-ink)}
+  .check.todo .mark{background:var(--warning-soft);color:var(--warning-ink)}
+  .check b{display:block;font-size:12px;color:var(--ink)}
+  .check span{font-size:11.5px;color:var(--muted)}
+
+  /* attendance */
+  .att-actions{display:flex;gap:5px}
+  .att-actions button{
+    border:1px solid var(--line-strong);background:#fff;border-radius:7px;
+    width:28px;height:26px;font-size:11px;font-weight:700;color:var(--muted);
+  }
+  .att-actions button.on.P{background:var(--success-soft);border-color:#6ee7b7;color:var(--success-ink)}
+  .att-actions button.on.F{background:var(--danger-soft);border-color:#fda4af;color:var(--danger-ink)}
+  .att-actions button.on.J{background:var(--warning-soft);border-color:#fcd34d;color:var(--warning-ink)}
+
+  /* portal */
+  .portal-card{
+    border-radius:var(--radius);padding:20px;color:#fff;
+    background:linear-gradient(135deg,#4c1d95,#6d28d9 55%,#4f46e5);
+    position:relative;overflow:hidden;
+  }
+  .portal-card::after{
+    content:"";position:absolute;width:220px;height:220px;border-radius:50%;
+    background:rgba(255,255,255,.09);right:-70px;top:-80px;
+  }
+  .portal-card h3{font-size:18px;font-weight:700}
+  .portal-card p{font-size:12px;opacity:.75}
+  .portal-meta{display:flex;gap:26px;margin-top:18px;position:relative;z-index:1;flex-wrap:wrap}
+  .portal-meta div span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.65}
+  .portal-meta div b{font-size:14px;font-weight:700}
+
+  /* chat */
+  .chat{display:flex;flex-direction:column;height:520px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+  .chat-log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;background:var(--muted-surface)}
+  .msg{max-width:78%;padding:10px 13px;border-radius:13px;font-size:12.5px;line-height:1.55}
+  .msg.user{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+  .msg.ai{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px;color:var(--body)}
+  .msg.ai b{color:var(--ink)}
+  .msg.ai ul{margin:6px 0 2px;padding-left:18px}
+  .msg.ai li{margin-bottom:3px}
+  .msg .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--brand-ink);margin-bottom:3px}
+  .chat-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:#fff}
+  .chat-input input{flex:1;border:1px solid var(--line-strong);border-radius:9px;padding:9px 12px;font-size:13px}
+  .chat-input input:focus{outline:2px solid rgba(124,58,237,.18);border-color:var(--brand)}
+  .suggest{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 11px;background:#fff}
+  .suggest button{border:1px solid var(--line);background:var(--brand-soft);color:var(--brand-ink);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600}
+
+  /* hoje */
+  .hero{
+    position:relative;overflow:hidden;border-radius:16px;padding:22px 24px;margin-bottom:16px;
+    background:linear-gradient(125deg,#3b0764 0%,#5b21b6 45%,#4338ca 100%);color:#fff;
+    display:flex;gap:18px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;
+  }
+  .hero::after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.08);right:-90px;top:-140px}
+  .hero::before{content:"";position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.06);right:120px;bottom:-90px}
+  .hero > div{position:relative;z-index:1}
+  .hero-kicker{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.65;font-weight:700}
+  .hero h2{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:5px}
+  .hero p{font-size:12.5px;opacity:.82;margin-top:4px;max-width:660px}
+  .hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .hero .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+  .hero .btn:hover{background:rgba(255,255,255,.2)}
+  .hero .btn.primary{background:#fff;color:#4c1d95;border-color:transparent}
+  .hero .btn.primary:hover{background:#f5f3ff}
+  .signal{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line-soft)}
+  .signal:last-child{border-bottom:0;padding-bottom:0}
+  .signal .sev{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:800}
+  .sev.bad{background:var(--danger-soft);color:var(--danger-ink)}
+  .sev.warn{background:var(--warning-soft);color:var(--warning-ink)}
+  .sev.info{background:var(--info-soft);color:var(--info-ink)}
+  .signal-body{flex:1;min-width:0}
+  .signal-body b{display:block;font-size:12.5px;color:var(--ink);font-weight:600;line-height:1.35}
+  .signal-body span{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+  .signal-body em{display:block;font-style:normal;font-size:11px;color:var(--subtle);margin-top:2px}
+  .signal .btn{flex:none;margin-top:1px}
+  .did{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+  .did:last-child{border-bottom:0}
+  .did .ok{width:20px;height:20px;border-radius:50%;background:var(--success-soft);color:var(--success-ink);display:grid;place-items:center;font-size:10px;font-weight:800;flex:none;margin-top:1px}
+  .did b{display:block;font-size:12px;color:var(--ink);font-weight:600}
+  .did span{display:block;font-size:11px;color:var(--muted)}
+  .today-person{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft)}
+  .today-person:last-child{border-bottom:0}
+  .today-person b{flex:1;font-size:12px;color:var(--ink);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nav-badge{margin-left:auto;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--danger);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
+  .nav button.active .nav-badge{background:rgba(255,255,255,.25)}
+  .cmd-trigger{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-strong);background:var(--muted-surface);border-radius:9px;padding:5px 9px;color:var(--muted);font-size:11.5px;font-weight:600}
+  .cmd-trigger:hover{background:var(--line-soft);color:var(--body)}
+  .cmd-trigger kbd{font-family:inherit;font-size:10px;font-weight:700;background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 4px;color:var(--body)}
+
+  /* caixa de entrada */
+  .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .filter-btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .filter-btn:hover{background:var(--line-soft)}
+  .filter-btn.active{background:var(--brand-soft);border-color:#ddd6fe;color:var(--brand-ink)}
+  .inbox-row{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
+  .inbox-row + .inbox-row{margin-top:8px}
+  .inbox-row .sev{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
+  .inbox-row .body{flex:1;min-width:0}
+  .inbox-row .body b{display:block;font-size:13px;color:var(--ink);font-weight:600}
+  .inbox-row .body b .chip{margin-left:5px;vertical-align:1px}
+  .inbox-row .body p{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .inbox-row .body em{display:block;font-style:normal;font-size:11px;color:var(--subtle);margin-top:3px}
+  .inbox-row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+
+  /* command palette */
+  .cmdk{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:flex-start;justify-content:center;padding:9vh 18px 18px;z-index:95;backdrop-filter:blur(3px)}
+  .cmdk.open{display:flex}
+  .cmdk-box{width:100%;max-width:620px;background:#fff;border-radius:15px;overflow:hidden;box-shadow:0 40px 80px -20px rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.4)}
+  .cmdk-input{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line)}
+  .cmdk-input span{font-size:10px;font-weight:800;color:var(--brand-ink);background:var(--brand-soft);border-radius:6px;padding:2px 6px;letter-spacing:.03em}
+  .cmdk-input input{flex:1;border:0;outline:none;font-size:14px;color:var(--ink);background:transparent}
+  .cmdk-input kbd{font-family:inherit;font-size:10px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2px 5px;background:var(--muted-surface)}
+  .cmdk-list{max-height:52vh;overflow-y:auto;padding:7px}
+  .cmdk-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;cursor:pointer}
+  .cmdk-row:hover{background:var(--muted-surface)}
+  .cmdk-row.sel{background:var(--brand-soft)}
+  .cmdk-row .ic{width:24px;height:24px;border-radius:7px;background:var(--line-soft);color:var(--body);display:grid;place-items:center;font-size:10px;font-weight:800;flex:none}
+  .cmdk-row.sel .ic{background:var(--brand-tint);color:var(--brand-ink)}
+  .cmdk-row b{flex:1;font-size:12.5px;font-weight:600;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cmdk-row .grp{font-size:10px;font-weight:600;color:var(--subtle);text-transform:uppercase;letter-spacing:.05em;flex:none}
+  .cmdk-foot{display:flex;gap:14px;padding:9px 15px;border-top:1px solid var(--line);background:var(--muted-surface);font-size:10.5px;color:var(--subtle)}
+  .cmdk-empty{padding:28px;text-align:center;color:var(--muted);font-size:12px}
+
+  /* modal + toast */
+  .overlay{
+    position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;
+    align-items:center;justify-content:center;padding:20px;z-index:50;
+  }
+  .overlay.open{display:flex}
+  .modal{
+    background:#fff;border-radius:16px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;
+    box-shadow:0 30px 60px -20px rgba(15,23,42,.5);padding:22px;
+  }
+  .modal h3{font-size:16px;color:var(--ink);font-weight:700;margin-bottom:4px}
+  .modal .modal-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+  .modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+  #toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
+  .toast{
+    background:#fff;border:1px solid var(--line-strong);border-left:3px solid var(--brand);
+    border-radius:12px;padding:11px 15px;box-shadow:0 18px 38px -22px rgba(15,23,42,.45);
+    min-width:250px;max-width:340px;animation:slidein .25s ease;
+  }
+  .toast.ok{border-left-color:var(--success)}
+  .toast.bad{border-left-color:var(--danger)}
+  .toast b{display:block;font-size:12.5px;color:var(--ink)}
+  .toast span{font-size:11.5px;color:var(--muted)}
+  @keyframes slidein{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+
+  @media (max-width:1000px){
+    .g4{grid-template-columns:repeat(2,1fr)}
+    .g3{grid-template-columns:repeat(2,1fr)}
+    .g-32,.g2{grid-template-columns:1fr}
+    .rail{width:210px}
+  }
+  @media (max-width:720px){
+    .app{flex-direction:column}
+    .rail{width:100%;height:auto;position:static;flex-direction:column}
+    .nav{display:flex;overflow-x:auto;gap:4px;padding:0 10px 10px}
+    .nav-label{display:none}
+    .nav button{white-space:nowrap;margin:0}
+    .rail-foot{display:none}
+    .content,.topbar{padding-left:14px;padding-right:14px}
+    .g4,.g3{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="logo">RH</div>
+      <div><b>Kima RH</b><span>Recursos Humanos</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-label">Geral</div>
+      <button data-page="hoje" class="active"><span class="ic">◉</span> Hoje</button>
+      <button data-page="inbox"><span class="ic">▤</span> Caixa de Entrada <span class="nav-badge" id="inboxNavBadge">0</span></button>
+      <button data-page="dashboard"><span class="ic">▪</span> Visão Geral</button>
+      <div class="nav-label">Migração</div>
+      <button data-page="migracao"><span class="ic">⇪</span> Importar do Excel</button>
+      <button data-page="employees"><span class="ic">◍</span> Funcionários</button>
+      <div class="nav-label">Jornada</div>
+      <button data-page="attendance"><span class="ic">▣</span> Frequência</button>
+      <div class="nav-label">Administração</div>
+      <button data-page="payroll"><span class="ic">▤</span> Folha de Pagamento</button>
+      <button data-page="docs"><span class="ic">▧</span> Documentos</button>
+      <div class="nav-label">Colaborador</div>
+      <button data-page="portal"><span class="ic">◔</span> Portal do Colaborador</button>
+      <button data-page="ia"><span class="ic">✦</span> Assistente IA</button>
+    </nav>
+    <div class="rail-foot">
+      <div class="role-switch" id="roleSwitch">
+        <button class="active" onclick="setRole('admin')">RH / Admin</button>
+        <button onclick="setRole('employee')">Colaborador</button>
+      </div>
+      <div class="version">Protótipo · v0.1 · dados demo</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Visão Geral</h1>
+        <p class="sub" id="pageSub">Estado da migração e da operação de RH</p>
+      </div>
+      <div class="top-actions">
+        <span class="cmd-trigger" role="button" tabindex="0" onclick="openCmdk()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCmdk()}">⌕ Pesquisar ou executar <kbd>⌘K</kbd></span>
+        <span class="pill demo"><span class="dot"></span> Protótipo 10% funcional</span>
+        <span class="pill ok"><span class="dot"></span> Offline · SQLite demo</span>
+        <span class="avatar" id="topAvatar">AM</span>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ══════════ HOJE ══════════ -->
+      <section class="page active" id="page-hoje">
+        <div class="hero">
+          <div>
+            <span class="hero-kicker" id="hojeDate">—</span>
+            <h2 id="hojeGreeting">Bom dia.</h2>
+            <p id="hojeSummary">—</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn" onclick="openCmdk()">⌘K Executar</button>
+            <button class="btn primary" onclick="go('inbox')">Abrir Caixa de Entrada</button>
+          </div>
+        </div>
+        <div class="grid g4" id="hojeKpis" style="margin-bottom:14px"></div>
+        <div class="grid g-32">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Precisa de ti</h3><p>As decisões de hoje, por ordem de risco</p></div>
+              <button class="btn sm" onclick="go('inbox')">Ver tudo</button>
+            </div>
+            <div id="hojeSignals"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>O Kima já fez</h3><p>Automação visível, sem pedir aplausos</p></div></div>
+            <div id="hojeDone"></div>
+          </div>
+        </div>
+        <div class="grid g-32" style="margin-top:14px">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Hoje na empresa</h3><p>Presenças, ausências e quem ainda falta marcar</p></div>
+              <span class="chip" id="hojeRate">—</span>
+            </div>
+            <div id="hojePeople"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Fecho de Dezembro 2026</h3><p>O caminho até aos recibos</p></div></div>
+            <div id="hojeClose"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ CAIXA DE ENTRADA ══════════ -->
+      <section class="page" id="page-inbox">
+        <div class="banner">
+          <div class="ico">▤</div>
+          <div><b>Uma só caixa para decidir.</b><p>Cada sinal explica porque apareceu e qual é a próxima acção. Nada aqui é decorativo.</p></div>
+          <button class="btn sm" onclick="markAllPresent()">Marcar todos presentes</button>
+        </div>
+        <div class="grid g4" id="inboxKpis" style="margin-bottom:14px"></div>
+        <div class="card">
+          <div class="card-head">
+            <div><h3>Sinais abertos</h3><p id="inboxSummary">—</p></div>
+            <div class="filters" id="inboxFilters">
+              <button class="filter-btn active" data-filter="all" onclick="setInboxFilter('all')">Tudo</button>
+              <button class="filter-btn" data-filter="bad" onclick="setInboxFilter('bad')">Crítico</button>
+              <button class="filter-btn" data-filter="warn" onclick="setInboxFilter('warn')">Avisos</button>
+              <button class="filter-btn" data-filter="info" onclick="setInboxFilter('info')">Sugestões</button>
+            </div>
+          </div>
+          <div id="inboxList"></div>
+        </div>
+        <div class="grid g-32" style="margin-top:14px">
+          <div class="card">
+            <div class="card-head"><div><h3>Actividade recente</h3><p>O trilho de tudo o que mudou</p></div></div>
+            <div id="inboxActivity"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Como o Kima decide</h3><p>Inteligência local, explicável</p></div></div>
+            <div class="checklist">
+              <div class="check done"><span class="mark">✓</span><div><b>Regras determinísticas</b><span>Salário, NIF, assiduidade, prazos e recibos</span></div></div>
+              <div class="check done"><span class="mark">✓</span><div><b>Sem IA externa</b><span>Nada sai do computador para decidir</span></div></div>
+              <div class="check done"><span class="mark">✓</span><div><b>Cada sinal mostra o porquê</b><span>Evidência e acção sugerida em cada linha</span></div></div>
+              <div class="check todo"><span class="mark">!</span><div><b>Próximo: desfazer universal</b><span>30 segundos para reverter decisões</span></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ DASHBOARD ══════════ -->
+      <section class="page" id="page-dashboard">
+        <div class="banner">
+          <div class="ico">✦</div>
+          <div>
+            <b>Objectivo: o RH deixa de trabalhar fora do Kima.</b>
+            <p>Este protótipo demonstra os fluxos que fecham o ciclo: importar o Excel, processar a folha, marcar assiduidade, emitir documentos e dar resposta ao colaborador.</p>
+          </div>
+          <button class="btn sm" onclick="openGuide()">Ver guia</button>
+        </div>
+
+        <div class="grid g4" id="kpis" style="margin-bottom:14px"></div>
+
+        <div class="grid g-32">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Painel de migração</h3><p>Quanto do Excel e do papel já vive dentro do Kima</p></div>
+              <button class="btn sm" onclick="go('migracao')">Continuar migração</button>
+            </div>
+            <div id="migrationRows"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+              <span class="small muted">Progresso global de migração</span>
+              <b id="migrationTotal" style="color:var(--ink)">—</b>
+            </div>
+            <div class="progress" style="margin-top:7px"><i id="migrationBar" style="width:0"></i></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3>Checklist dos primeiros 7 dias</h3><p>O caminho para a primeira folha no Kima</p></div></div>
+            <div class="checklist" id="checklist"></div>
+          </div>
+        </div>
+
+        <div class="grid g-32" style="margin-top:14px">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Actividade recente</h3><p>O que já foi feito neste ambiente</p></div>
+            </div>
+            <div id="activity"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Estado da operação</h3><p>Dezembro 2026</p></div></div>
+            <div id="opStatus"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ MIGRAÇÃO ══════════ -->
+      <section class="page" id="page-migracao">
+        <div class="banner">
+          <div class="ico">⇪</div>
+          <div>
+            <b>Nunca pedir ao RH para reescrever o Excel.</b>
+            <p>Copie as células da folha existente e cole aqui. O Kima detecta colunas, avisa de duplicados e importa em segundos.</p>
+          </div>
+          <button class="btn sm" onclick="fillSample()">Usar exemplo</button>
+        </div>
+
+        <div class="grid g-32">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Colar do Excel</h3><p>Cole a tabela inteira — cabeçalhos incluídos</p></div>
+              <span class="chip brand">Passo 1 de 3</span>
+            </div>
+            <div class="field">
+              <textarea id="importText" placeholder="Nome&#9;Cargo&#9;Departamento&#9;Salário&#9;Email&#9;NIF&#9;Admissão
+Ana Manuel&#9;Contabilista&#9;Finanças&#9;320000&#9;ana@empresa.ao&#9;003123456LA041&#9;2023-04-10"></textarea>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="btn primary" onclick="analyzeImport()">Analisar dados</button>
+              <button class="btn" onclick="document.getElementById('importText').value='';resetImport()">Limpar</button>
+              <span class="small muted" id="importHint">Aceita colunas separadas por tabulação, ponto e vírgula ou vírgula.</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3>Como a migração fecha</h3><p>O que cada passo garante</p></div></div>
+            <div class="checklist">
+              <div class="check done"><span class="mark">✓</span><div><b>Dados importados</b><span>Funcionários, salários, NIF e contactos</span></div></div>
+              <div class="check done"><span class="mark">✓</span><div><b>Folha calculada</b><span>INSS 3% + 8% e IRT por escalão</span></div></div>
+              <div class="check done"><span class="mark">✓</span><div><b>Assiduidade marcada</b><span>Presença, falta e justificação</span></div></div>
+              <div class="check todo"><span class="mark">!</span><div><b>Documentos emitidos</b><span>Declarações e recibos sem sair do Kima</span></div></div>
+              <div class="check todo"><span class="mark">!</span><div><b>Portal activo</b><span>O colaborador consulta sem pedir ao RH</span></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="importPreviewCard" style="display:none;margin-top:14px">
+          <div class="card-head">
+            <div><h3>Pré-visualização</h3><p id="importSummary">—</p></div>
+            <span class="chip brand">Passo 2 de 3</span>
+          </div>
+          <div id="importMapping" style="margin-bottom:12px"></div>
+          <div class="table-wrap"><div id="importPreview"></div></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+            <button class="btn" onclick="resetImport()">Cancelar</button>
+            <button class="btn primary" id="confirmImportBtn" onclick="confirmImport()">Importar colaboradores</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="card-head">
+            <div><h3>Últimas importações</h3><p>Histórico fica registado para auditoria</p></div>
+          </div>
+          <div id="importHistory"></div>
+        </div>
+      </section>
+
+      <!-- ══════════ FUNCIONÁRIOS ══════════ -->
+      <section class="page" id="page-employees">
+        <div class="card">
+          <div class="card-head">
+            <div><h3>Funcionários</h3><p id="empSummary">—</p></div>
+            <div style="display:flex;gap:8px">
+              <input id="empSearch" placeholder="Procurar nome, cargo..." oninput="renderEmployees()"
+                     style="border:1px solid var(--line-strong);border-radius:9px;padding:7px 11px;font-size:12.5px;min-width:200px" />
+              <button class="btn primary" onclick="openAddEmployee()">+ Colaborador</button>
+            </div>
+          </div>
+          <div class="table-wrap"><div id="employeesTable"></div></div>
+        </div>
+      </section>
+
+      <!-- ══════════ FREQUÊNCIA ══════════ -->
+      <section class="page" id="page-attendance">
+        <div class="grid g4" id="attKpis" style="margin-bottom:14px"></div>
+        <div class="card">
+          <div class="card-head">
+            <div><h3>Marcar frequência de hoje</h3><p id="attToday">—</p></div>
+            <span class="chip info">P = Presente · F = Falta · J = Justificada</span>
+          </div>
+          <div class="table-wrap"><div id="attendanceTable"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;flex-wrap:wrap">
+            <span class="small muted" id="attHint">As marcações ficam guardadas neste navegador (simulação do SQLite offline).</span>
+            <button class="btn" onclick="markAllPresent()">Marcar todos presentes</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ FOLHA ══════════ -->
+      <section class="page" id="page-payroll">
+        <div class="grid g4" id="payrollKpis" style="margin-bottom:14px"></div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Folha de Dezembro 2026</h3>
+              <p>INSS trabalhador 3% · INSS entidade 8% · IRT por escalão</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center" id="payrollActions"></div>
+          </div>
+          <div class="table-wrap"><div id="payrollTable"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px;flex-wrap:wrap">
+            <span class="small muted" id="payrollHint">Cálculo simplificado para demonstração. Não substitui validação fiscal.</span>
+            <button class="btn" onclick="exportPayrollCSV()">Exportar CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ DOCUMENTOS ══════════ -->
+      <section class="page" id="page-docs">
+        <div class="banner">
+          <div class="ico">▧</div>
+          <div>
+            <b>Documentos gerados a partir dos dados que já existem.</b>
+            <p>Declarações e recibos deixam de ser ficheiros Word perdidos em pastas partilhadas.</p>
+          </div>
+        </div>
+        <div class="grid g-32">
+          <div class="card">
+            <div class="card-head"><div><h3>Documentos emitidos</h3><p id="docsSummary">—</p></div></div>
+            <div id="docsList"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Gerar documento</h3><p>Escolha o colaborador e o tipo</p></div></div>
+            <div class="field">
+              <label>Colaborador</label>
+              <select id="docEmployee"></select>
+            </div>
+            <div class="field">
+              <label>Tipo de documento</label>
+              <select id="docType">
+                <option value="declaracao">Declaração de trabalho</option>
+                <option value="recibo">Recibo de vencimento</option>
+                <option value="ferias">Comprovativo de férias</option>
+              </select>
+            </div>
+            <button class="btn primary" style="width:100%" onclick="generateDoc()">Gerar e descarregar</button>
+            <p class="small muted" style="margin-top:10px">O ficheiro é gerado no dispositivo. Nenhum dado sai do computador neste protótipo.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ PORTAL ══════════ -->
+      <section class="page" id="page-portal">
+        <div class="grid g-32">
+          <div>
+            <div class="card" style="margin-bottom:14px">
+              <div class="portal-card">
+                <p style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Portal do colaborador</p>
+                <h3 id="portalName">—</h3>
+                <p id="portalRole">—</p>
+                <div class="portal-meta">
+                  <div><span>Salário base</span><b id="portalSalary">—</b></div>
+                  <div><span>Férias disponíveis</span><b id="portalVacation">—</b></div>
+                  <div><span>Admissão</span><b id="portalAdmission">—</b></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <div><h3>Os meus dados</h3><p>O colaborador vê sem pedir ao RH</p></div>
+                <select id="portalSelect" onchange="renderPortal()" style="border:1px solid var(--line-strong);border-radius:8px;padding:5px 8px;font-size:12px"></select>
+              </div>
+              <div id="portalDetails"></div>
+            </div>
+          </div>
+          <div>
+            <div class="card" style="margin-bottom:14px">
+              <div class="card-head"><div><h3>Assiduidade</h3><p>Últimos 30 dias</p></div></div>
+              <div id="portalAttendance"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div><h3>Recibos e documentos</h3><p>Sempre disponíveis</p></div></div>
+              <div id="portalDocs"></div>
+              <button class="btn ghost sm" style="margin-top:10px" onclick="go('docs')">Pedir documento ao RH →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════ IA ══════════ -->
+      <section class="page" id="page-ia">
+        <div class="grid g-32">
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="chat">
+              <div style="padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:#fff">
+                <div style="width:30px;height:30px;border-radius:9px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-weight:700">✦</div>
+                <div>
+                  <b style="font-size:13px;color:var(--ink)">Assistente Kima</b>
+                  <div class="small muted">Responde com os dados desta empresa</div>
+                </div>
+                <span class="chip brand" style="margin-left:auto">Simulado localmente</span>
+              </div>
+              <div class="chat-log" id="chatLog"></div>
+              <div class="suggest" id="chatSuggest"></div>
+              <div class="chat-input">
+                <input id="chatInput" placeholder="Ex.: quanto custa a folha este mês?" onkeydown="if(event.key==='Enter')askAI()" />
+                <button class="btn primary" onclick="askAI()">Enviar</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="card" style="margin-bottom:14px">
+              <div class="card-head"><div><h3>Como a IA vai funcionar</h3><p>Sem chaves no cliente</p></div></div>
+              <div class="checklist">
+                <div class="check done"><span class="mark">✓</span><div><b>Dados internos como contexto</b><span>Só o que o utilizador pode ver</span></div></div>
+                <div class="check done"><span class="mark">✓</span><div><b>Proxy em Appwrite Function</b><span>A chave do modelo fica no servidor</span></div></div>
+                <div class="check done"><span class="mark">✓</span><div><b>Revisão humana</b><span>A IA sugere; o RH aprova</span></div></div>
+                <div class="check todo"><span class="mark">!</span><div><b>Auditoria</b><span>Cada resposta fica registada</span></div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div><h3>Exemplos a experimentar</h3><p>Clique para perguntar</p></div></div>
+              <div style="display:flex;flex-direction:column;gap:7px">
+                <button class="btn" style="justify-content:flex-start" onclick="suggestAsk('Quanto custa a folha este mês?')">Quanto custa a folha este mês?</button>
+                <button class="btn" style="justify-content:flex-start" onclick="suggestAsk('Quem faltou hoje?')">Quem faltou hoje?</button>
+                <button class="btn" style="justify-content:flex-start" onclick="suggestAsk('Qual é o salário líquido da Ana Manuel?')">Salário líquido da Ana Manuel</button>
+                <button class="btn" style="justify-content:flex-start" onclick="suggestAsk('Como está a migração?')">Como está a migração?</button>
+                <button class="btn" style="justify-content:flex-start" onclick="suggestAsk('Quem está de férias?')">Quem está de férias?</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+<div id="toasts"></div>
+
+<div class="cmdk" id="cmdk" onclick="if(event.target===this)closeCmdk()">
+  <div class="cmdk-box" role="dialog" aria-modal="true" aria-label="Pesquisar ou executar">
+    <div class="cmdk-input">
+      <span>⌘K</span>
+      <input id="cmdkInput" placeholder="Pesquisar colaborador, sinal ou acção…" autocomplete="off"
+        oninput="renderCmdk()" aria-controls="cmdkList" aria-autocomplete="list" />
+      <kbd>Esc</kbd>
+    </div>
+    <div class="cmdk-list" id="cmdkList" role="listbox"></div>
+    <div class="cmdk-foot"><span>↑ ↓ navegar</span><span>Enter executar</span><span>Esc fechar</span></div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   Kima RH — protótipo funcional (dados em localStorage)
+   ══════════════════════════════════════════════════════════════════════════ */
+const STORE_KEY = 'kima-proto-v1';
+const MONTH = 'Dezembro 2026';
+
+const PAGES = {
+  hoje: ['Hoje','O trabalho já está feito — decide só o que importa'],
+  inbox: ['Caixa de Entrada','Sinais explicados, decisões num clique'],
+  dashboard: ['Visão Geral','Estado da migração e da operação de RH'],
+  migracao: ['Importar do Excel','Traga os dados existentes sem reescrever nada'],
+  employees: ['Funcionários','O registo único de pessoas da empresa'],
+  attendance: ['Frequência','Assiduidade marcada dentro do Kima'],
+  payroll: ['Folha de Pagamento','Cálculo, fecho e recibos do mês'],
+  docs: ['Documentos','Emissão a partir dos dados existentes'],
+  portal: ['Portal do Colaborador','O colaborador serve-se sem passar pelo RH'],
+  ia: ['Assistente IA','Perguntas em linguagem natural sobre os dados']
+};
+
+const DEPTS = ['Finanças','Operações','Recursos Humanos','Comercial','Tecnologia','Logística'];
+const ROLES = ['Contabilista','Técnico de Operações','Gestora de RH','Comercial','Programador','Supervisor de Logística','Assistente Administrativa','Motorista'];
+
+function seed() {
+  const emps = [
+    ['Ana Manuel','Contabilista','Finanças',320000,'ana.manuel@kima.ao','003123456LA041','2023-04-10'],
+    ['Carlos Domingos','Técnico de Operações','Operações',185000,'carlos.domingos@kima.ao','003987654LA032','2022-01-17'],
+    ['Joana Baptista','Gestora de RH','Recursos Humanos',420000,'joana.baptista@kima.ao','004112233LA018','2021-09-01'],
+    ['Miguel Kiala','Comercial','Comercial',250000,'miguel.kiala@kima.ao','003556677LA027','2024-02-12'],
+    ['Luísa Fernandes','Programadora','Tecnologia',360000,'luisa.fernandes@kima.ao','004778899LA015','2023-07-03'],
+    ['Paulo Neto','Motorista','Logística',150000,'paulo.neto@kima.ao','003223344LA056','2020-11-23'],
+    ['Teresa Cabral','Assistente Administrativa','Recursos Humanos',165000,'teresa.cabral@kima.ao','004445566LA039','2024-05-06'],
+    ['Bruno Santos','Supervisor de Logística','Logística',290000,'bruno.santos@kima.ao','003667788LA022','2022-08-15']
+  ].map((e, i) => ({
+    id: i + 1, name: e[0], role: e[1], dept: e[2], salary: e[3],
+    email: e[4], nif: e[5], admission: e[6], vacation: 22 - i * 2,
+    status: 'active'
+  }));
+
+  const attendance = {};
+  const today = todayKey();
+  const patterns = ['P','P','P','J','P','F','P','P'];
+  emps.forEach((e, i) => { if (patterns[i] !== 'P') attendance[e.id + ':' + today] = patterns[i]; });
+
+  return {
+    employees: emps,
+    attendance,
+    payroll: { status: 'open', closedAt: null },
+    imports: [{ at: isoNow(), count: 8, source: 'Dados demo' }],
+    docs: [],
+    chat: [],
+    activity: [
+      { at: isoNow(), text: 'Ambiente demo criado com 8 colaboradores' }
+    ]
+  };
+}
+
+let db = load();
+save();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.employees)) return parsed;
+    }
+  } catch (e) {}
+  return seed();
+}
+function save(next) {
+  db = next || db;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) {}
+}
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+function isoNow() { return new Date().toISOString(); }
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso.length > 10 ? iso : iso + 'T00:00:00');
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short' }) + ' · ' +
+         d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+}
+function kz(n) {
+  return 'Kz ' + Math.round(n).toLocaleString('pt-PT');
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function initials(name) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function logActivity(text) {
+  db.activity.unshift({ at: isoNow(), text });
+  db.activity = db.activity.slice(0, 12);
+  save();
+}
+
+/* ── Cálculo salarial (Angola, simplificado) ─────────────────────────── */
+function calcIRT(gross) {
+  const brackets = [
+    { upTo: 70000, rate: 0 }, { upTo: 100000, rate: .10 }, { upTo: 150000, rate: .13 },
+    { upTo: 200000, rate: .16 }, { upTo: 300000, rate: .18 }, { upTo: 500000, rate: .19 },
+    { upTo: Infinity, rate: .20 }
+  ];
+  let tax = 0, prev = 0;
+  for (const b of brackets) {
+    if (gross <= prev) break;
+    const slice = Math.min(gross, b.upTo) - prev;
+    tax += slice * b.rate;
+    prev = b.upTo;
+  }
+  return Math.round(tax);
+}
+function calcLine(emp) {
+  const gross = Number(emp.salary) || 0;
+  const inssWorker = Math.round(gross * 0.03);
+  const irt = calcIRT(gross);
+  const net = gross - inssWorker - irt;
+  const inssCompany = Math.round(gross * 0.08);
+  return { gross, inssWorker, irt, net, inssCompany, companyCost: gross + inssCompany };
+}
+function payrollTotals() {
+  return db.employees.filter(e => e.status !== 'inactive').reduce((t, e) => {
+    const l = calcLine(e);
+    t.gross += l.gross; t.inssWorker += l.inssWorker; t.irt += l.irt;
+    t.net += l.net; t.inssCompany += l.inssCompany; t.companyCost += l.companyCost;
+    return t;
+  }, { gross: 0, inssWorker: 0, irt: 0, net: 0, inssCompany: 0, companyCost: 0 });
+}
+
+/* ── Navegação ──────────────────────────────────────────────────────── */
+let currentPage = 'hoje';
+let currentRole = 'admin';
+
+function go(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + page));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+  const meta = PAGES[page] || ['Kima RH',''];
+  document.getElementById('pageTitle').textContent = meta[0];
+  document.getElementById('pageSub').textContent = meta[1];
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  renderAll();
+}
+document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
+
+function setRole(role) {
+  currentRole = role;
+  document.querySelectorAll('#roleSwitch button').forEach((b, i) =>
+    b.classList.toggle('active', (i === 0 && role === 'admin') || (i === 1 && role === 'employee')));
+  if (role === 'employee') {
+    go('portal');
+  } else {
+    go('hoje');
+  }
+}
+
+/* ── Toasts / modal ─────────────────────────────────────────────────── */
+function toast(title, msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.innerHTML = '<b>' + esc(title) + '</b>' + (msg ? '<span>' + esc(msg) + '</span>' : '');
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(16px)'; el.style.transition = 'all .3s'; }, 3200);
+  setTimeout(() => el.remove(), 3600);
+}
+function openModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+}
+function openGuide() {
+  openModal(
+    '<h3>O que é real neste protótipo?</h3>' +
+    '<p class="modal-sub">Aprox. 10% das features do plano, mas com os fluxos centrais a funcionar de ponta a ponta.</p>' +
+    '<div class="checklist">' +
+      '<div class="check done"><span class="mark">✓</span><div><b>Importar do Excel realmente funciona</b><span>Detecta colunas, valida, alerta duplicados e grava.</span></div></div>' +
+      '<div class="check done"><span class="mark">✓</span><div><b>Folha calcula INSS e IRT</b><span>Fecho de folha, recibos e exportação CSV.</span></div></div>' +
+      '<div class="check done"><span class="mark">✓</span><div><b>Frequência e portal</b><span>Marcações reais; o portal reflecte os mesmos dados.</span></div></div>' +
+      '<div class="check done"><span class="mark">✓</span><div><b>Documentos em PDF/HTML</b><span>Declaração, recibo e comprovativo descarregáveis.</span></div></div>' +
+      '<div class="check done"><span class="mark">✓</span><div><b>Assistente IA por regras</b><span>Responde com os dados da empresa. No produto será um modelo via proxy.</span></div></div>' +
+      '<div class="check done"><span class="mark">✓</span><div><b>Hoje, Caixa de Entrada e Ctrl+K</b><span>Sinais explicados pela regra, filtros e execução por teclado.</span></div></div>' +
+      '<div class="check todo"><span class="mark">!</span><div><b>Ainda simulado</b><span>Login, Appwrite, sync multi-dispositivo, assinaturas e notificações.</span></div></div>' +
+    '</div>' +
+    '<p class="small muted" style="margin-top:14px">Os dados ficam no seu navegador. Pode repor o ambiente demo a qualquer momento neste guia.</p>' +
+    '<div class="actions"><button class="btn danger" onclick="resetDemo()">Repor dados demo</button>' +
+    '<button class="btn primary" onclick="closeModal()">Entendido</button></div>'
+  );
+}
+function resetDemo() {
+  localStorage.removeItem(STORE_KEY);
+  db = seed(); save(db); closeModal(); renderAll();
+  toast('Ambiente reposto', 'Os 8 colaboradores demo voltaram.', 'ok');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   MOTOR DE SINAIS — inteligência local, determinística e explicável
+   ══════════════════════════════════════════════════════════════════════ */
+function normText(s) {
+  return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function daysSince(iso) {
+  if (!iso) return 9999;
+  const d = new Date(String(iso).length > 10 ? iso : iso + 'T00:00:00');
+  if (isNaN(d)) return 9999;
+  return Math.floor((Date.now() - d.getTime()) / 86400000);
+}
+function getSignals() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const today = todayKey();
+  const list = [];
+  const add = s => list.push(s);
+
+  const missingSalary = active.filter(e => !(Number(e.salary) > 0));
+  const missingNif = active.filter(e => !String(e.nif || '').trim());
+  const missingEmail = active.filter(e => !String(e.email || '').trim());
+  const unmarked = active.filter(e => !db.attendance[e.id + ':' + today]);
+  const lowVacation = active.filter(e => Number(e.vacation) < 10);
+  const probation = active.filter(e => { const d = daysSince(e.admission); return d >= 60 && d <= 90; });
+
+  if (missingSalary.length) add({
+    id: 'salary', sev: 'bad', icon: '!',
+    title: missingSalary.length + (missingSalary.length === 1 ? ' colaborador sem salário' : ' colaboradores sem salário'),
+    why: 'Sem salário não há folha, recibo nem retenção de IRT.',
+    evidence: missingSalary.map(e => e.name).join(', '),
+    action: 'Abrir ficha', page: 'employees', employeeId: missingSalary[0].id
+  });
+  if (missingNif.length) add({
+    id: 'nif', sev: 'bad', icon: '!',
+    title: missingNif.length + (missingNif.length === 1 ? ' colaborador sem NIF' : ' colaboradores sem NIF'),
+    why: 'Sem NIF não há declaração válida nem mapa de retenções.',
+    evidence: missingNif.map(e => e.name).join(', '),
+    action: 'Completar NIF', page: 'employees', employeeId: missingNif[0].id
+  });
+  if (unmarked.length) add({
+    id: 'att', sev: 'warn', icon: '▣',
+    title: unmarked.length + (unmarked.length === 1 ? ' marcação de ponto em falta' : ' marcações de ponto em falta'),
+    why: 'A assiduidade de hoje alimenta faltas, horas extra e o fecho da folha.',
+    evidence: unmarked.slice(0, 5).map(e => e.name).join(', ') + (unmarked.length > 5 ? ' e mais ' + (unmarked.length - 5) : ''),
+    action: 'Marcar frequência', page: 'attendance'
+  });
+  if (db.payroll.status !== 'closed') add({
+    id: 'payroll-open', sev: 'warn', icon: '▤',
+    title: 'Folha de ' + MONTH + ' ainda em aberto',
+    why: 'O fecho gera recibos, ficheiro bancário e mapa INSS do período.',
+    evidence: 'Cálculo pronto · ' + active.length + ' colaboradores · líquido ' + kz(payrollTotals().net),
+    action: 'Rever folha', page: 'payroll'
+  });
+  if (db.payroll.status === 'closed' && db.docs.length < active.length) add({
+    id: 'receipts', sev: 'warn', icon: '▧',
+    title: 'Recibos por emitir para ' + (active.length - db.docs.length) + ' colaboradores',
+    why: 'A folha está fechada; o recibo é o comprovativo que o colaborador espera.',
+    evidence: db.docs.length + ' de ' + active.length + ' recibos/documentos emitidos',
+    action: 'Emitir recibos', page: 'docs'
+  });
+  if (!db.docs.length && db.payroll.status !== 'closed') add({
+    id: 'no-docs', sev: 'info', icon: 'i',
+    title: 'Nenhum documento emitido este mês',
+    why: 'Recibos, declarações e comprovativos ainda vivem fora do Kima.',
+    evidence: '0 documentos no cofre · ' + active.length + ' colaboradores prontos a emitir',
+    action: 'Emitir documento', page: 'docs'
+  });
+  if (probation.length) add({
+    id: 'probation', sev: 'warn', icon: '◷',
+    title: 'Período experimental a terminar',
+    why: 'A decisão de efectivação tem prazo; deixar passar cria risco jurídico.',
+    evidence: probation.map(e => e.name + ' · ' + fmtDate(e.admission)).join(', '),
+    action: 'Abrir ficha', page: 'employees', employeeId: probation[0].id
+  });
+  if (lowVacation.length) add({
+    id: 'vacation', sev: 'info', icon: 'i',
+    title: lowVacation.length + (lowVacation.length === 1 ? ' colaborador com menos de 10 dias de férias' : ' colaboradores com menos de 10 dias de férias'),
+    why: 'Saldo baixo aumenta o risco de conflito de férias no próximo trimestre.',
+    evidence: lowVacation.map(e => e.name + ' (' + e.vacation + 'd)').join(', '),
+    action: 'Ver portal', page: 'portal'
+  });
+  if (missingEmail.length) add({
+    id: 'email', sev: 'info', icon: 'i',
+    title: missingEmail.length + (missingEmail.length === 1 ? ' colaborador sem email' : ' colaboradores sem email'),
+    why: 'Sem email não há convite para o portal nem envio de recibos.',
+    evidence: missingEmail.map(e => e.name).join(', '),
+    action: 'Completar dados', page: 'employees', employeeId: missingEmail[0].id
+  });
+
+  const rank = { bad: 0, warn: 1, info: 2 };
+  return list.sort((a, b) => rank[a.sev] - rank[b.sev]);
+}
+function runSignal(id) {
+  const s = getSignals().find(x => x.id === id);
+  if (!s) return;
+  if (s.employeeId) openEmployee(s.employeeId);
+  else go(s.page);
+}
+function sevLabel(sev) {
+  return sev === 'bad' ? 'Crítico' : sev === 'warn' ? 'Aviso' : 'Sugestão';
+}
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   HOJE
+   ══════════════════════════════════════════════════════════════════════ */
+function renderHoje() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const t = payrollTotals();
+  const today = todayKey();
+  const marked = active.filter(e => db.attendance[e.id + ':' + today]);
+  const present = active.filter(e => db.attendance[e.id + ':' + today] === 'P').length;
+  const rate = active.length ? Math.round(present / active.length * 100) : 0;
+  const signals = getSignals();
+  const critical = signals.filter(s => s.sev === 'bad').length;
+
+  document.getElementById('hojeDate').textContent =
+    new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+  document.getElementById('hojeGreeting').textContent = greeting() + ', Joana.';
+  document.getElementById('hojeSummary').textContent = signals.length
+    ? 'O Kima validou ' + active.length + ' colaboradores e encontrou ' + signals.length +
+      ' situação(ões) para decidires. ' + (db.payroll.status === 'closed'
+        ? 'A folha está fechada e os recibos prontos.'
+        : 'A folha está pré-calculada e pronta a fechar.')
+    : 'Está tudo em ordem. A folha está ' + (db.payroll.status === 'closed' ? 'fechada' : 'pré-calculada') + ' e não há sinais abertos.';
+
+  document.getElementById('hojeKpis').innerHTML = [
+    ['Sinais abertos', signals.length, critical ? critical + ' crítico(s) · ' + (signals.length - critical) + ' a acompanhar' : 'nada crítico hoje'],
+    ['Colaboradores activos', active.length, (active.length - marked.length) + ' ainda por marcar'],
+    ['Custo do mês', kz(t.companyCost), 'salários + INSS entidade'],
+    ['Presenças hoje', rate + '%', present + ' de ' + active.length + ' presentes']
+  ].map(k => '<div class="kpi"><div class="lbl">' + k[0] + '</div><div class="val">' + k[1] +
+    '</div><div class="hint">' + k[2] + '</div></div>').join('');
+
+  document.getElementById('hojeSignals').innerHTML = signals.length
+    ? signals.slice(0, 5).map(s =>
+        '<div class="signal"><span class="sev ' + s.sev + '">' + s.icon + '</span>' +
+        '<div class="signal-body"><b>' + esc(s.title) + '</b><span>' + esc(s.why) + '</span><em>' + esc(s.evidence) + '</em></div>' +
+        '<button class="btn sm" onclick="runSignal(\'' + s.id + '\')">' + esc(s.action) + '</button></div>').join('')
+    : '<div class="empty">Caixa limpa. Nada exige decisão agora.<br><span class="small subtle">O Kima continua a vigiar prazos e dados em falta.</span></div>';
+
+  const complete = active.filter(e => e.name && e.role && e.dept && e.salary && e.email && e.nif && e.admission).length;
+  const done = [
+    [active.length + ' colaboradores num único registo', 'Funcionários, folha, frequência e portal partilham a mesma fonte'],
+    [complete + ' fichas validadas', 'Nome, cargo, salário, NIF, email e admissão completos'],
+    [marked.length + ' registos de ponto hoje', present + ' presenças · ' + (marked.length - present) + ' ausências registadas'],
+    ['Folha de ' + MONTH + ' calculada', kz(t.net) + ' líquidos · ' + kz(t.irt) + ' de IRT · ' + kz(t.inssWorker + t.inssCompany) + ' de INSS'],
+    [db.docs.length + ' documento(s) emitido(s)', db.docs.length ? 'Disponíveis no portal do colaborador' : 'Prontos a gerar no módulo Documentos'],
+    [(db.imports || []).length + ' importação(ões) registada(s)', 'Histórico preservado, sem reescrever o Excel']
+  ];
+  document.getElementById('hojeDone').innerHTML = done.map(d =>
+    '<div class="did"><span class="ok">✓</span><div><b>' + esc(d[0]) + '</b><span>' + esc(d[1]) + '</span></div></div>').join('');
+
+  document.getElementById('hojePeople').innerHTML = active.map(e => {
+    const s = db.attendance[e.id + ':' + today];
+    const chip = s === 'P' ? '<span class="chip ok">Presente</span>'
+      : s === 'F' ? '<span class="chip bad">Falta</span>'
+      : s === 'J' ? '<span class="chip warn">Justificada</span>'
+      : '<span class="chip">Por marcar</span>';
+    return '<div class="today-person"><span class="avatar">' + initials(e.name) + '</span><b>' + esc(e.name) +
+      '</b><span class="small muted" style="margin-right:8px">' + esc(e.dept) + '</span>' + chip + '</div>';
+  }).join('');
+  document.getElementById('hojeRate').textContent = rate + '% presente';
+
+  const steps = [
+    ['Cálculo da folha', true],
+    ['Assiduidade do dia', marked.length > 0],
+    ['Recibos emitidos', db.docs.length > 0],
+    ['Folha fechada', db.payroll.status === 'closed']
+  ];
+  const doneCount = steps.filter(s => s[1]).length;
+  const pct = Math.round(doneCount / steps.length * 100);
+  document.getElementById('hojeClose').innerHTML =
+    '<div class="mrow" style="grid-template-columns:1fr 44px"><span class="lbl">Progresso do fecho</span><span class="pct">' + pct + '%</span></div>' +
+    '<div class="progress ' + (pct === 100 ? 'green' : '') + '" style="margin-bottom:12px"><i style="width:' + pct + '%"></i></div>' +
+    steps.map(s => '<div class="did"><span class="ok" style="' + (s[1] ? '' : 'background:var(--line-soft);color:var(--subtle)') + '">' +
+      (s[1] ? '✓' : '·') + '</span><div><b>' + s[0] + '</b></div></div>').join('') +
+    '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
+      (db.payroll.status === 'closed'
+        ? '<button class="btn" onclick="go(\'docs\')">Ver recibos</button><button class="btn" onclick="exportPayrollCSV()">Exportar CSV</button>'
+        : '<button class="btn primary" onclick="closePayroll()">Fechar folha</button><button class="btn" onclick="go(\'payroll\')">Rever cálculo</button>') +
+    '</div>';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   CAIXA DE ENTRADA
+   ══════════════════════════════════════════════════════════════════════ */
+let inboxFilter = 'all';
+function setInboxFilter(f) {
+  inboxFilter = f;
+  document.querySelectorAll('#inboxFilters .filter-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.filter === f));
+  renderInbox();
+}
+function renderInbox() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const signals = getSignals();
+  const counts = { bad: 0, warn: 0, info: 0 };
+  signals.forEach(s => counts[s.sev]++);
+
+  document.getElementById('inboxKpis').innerHTML = [
+    ['Críticos', counts.bad, 'dinheiro, dados ou prazos'],
+    ['Avisos', counts.warn, 'precisam de decisão'],
+    ['Sugestões', counts.info, 'melhorias de operação'],
+    ['Total aberto', signals.length, 'sinais explicados'],
+  ].map(k => '<div class="kpi"><div class="lbl">' + k[0] + '</div><div class="val">' + k[1] +
+    '</div><div class="hint">' + k[2] + '</div></div>').join('');
+
+  document.getElementById('inboxSummary').textContent =
+    signals.length + ' sinal(is) em ' + active.length + ' colaboradores · actualizado ' +
+    new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+
+  const list = signals.filter(s => inboxFilter === 'all' || s.sev === inboxFilter);
+  document.getElementById('inboxList').innerHTML = list.length
+    ? list.map(s =>
+        '<div class="inbox-row"><span class="sev ' + s.sev + '">' + s.icon + '</span>' +
+        '<div class="body"><b>' + esc(s.title) + ' <span class="chip ' +
+        (s.sev === 'bad' ? 'bad' : s.sev === 'warn' ? 'warn' : 'info') + '">' + sevLabel(s.sev) + '</span></b>' +
+        '<p>' + esc(s.why) + '</p><em>' + esc(s.evidence) + '</em></div>' +
+        '<div class="acts"><button class="btn sm primary" onclick="runSignal(\'' + s.id + '\')">' + esc(s.action) + '</button>' +
+        (s.page ? '<button class="btn sm" onclick="go(\'' + s.page + '\')">Abrir módulo</button>' : '') +
+        '</div></div>').join('')
+    : '<div class="empty">Caixa limpa para este filtro.<br><span class="small subtle">O Kima continua a verificar salários, NIF e prazos.</span></div>';
+
+  document.getElementById('inboxActivity').innerHTML = (db.activity || []).slice(0, 8).map(a =>
+    '<div style="display:flex;gap:9px;padding:7px 0;border-bottom:1px solid var(--line-soft)">' +
+    '<span style="width:6px;height:6px;border-radius:50%;background:var(--brand);margin-top:7px;flex:none"></span>' +
+    '<div><div style="font-size:12px;color:var(--body)">' + esc(a.text) + '</div>' +
+    '<div class="small subtle">' + fmtDateTime(a.at) + '</div></div></div>').join('') ||
+    '<div class="empty">Sem actividade registada.</div>';
+
+  const badge = document.getElementById('inboxNavBadge');
+  badge.textContent = signals.length;
+  badge.style.display = signals.length ? 'grid' : 'none';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   COMMAND PALETTE (Ctrl/⌘ + K)
+   ══════════════════════════════════════════════════════════════════════ */
+let cmdkItems = [];
+let cmdkIndex = 0;
+let cmdOpen = false;
+
+function cmdDefs() {
+  const defs = [];
+  [
+    ['hoje', 'Ir para Hoje', 'Navegar'],
+    ['inbox', 'Abrir Caixa de Entrada', 'Navegar'],
+    ['dashboard', 'Ver Visão Geral da migração', 'Navegar'],
+    ['migracao', 'Importar do Excel', 'Navegar'],
+    ['employees', 'Abrir Funcionários', 'Navegar'],
+    ['attendance', 'Abrir Frequência', 'Navegar'],
+    ['payroll', 'Abrir Folha de Pagamento', 'Navegar'],
+    ['docs', 'Abrir Documentos', 'Navegar'],
+    ['portal', 'Abrir Portal do Colaborador', 'Navegar'],
+    ['ia', 'Abrir Assistente', 'Navegar']
+  ].forEach(d => defs.push({ label: d[1], group: d[2], icon: '→', run: () => go(d[0]) }));
+
+  if (db.payroll.status !== 'closed') {
+    defs.push({ label: 'Fechar folha de ' + MONTH, group: 'Acção', icon: '✓', keywords: 'fechar folha payroll processar', run: closePayroll });
+  } else {
+    defs.push({ label: 'Reabrir folha de ' + MONTH, group: 'Acção', icon: '↺', keywords: 'reabrir folha payroll', run: reopenPayroll });
+  }
+  defs.push({ label: 'Marcar todos presentes hoje', group: 'Acção', icon: '▣', keywords: 'frequencia ponto presenca', run: markAllPresent });
+  defs.push({ label: 'Exportar folha em CSV', group: 'Acção', icon: '⇩', keywords: 'exportar csv contabilidade', run: exportPayrollCSV });
+  defs.push({ label: 'Emitir documento', group: 'Acção', icon: '▧', keywords: 'declaracao recibo ferias', run: () => go('docs') });
+  defs.push({ label: 'Abrir guia do protótipo', group: 'Acção', icon: '?', keywords: 'ajuda guia o que e real', run: openGuide });
+
+  getSignals().forEach(s => defs.push({
+    label: 'Rever: ' + s.title, group: 'Sinal', icon: s.icon,
+    keywords: s.why + ' ' + s.evidence,
+    run: () => runSignal(s.id)
+  }));
+
+  db.employees.filter(e => e.status !== 'inactive').forEach(e => defs.push({
+    label: 'Abrir ficha de ' + e.name, group: 'Colaborador', icon: initials(e.name),
+    keywords: e.role + ' ' + e.dept + ' ' + (e.nif || ''),
+    run: () => openEmployee(e.id)
+  }));
+  return defs;
+}
+function cmdScore(item, q) {
+  if (!q) return 1;
+  const hay = normText(item.label + ' ' + item.group + ' ' + (item.keywords || ''));
+  if (hay.startsWith(q)) return 4;
+  if (hay.includes(q)) return 3;
+  const words = q.split(/\s+/).filter(Boolean);
+  if (words.length && words.every(w => hay.includes(w))) return 2;
+  return 0;
+}
+function renderCmdk() {
+  const input = document.getElementById('cmdkInput');
+  const q = normText(input.value.trim());
+  const scored = cmdDefs().map(d => ({ d, s: cmdScore(d, q) })).filter(x => x.s > 0);
+  cmdkItems = (q ? scored.sort((a, b) => b.s - a.s) : scored).slice(0, 40).map(x => x.d);
+  if (cmdkIndex >= cmdkItems.length) cmdkIndex = 0;
+  document.getElementById('cmdkList').innerHTML = cmdkItems.length
+    ? cmdkItems.map((it, i) =>
+        '<div class="cmdk-row' + (i === cmdkIndex ? ' sel' : '') + '" role="option" aria-selected="' + (i === cmdkIndex) + '" onclick="runCmdk(' + i + ')">' +
+        '<span class="ic">' + esc(it.icon) + '</span><b>' + esc(it.label) + '</b>' +
+        '<span class="grp">' + esc(it.group) + '</span></div>').join('')
+    : '<div class="cmdk-empty">Nada encontrado. Tente “folha”, “férias” ou o nome de alguém.</div>';
+}
+function openCmdk() {
+  cmdOpen = true;
+  cmdkIndex = 0;
+  document.getElementById('cmdk').classList.add('open');
+  const input = document.getElementById('cmdkInput');
+  input.value = '';
+  renderCmdk();
+  setTimeout(() => input.focus(), 30);
+}
+function closeCmdk() {
+  cmdOpen = false;
+  document.getElementById('cmdk').classList.remove('open');
+}
+function toggleCmdk() {
+  if (cmdOpen) closeCmdk(); else openCmdk();
+}
+function cmdkMove(delta) {
+  if (!cmdkItems.length) return;
+  cmdkIndex = (cmdkIndex + delta + cmdkItems.length) % cmdkItems.length;
+  renderCmdk();
+  const sel = document.querySelector('#cmdkList .cmdk-row.sel');
+  if (sel) sel.scrollIntoView({ block: 'nearest' });
+}
+function runCmdk(i) {
+  const it = cmdkItems[i];
+  closeCmdk();
+  if (it && typeof it.run === 'function') it.run();
+}
+document.addEventListener('keydown', function (e) {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+    e.preventDefault();
+    toggleCmdk();
+    return;
+  }
+  if (!cmdOpen) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeCmdk(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); cmdkMove(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); cmdkMove(-1); }
+  else if (e.key === 'Enter') { e.preventDefault(); runCmdk(cmdkIndex); }
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+   DASHBOARD
+   ══════════════════════════════════════════════════════════════════════ */
+function completion() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const total = Math.max(active.length, 1);
+  const withAll = active.filter(e => e.name && e.role && e.dept && e.salary && e.email && e.nif && e.admission).length;
+  const marked = active.filter(e => db.attendance[e.id + ':' + todayKey()]).length;
+  const docs = db.docs.length;
+  return {
+    dados: Math.round(withAll / total * 100),
+    salarios: active.length ? Math.round(active.filter(e => e.salary > 0).length / total * 100) : 0,
+    assiduidade: marked ? Math.round(marked / total * 100) : 0,
+    documentos: Math.min(100, Math.round(docs / Math.max(active.length, 1) * 100)),
+    total: active.length
+  };
+}
+function renderDashboard() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const t = payrollTotals();
+  const c = completion();
+  const today = todayKey();
+  const marked = active.filter(e => db.attendance[e.id + ':' + today]).length;
+  const rate = active.length ? Math.round(marked / active.length * 100) : 0;
+
+  document.getElementById('kpis').innerHTML = [
+    ['Colaboradores', active.length, 'registados no Kima'],
+    ['Custo mensal da folha', kz(t.companyCost), 'salários + INSS entidade'],
+    ['Presenças hoje', rate + '%', marked + ' de ' + active.length + ' marcados'],
+    ['Documentos emitidos', db.docs.length, db.docs.length ? 'disponíveis no portal' : 'nenhum ainda']
+  ].map(k => '<div class="kpi"><div class="lbl">' + k[0] + '</div><div class="val">' + k[1] +
+    '</div><div class="hint">' + k[2] + '</div></div>').join('');
+
+  const rows = [
+    ['Dados pessoais', c.dados],
+    ['Salários e NIF', c.salarios],
+    ['Assiduidade de hoje', c.assiduidade],
+    ['Documentos emitidos', c.documentos]
+  ];
+  document.getElementById('migrationRows').innerHTML = rows.map(r =>
+    '<div class="mrow"><span class="lbl">' + r[0] + '</span>' +
+    '<div class="progress ' + (r[1] >= 100 ? 'green' : '') + '"><i style="width:' + r[1] + '%"></i></div>' +
+    '<span class="pct">' + r[1] + '%</span></div>').join('');
+
+  const total = Math.round((c.dados + c.salarios + c.assiduidade + c.documentos) / 4);
+  document.getElementById('migrationTotal').textContent = total + '%';
+  document.getElementById('migrationBar').style.width = total + '%';
+
+  const steps = [
+    { done: c.dados >= 80, b: 'Importar colaboradores', s: 'Do Excel ou ficheiro existente' },
+    { done: db.employees.length > 0, b: 'Configurar empresa e moeda', s: 'AOA · regime geral' },
+    { done: c.salarios >= 100, b: 'Validar salários e NIF', s: 'Base para a folha e documentos' },
+    { done: db.payroll.status === 'closed', b: 'Fechar a primeira folha', s: 'Com recibos disponíveis' },
+    { done: db.docs.length > 0, b: 'Emitir o primeiro documento', s: 'Declaração de trabalho' },
+    { done: c.assiduidade > 0, b: 'Activar frequência', s: 'O RH marca dentro do Kima' }
+  ];
+  document.getElementById('checklist').innerHTML = steps.map(s =>
+    '<div class="check ' + (s.done ? 'done' : 'todo') + '"><span class="mark">' + (s.done ? '✓' : '!') + '</span>' +
+    '<div><b>' + s.b + '</b><span>' + s.s + '</span></div></div>').join('');
+
+  document.getElementById('activity').innerHTML = db.activity.slice(0, 6).map(a =>
+    '<div style="display:flex;gap:9px;padding:7px 0;border-bottom:1px solid var(--line-soft)">' +
+    '<span style="width:6px;height:6px;border-radius:50%;background:var(--brand);margin-top:7px;flex:none"></span>' +
+    '<div><div style="font-size:12px;color:var(--body)">' + esc(a.text) + '</div>' +
+    '<div class="small subtle">' + fmtDateTime(a.at) + '</div></div></div>').join('') ||
+    '<div class="empty">Sem actividade registada.</div>';
+
+  document.getElementById('opStatus').innerHTML =
+    '<div style="display:flex;flex-direction:column;gap:9px">' +
+      statusRow('Folha do mês', db.payroll.status === 'closed'
+        ? '<span class="chip ok">Fechada</span>'
+        : '<span class="chip warn">Em aberto</span>') +
+      statusRow('Colaboradores activos', '<b style="color:var(--ink)">' + active.length + '</b>') +
+      statusRow('Custo total da folha', '<b style="color:var(--ink)">' + kz(t.companyCost) + '</b>') +
+      statusRow('Líquido a pagar', '<b style="color:var(--ink)">' + kz(t.net) + '</b>') +
+      statusRow('IRT a entregar', '<b style="color:var(--ink)">' + kz(t.irt) + '</b>') +
+      statusRow('INSS total (3% + 8%)', '<b style="color:var(--ink)">' + kz(t.inssWorker + t.inssCompany) + '</b>') +
+    '</div>';
+}
+function statusRow(label, value) {
+  return '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding-bottom:7px;border-bottom:1px solid var(--line-soft)">' +
+    '<span class="muted">' + label + '</span><span>' + value + '</span></div>';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   IMPORTAÇÃO DO EXCEL
+   ══════════════════════════════════════════════════════════════════════ */
+const SAMPLE = 'Nome\tCargo\tDepartamento\tSalário\tEmail\tNIF\tAdmissão\n' +
+  'Ana Manuel\tContabilista\tFinanças\t320 000\tana.manuel@kima.ao\t003123456LA041\t2023-04-10\n' +
+  'Carlos Domingos\tTécnico de Operações\tOperações\t185 000\tcarlos.domingos@kima.ao\t003987654LA032\t2022-01-17\n' +
+  'Joana Baptista\tGestora de RH\tRecursos Humanos\t420 000\tjoana.baptista@kima.ao\t004112233LA018\t2021-09-01\n' +
+  'Miguel Kiala\tComercial\tComercial\t250 000\tmiguel.kiala@kima.ao\t003556677LA027\t2024-02-12';
+
+const HEADER_MAP = {
+  nome: 'name', name: 'name', colaborador: 'name', funcionario: 'name', 'funcionário': 'name',
+  cargo: 'role', funcao: 'role', 'função': 'role', position: 'role',
+  departamento: 'dept', sector: 'dept', 'sector': 'dept', department: 'dept',
+  salario: 'salary', 'salário': 'salary', vencimento: 'salary', 'salário base': 'salary',
+  email: 'email', 'e-mail': 'email', correio: 'email',
+  nif: 'nif', bi: 'nif', 'nº contribuinte': 'nif',
+  admissao: 'admission', 'admissão': 'admission', data: 'admission', entrada: 'admission'
+};
+let importState = null;
+
+function fillSample() {
+  document.getElementById('importText').value = SAMPLE;
+  resetImport();
+  document.getElementById('importHint').textContent = 'Exemplo carregado. Clique em "Analisar dados".';
+}
+function detectDelimiter(line) {
+  if (line.includes('\t')) return '\t';
+  if (line.includes(';')) return ';';
+  if (line.includes(',')) return ',';
+  return '\t';
+}
+function normHeader(h) {
+  return h.trim().toLowerCase().replace(/^["']|["']$/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function parseNumber(v) {
+  if (v == null) return 0;
+  let s = String(v).replace(/[^\d,.\-]/g, '').trim();
+  if (!s) return 0;
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',')) s = s.replace(',', '.');
+  const n = Number(s);
+  return isFinite(n) ? Math.round(n) : 0;
+}
+function parseImport(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+  if (!lines.length) return null;
+  const delim = detectDelimiter(lines[0]);
+  const split = l => l.split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
+  const first = split(lines[0]);
+  const hasHeader = first.some(c => HEADER_MAP[normHeader(c)]);
+  const headers = hasHeader ? first : ['Nome', 'Cargo', 'Departamento', 'Salário', 'Email', 'NIF', 'Admissão'];
+  const dataLines = hasHeader ? lines.slice(1) : lines;
+  const mapping = headers.map(h => HEADER_MAP[normHeader(h)] || null);
+
+  const rows = [];
+  const problems = [];
+  dataLines.forEach((line, i) => {
+    const cells = split(line);
+    if (cells.every(c => !c)) return;
+    const obj = { name: '', role: '', dept: '', salary: 0, email: '', nif: '', admission: '' };
+    mapping.forEach((key, idx) => {
+      if (!key) return;
+      obj[key] = cells[idx] != null ? cells[idx] : '';
+    });
+    obj.salary = parseNumber(obj.salary);
+    if (!obj.name) { problems.push('Linha ' + (i + (hasHeader ? 2 : 1)) + ': sem nome — ignorada'); return; }
+    if (!obj.salary) problems.push('Linha ' + (i + (hasHeader ? 2 : 1)) + ': salário inválido em "' + obj.name + '"');
+    const dup = db.employees.some(e => e.name.toLowerCase() === obj.name.toLowerCase());
+    rows.push({ ...obj, dup, valid: !!obj.name });
+  });
+  return { headers, mapping, rows, problems, hasHeader };
+}
+function analyzeImport() {
+  const text = document.getElementById('importText').value;
+  const parsed = parseImport(text);
+  if (!parsed || !parsed.rows.length) {
+    toast('Nada para importar', 'Cole uma tabela com pelo menos um nome.', 'bad');
+    return;
+  }
+  importState = parsed;
+  const card = document.getElementById('importPreviewCard');
+  card.style.display = 'block';
+  const newRows = parsed.rows.filter(r => !r.dup).length;
+  const dups = parsed.rows.filter(r => r.dup).length;
+  document.getElementById('importSummary').textContent =
+    parsed.rows.length + ' linha(s) detectada(s) · ' + newRows + ' novo(s)' + (dups ? ' · ' + dups + ' duplicado(s)' : '') +
+    (parsed.problems.length ? ' · ' + parsed.problems.length + ' aviso(s)' : '');
+  document.getElementById('confirmImportBtn').textContent = 'Importar ' + newRows + ' colaborador(es)';
+  document.getElementById('confirmImportBtn').disabled = newRows === 0;
+
+  const mapChips = parsed.headers.map((h, i) => {
+    const key = parsed.mapping[i];
+    const label = key ? ({name:'Nome',role:'Cargo',dept:'Departamento',salary:'Salário',email:'Email',nif:'NIF',admission:'Admissão'})[key] : 'Ignorada';
+    return '<span class="chip ' + (key ? 'brand' : '') + '">' + esc(h) + ' → ' + label + '</span>';
+  }).join(' ');
+  document.getElementById('importMapping').innerHTML =
+    '<div class="small muted" style="margin-bottom:6px">Colunas detectadas</div>' + mapChips +
+    (parsed.problems.length ? '<div class="small" style="color:var(--warning-ink);margin-top:8px">⚠ ' + parsed.problems.map(esc).join(' · ') + '</div>' : '');
+
+  document.getElementById('importPreview').innerHTML =
+    '<table><thead><tr><th>Nome</th><th>Cargo</th><th>Departamento</th><th class="num">Salário</th><th>Email</th><th>NIF</th><th>Admissão</th><th>Estado</th></tr></thead><tbody>' +
+    parsed.rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.role) + '</td><td>' + esc(r.dept) +
+      '</td><td class="num">' + kz(r.salary) + '</td><td class="small">' + esc(r.email) + '</td><td class="small">' +
+      esc(r.nif) + '</td><td class="small">' + fmtDate(r.admission) + '</td><td>' +
+      (r.dup ? '<span class="chip warn">Duplicado</span>' : '<span class="chip ok">Novo</span>') + '</td></tr>').join('') +
+    '</tbody></table>';
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function resetImport() {
+  importState = null;
+  document.getElementById('importPreviewCard').style.display = 'none';
+  document.getElementById('importHint').textContent = 'Aceita colunas separadas por tabulação, ponto e vírgula ou vírgula.';
+}
+function confirmImport() {
+  if (!importState) return;
+  const fresh = importState.rows.filter(r => !r.dup);
+  if (!fresh.length) { toast('Sem novidades', 'Todas as linhas já existem.', 'bad'); return; }
+  let nextId = Math.max(0, ...db.employees.map(e => e.id)) + 1;
+  fresh.forEach(r => {
+    db.employees.push({
+      id: nextId++, name: r.name, role: r.role || 'A definir', dept: r.dept || 'Operações',
+      salary: r.salary || 0, email: r.email || '', nif: r.nif || '',
+      admission: r.admission || todayKey(), vacation: 22, status: 'active'
+    });
+    r.dup = true;
+  });
+  db.imports.unshift({ at: isoNow(), count: fresh.length, source: 'Colagem do Excel' });
+  db.activity.unshift({ at: isoNow(), text: fresh.length + ' colaborador(es) importado(s) do Excel' });
+  save();
+  resetImport();
+  document.getElementById('importText').value = '';
+  renderAll();
+  toast('Importação concluída', fresh.length + ' colaborador(es) adicionado(s) ao Kima.', 'ok');
+}
+function renderImportHistory() {
+  const el = document.getElementById('importHistory');
+  if (!db.imports.length) { el.innerHTML = '<div class="empty">Ainda sem importações.</div>'; return; }
+  el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Quando</th><th>Origem</th><th class="num">Registos</th><th>Resultado</th></tr></thead><tbody>' +
+    db.imports.map(i => '<tr><td>' + fmtDateTime(i.at) + '</td><td>' + esc(i.source) + '</td><td class="num">' + i.count +
+      '</td><td><span class="chip ok">Concluída</span></td></tr>').join('') + '</tbody></table></div>';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   FUNCIONÁRIOS
+   ══════════════════════════════════════════════════════════════════════ */
+function renderEmployees() {
+  const q = (document.getElementById('empSearch').value || '').toLowerCase();
+  const list = db.employees.filter(e =>
+    !q || e.name.toLowerCase().includes(q) || e.role.toLowerCase().includes(q) || e.dept.toLowerCase().includes(q));
+  document.getElementById('empSummary').textContent =
+    db.employees.length + ' colaboradores · ' + db.employees.filter(e => e.status !== 'inactive').length + ' activos';
+  const el = document.getElementById('employeesTable');
+  if (!list.length) { el.innerHTML = '<div class="empty">Nenhum colaborador encontrado.</div>'; return; }
+  el.innerHTML = '<table><thead><tr><th>Colaborador</th><th>Cargo</th><th>Departamento</th><th class="num">Salário base</th><th class="num">Líquido</th><th>NIF</th><th>Admissão</th><th></th></tr></thead><tbody>' +
+    list.map(e => {
+      const l = calcLine(e);
+      return '<tr><td><div class="who"><span class="avatar">' + initials(e.name) + '</span><div><b>' + esc(e.name) +
+        '</b><span>' + esc(e.email || 'sem email') + '</span></div></div></td><td>' + esc(e.role) + '</td><td>' + esc(e.dept) +
+        '</td><td class="num">' + kz(e.salary) + '</td><td class="num"><b style="color:var(--ink)">' + kz(l.net) + '</b></td><td class="small">' +
+        esc(e.nif || '—') + '</td><td class="small">' + fmtDate(e.admission) + '</td><td class="num">' +
+        '<button class="btn sm" onclick="openEmployee(' + e.id + ')">Ver</button></td></tr>';
+    }).join('') + '</tbody></table>';
+}
+function openEmployee(id) {
+  const e = db.employees.find(x => x.id === id);
+  if (!e) return;
+  const l = calcLine(e);
+  openModal(
+    '<h3>' + esc(e.name) + '</h3><p class="modal-sub">' + esc(e.role) + ' · ' + esc(e.dept) + '</p>' +
+    '<div class="grid g2">' +
+      '<div><div class="small muted">Salário base</div><b>' + kz(l.gross) + '</b></div>' +
+      '<div><div class="small muted">Salário líquido</div><b>' + kz(l.net) + '</b></div>' +
+      '<div><div class="small muted">INSS (3%)</div><b>' + kz(l.inssWorker) + '</b></div>' +
+      '<div><div class="small muted">IRT</div><b>' + kz(l.irt) + '</b></div>' +
+    '</div>' +
+    '<div style="margin-top:14px;display:flex;flex-direction:column;gap:7px">' +
+      statusRow('Email', esc(e.email || '—')) + statusRow('NIF', esc(e.nif || '—')) +
+      statusRow('Admissão', fmtDate(e.admission)) + statusRow('Férias disponíveis', e.vacation + ' dias') +
+    '</div>' +
+    '<div class="actions"><button class="btn" onclick="closeModal()">Fechar</button>' +
+    '<button class="btn primary" onclick="closeModal();go(\'portal\');selectPortal(' + e.id + ')">Abrir no portal</button></div>'
+  );
+}
+function openAddEmployee() {
+  openModal(
+    '<h3>Novo colaborador</h3><p class="modal-sub">Os dados entram directamente no Kima, sem Excel.</p>' +
+    '<div class="field"><label>Nome completo</label><input id="neName" placeholder="Ex.: Maria Antónia" /></div>' +
+    '<div class="grid g2">' +
+      '<div class="field"><label>Cargo</label><input id="neRole" placeholder="Ex.: Contabilista" /></div>' +
+      '<div class="field"><label>Departamento</label><select id="neDept">' + DEPTS.map(d => '<option>' + d + '</option>').join('') + '</select></div>' +
+    '</div>' +
+    '<div class="grid g2">' +
+      '<div class="field"><label>Salário base (Kz)</label><input id="neSalary" type="number" placeholder="250000" /></div>' +
+      '<div class="field"><label>Admissão</label><input id="neAdmission" type="date" value="' + todayKey() + '" /></div>' +
+    '</div>' +
+    '<div class="field"><label>Email</label><input id="neEmail" type="email" placeholder="nome@empresa.ao" /></div>' +
+    '<div class="field"><label>NIF</label><input id="neNif" placeholder="003..." /></div>' +
+    '<div class="actions"><button class="btn" onclick="closeModal()">Cancelar</button>' +
+    '<button class="btn primary" onclick="addEmployee()">Adicionar</button></div>'
+  );
+}
+function addEmployee() {
+  const name = document.getElementById('neName').value.trim();
+  const salary = parseNumber(document.getElementById('neSalary').value);
+  if (!name) { toast('Falta o nome', 'Indique o nome do colaborador.', 'bad'); return; }
+  if (!salary) { toast('Falta o salário', 'Indique o salário base.', 'bad'); return; }
+  db.employees.push({
+    id: Math.max(0, ...db.employees.map(e => e.id)) + 1, name: name,
+    role: document.getElementById('neRole').value.trim() || 'A definir',
+    dept: document.getElementById('neDept').value, salary: salary,
+    email: document.getElementById('neEmail').value.trim(),
+    nif: document.getElementById('neNif').value.trim(),
+    admission: document.getElementById('neAdmission').value || todayKey(),
+    vacation: 22, status: 'active'
+  });
+  save(); closeModal(); renderAll();
+  toast('Colaborador adicionado', name + ' já aparece na folha e no portal.', 'ok');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   FREQUÊNCIA
+   ══════════════════════════════════════════════════════════════════════ */
+function renderAttendance() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const today = todayKey();
+  const counts = { P: 0, F: 0, J: 0, '-': 0 };
+  active.forEach(e => {
+    const s = db.attendance[e.id + ':' + today] || '-';
+    counts[s] = (counts[s] || 0) + 1;
+  });
+  const rate = active.length ? Math.round(counts.P / active.length * 100) : 0;
+
+  document.getElementById('attKpis').innerHTML = [
+    ['Presenças', counts.P, 'de ' + active.length + ' colaboradores'],
+    ['Faltas', counts.F, 'sem justificação'],
+    ['Justificadas', counts.J, 'licença ou atestado'],
+    ['Taxa de presença', rate + '%', 'hoje']
+  ].map(k => '<div class="kpi"><div class="lbl">' + k[0] + '</div><div class="val">' + k[1] +
+    '</div><div class="hint">' + k[2] + '</div></div>').join('');
+
+  document.getElementById('attToday').textContent =
+    new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+  document.getElementById('attendanceTable').innerHTML =
+    '<table><thead><tr><th>Colaborador</th><th>Departamento</th><th>Estado de hoje</th><th>Últimos 30 dias</th><th class="num">Acção</th></tr></thead><tbody>' +
+    active.map(e => {
+      const s = db.attendance[e.id + ':' + today] || '';
+      const hist = last30(e.id);
+      return '<tr><td><div class="who"><span class="avatar">' + initials(e.name) + '</span><div><b>' + esc(e.name) +
+        '</b><span>' + esc(e.role) + '</span></div></div></td><td>' + esc(e.dept) + '</td><td>' +
+        (s === 'P' ? '<span class="chip ok">Presente</span>' :
+         s === 'F' ? '<span class="chip bad">Falta</span>' :
+         s === 'J' ? '<span class="chip warn">Justificada</span>' : '<span class="chip">Por marcar</span>') +
+        '</td><td class="small muted">' + hist.p + 'P · ' + hist.f + 'F · ' + hist.j + 'J</td>' +
+        '<td class="num"><div class="att-actions" style="justify-content:flex-end">' +
+          ['P', 'F', 'J'].map(k => '<button class="' + (s === k ? 'on ' : '') + k + '" onclick="markAttendance(' +
+            e.id + ',\'' + k + '\')" title="' + ({ P: 'Presente', F: 'Falta', J: 'Justificada' })[k] + '">' + k + '</button>').join('') +
+        '</div></td></tr>';
+    }).join('') + '</tbody></table>';
+}
+function last30(id) {
+  const res = { p: 0, f: 0, j: 0 };
+  const keys = Object.keys(db.attendance).filter(k => k.startsWith(id + ':'));
+  keys.forEach(k => {
+    const v = db.attendance[k];
+    if (v === 'P') res.p++; else if (v === 'F') res.f++; else if (v === 'J') res.j++;
+  });
+  return res;
+}
+function markAttendance(id, value) {
+  const key = id + ':' + todayKey();
+  if (db.attendance[key] === value) delete db.attendance[key];
+  else db.attendance[key] = value;
+  save(); renderAll();
+}
+function markAllPresent() {
+  const today = todayKey();
+  db.employees.filter(e => e.status !== 'inactive').forEach(e => { db.attendance[e.id + ':' + today] = 'P'; });
+  save(); renderAll();
+  toast('Frequência marcada', 'Todos os colaboradores activos estão presentes hoje.', 'ok');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   FOLHA
+   ══════════════════════════════════════════════════════════════════════ */
+function renderPayroll() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const t = payrollTotals();
+  document.getElementById('payrollKpis').innerHTML = [
+    ['Bruto mensal', kz(t.gross), active.length + ' colaboradores'],
+    ['Líquido a pagar', kz(t.net), 'após INSS e IRT'],
+    ['IRT a entregar', kz(t.irt), 'retenção na fonte'],
+    ['Custo da empresa', kz(t.companyCost), 'inclui INSS 8%']
+  ].map(k => '<div class="kpi"><div class="lbl">' + k[0] + '</div><div class="val">' + k[1] +
+    '</div><div class="hint">' + k[2] + '</div></div>').join('');
+
+  document.getElementById('payrollActions').innerHTML = db.payroll.status === 'closed'
+    ? '<span class="chip ok">Fechada · ' + fmtDateTime(db.payroll.closedAt) + '</span>' +
+      '<button class="btn" onclick="reopenPayroll()">Reabrir</button>'
+    : '<span class="chip warn">Em aberto</span>' +
+      '<button class="btn primary" onclick="closePayroll()">Fechar folha</button>';
+
+  document.getElementById('payrollTable').innerHTML =
+    '<table><thead><tr><th>Colaborador</th><th class="num">Bruto</th><th class="num">INSS 3%</th>' +
+    '<th class="num">IRT</th><th class="num">Líquido</th><th class="num">INSS empresa 8%</th>' +
+    '<th class="num">Custo total</th><th></th></tr></thead><tbody>' +
+    active.map(e => {
+      const l = calcLine(e);
+      return '<tr><td><div class="who"><span class="avatar">' + initials(e.name) + '</span><div><b>' + esc(e.name) +
+        '</b><span>' + esc(e.dept) + '</span></div></div></td><td class="num">' + kz(l.gross) +
+        '</td><td class="num muted">' + kz(l.inssWorker) + '</td><td class="num muted">' + kz(l.irt) +
+        '</td><td class="num"><b style="color:var(--ink)">' + kz(l.net) + '</b></td><td class="num muted">' +
+        kz(l.inssCompany) + '</td><td class="num">' + kz(l.companyCost) + '</td>' +
+        '<td class="num"><button class="btn sm" onclick="downloadReceipt(' + e.id + ')">Recibo</button></td></tr>';
+    }).join('') +
+    '<tr style="background:var(--muted-surface)"><td><b style="color:var(--ink)">Total</b></td><td class="num"><b>' +
+      kz(t.gross) + '</b></td><td class="num">' + kz(t.inssWorker) + '</td><td class="num">' + kz(t.irt) +
+      '</td><td class="num"><b>' + kz(t.net) + '</b></td><td class="num">' + kz(t.inssCompany) +
+      '</td><td class="num"><b>' + kz(t.companyCost) + '</b></td><td></td></tr>' +
+    '</tbody></table>';
+
+  document.getElementById('payrollHint').textContent = db.payroll.status === 'closed'
+    ? 'Folha fechada: os recibos estão disponíveis no portal do colaborador.'
+    : 'Cálculo simplificado para demonstração. Não substitui validação fiscal.';
+}
+function closePayroll() {
+  db.payroll = { status: 'closed', closedAt: isoNow() };
+  db.activity.unshift({ at: isoNow(), text: 'Folha de ' + MONTH + ' fechada' });
+  save(); renderAll();
+  toast('Folha fechada', 'Os recibos ficaram disponíveis para os colaboradores.', 'ok');
+}
+function reopenPayroll() {
+  db.payroll = { status: 'open', closedAt: null };
+  save(); renderAll();
+  toast('Folha reaberta', 'Pode ajustar salários e voltar a fechar.', '');
+}
+function exportPayrollCSV() {
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const lines = ['Nome;Cargo;Departamento;Bruto;INSS 3%;IRT;Liquido;INSS Empresa 8%;Custo Total'];
+  active.forEach(e => {
+    const l = calcLine(e);
+    lines.push([e.name, e.role, e.dept, l.gross, l.inssWorker, l.irt, l.net, l.inssCompany, l.companyCost].join(';'));
+  });
+  downloadFile('folha-' + MONTH.toLowerCase().replace(/\s+/g, '-') + '.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+  toast('CSV exportado', 'A folha saiu pronta para contabilidade.', 'ok');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   DOCUMENTOS
+   ══════════════════════════════════════════════════════════════════════ */
+function renderDocs() {
+  const sel = document.getElementById('docEmployee');
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = db.employees.map(e => '<option value="' + e.id + '">' + esc(e.name) + '</option>').join('');
+    if (prev) sel.value = prev;
+  }
+  document.getElementById('docsSummary').textContent =
+    db.docs.length ? db.docs.length + ' documento(s) emitido(s)' : 'Nenhum documento emitido ainda';
+
+  const el = document.getElementById('docsList');
+  if (!db.docs.length) {
+    el.innerHTML = '<div class="empty">Gere uma declaração para começar.<br><span class="small subtle">O documento ficará listado aqui e no portal do colaborador.</span></div>';
+    return;
+  }
+  el.innerHTML = db.docs.map(d =>
+    '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft)">' +
+      '<div style="width:30px;height:30px;border-radius:8px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-size:12px;flex:none">▧</div>' +
+      '<div style="flex:1;min-width:0"><b style="display:block;font-size:12.5px;color:var(--ink)">' + esc(d.title) + '</b>' +
+      '<span class="small muted">' + esc(d.employeeName) + ' · ' + fmtDateTime(d.at) + '</span></div>' +
+      '<button class="btn sm" onclick="redownloadDoc(' + d.id + ')">Abrir</button>' +
+    '</div>').join('');
+}
+function docPayload(emp, type) {
+  const l = calcLine(emp);
+  const today = new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'long', year: 'numeric' });
+  if (type === 'recibo') {
+    return {
+      title: 'Recibo de vencimento · ' + MONTH,
+      html: '<h1>Recibo de Vencimento</h1><p class="sub">' + MONTH + '</p>' +
+        '<p><b>Colaborador:</b> ' + esc(emp.name) + '<br><b>Cargo:</b> ' + esc(emp.role) +
+        '<br><b>Departamento:</b> ' + esc(emp.dept) + '<br><b>NIF:</b> ' + esc(emp.nif || '—') + '</p>' +
+        '<table><tr><td>Salário base</td><td class="r">' + kz(l.gross) + '</td></tr>' +
+        '<tr><td>INSS (3%)</td><td class="r">− ' + kz(l.inssWorker) + '</td></tr>' +
+        '<tr><td>IRT</td><td class="r">− ' + kz(l.irt) + '</td></tr>' +
+        '<tr class="total"><td>Líquido a receber</td><td class="r">' + kz(l.net) + '</td></tr></table>' +
+        '<p class="foot">Documento gerado pelo Kima RH em ' + today + '.</p>'
+    };
+  }
+  if (type === 'ferias') {
+    return {
+      title: 'Comprovativo de férias · ' + MONTH,
+      html: '<h1>Comprovativo de Férias</h1>' +
+        '<p><b>Colaborador:</b> ' + esc(emp.name) + '<br><b>Departamento:</b> ' + esc(emp.dept) + '</p>' +
+        '<p>Para os devidos efeitos, declara-se que o colaborador tem <b>' + emp.vacation +
+        ' dias</b> de férias disponíveis à data de ' + today + '.</p>' +
+        '<p class="foot">Documento gerado pelo Kima RH.</p>'
+    };
+  }
+  return {
+    title: 'Declaração de trabalho · ' + emp.name,
+    html: '<h1>Declaração de Trabalho</h1>' +
+      '<p>Para os devidos efeitos, declara-se que <b>' + esc(emp.name) + '</b>, portador do NIF ' +
+      esc(emp.nif || '—') + ', exerce funções de <b>' + esc(emp.role) + '</b> no departamento de <b>' +
+      esc(emp.dept) + '</b>, desde ' + fmtDate(emp.admission) + '.</p>' +
+      '<p>A presente declaração é emitida a pedido do interessado para os fins que considerar convenientes.</p>' +
+      '<p class="foot">Emitido pelo Kima RH em ' + today + '.</p>'
+  };
+}
+function generateDoc() {
+  const empId = Number(document.getElementById('docEmployee').value);
+  const type = document.getElementById('docType').value;
+  const emp = db.employees.find(e => e.id === empId);
+  if (!emp) { toast('Sem colaborador', 'Escolha um colaborador.', 'bad'); return; }
+  const payload = docPayload(emp, type);
+  const doc = {
+    id: Math.max(0, ...db.docs.map(d => d.id)) + 1,
+    employeeId: emp.id, employeeName: emp.name, type: type,
+    title: payload.title, at: isoNow()
+  };
+  db.docs.unshift(doc);
+  logActivity('Documento emitido: ' + doc.title);
+  save();
+  renderAll();
+  downloadFile(slug(doc.title) + '.html', docHTML(payload.title, payload.html), 'text/html;charset=utf-8');
+  toast('Documento emitido', doc.title, 'ok');
+}
+function docHTML(title, body) {
+  return '<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
+    '<style>body{font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:56px auto;padding:0 24px;color:#1f2937;line-height:1.6}' +
+    'h1{font-size:22px;margin-bottom:4px}.sub{color:#6b7280;margin-top:0}' +
+    'table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:8px 0;border-bottom:1px solid #e5e7eb}.r{text-align:right}' +
+    '.total td{font-weight:bold;border-top:2px solid #111827;border-bottom:none}.foot{margin-top:40px;font-size:12px;color:#6b7280}</style></head>' +
+    '<body>' + body + '</body></html>';
+}
+function redownloadDoc(id) {
+  const d = db.docs.find(x => x.id === id);
+  if (!d) return;
+  const emp = db.employees.find(e => e.id === d.employeeId);
+  if (!emp) { toast('Colaborador removido', 'O documento não pode ser regenerado.', 'bad'); return; }
+  const payload = docPayload(emp, d.type);
+  downloadFile(slug(d.title) + '.html', docHTML(payload.title, payload.html), 'text/html;charset=utf-8');
+}
+function downloadReceipt(empId) {
+  const emp = db.employees.find(e => e.id === empId);
+  if (!emp) return;
+  const payload = docPayload(emp, 'recibo');
+  downloadFile(slug(payload.title) + '.html', docHTML(payload.title, payload.html), 'text/html;charset=utf-8');
+  const exists = db.docs.some(d => d.employeeId === empId && d.type === 'recibo');
+  if (!exists) {
+    db.docs.unshift({
+      id: Math.max(0, ...db.docs.map(d => d.id)) + 1, employeeId: empId,
+      employeeName: emp.name, type: 'recibo', title: payload.title, at: isoNow()
+    });
+    save(); renderAll();
+  }
+  toast('Recibo gerado', payload.title, 'ok');
+}
+function slug(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+function downloadFile(name, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 600);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   PORTAL
+   ══════════════════════════════════════════════════════════════════════ */
+function selectPortal(id) {
+  const sel = document.getElementById('portalSelect');
+  if (sel) sel.value = String(id);
+  renderPortal();
+}
+function renderPortal() {
+  const sel = document.getElementById('portalSelect');
+  if (!sel) return;
+  if (!sel.options.length) {
+    sel.innerHTML = db.employees.map(e => '<option value="' + e.id + '">' + esc(e.name) + '</option>').join('');
+  }
+  const id = Number(sel.value) || db.employees[0]?.id;
+  const e = db.employees.find(x => x.id === id) || db.employees[0];
+  if (!e) return;
+  const l = calcLine(e);
+  document.getElementById('portalName').textContent = e.name;
+  document.getElementById('portalRole').textContent = e.role + ' · ' + e.dept;
+  document.getElementById('portalSalary').textContent = kz(e.salary);
+  document.getElementById('portalVacation').textContent = e.vacation + ' dias';
+  document.getElementById('portalAdmission').textContent = fmtDate(e.admission);
+
+  const hist = last30(e.id);
+  const todayStatus = db.attendance[e.id + ':' + todayKey()];
+  document.getElementById('portalDetails').innerHTML =
+    statusRow('Email', esc(e.email || '—')) +
+    statusRow('NIF', esc(e.nif || '—')) +
+    statusRow('Salário líquido estimado', '<b style="color:var(--ink)">' + kz(l.net) + '</b>') +
+    statusRow('INSS (3%)', kz(l.inssWorker)) +
+    statusRow('IRT', kz(l.irt)) +
+    statusRow('Estado hoje', todayStatus === 'P' ? '<span class="chip ok">Presente</span>' :
+      todayStatus === 'F' ? '<span class="chip bad">Falta</span>' :
+      todayStatus === 'J' ? '<span class="chip warn">Justificada</span>' : '<span class="chip">Por marcar</span>');
+
+  document.getElementById('portalAttendance').innerHTML =
+    '<div style="display:flex;gap:16px;margin-bottom:12px">' +
+      portalStat('Presenças', hist.p) + portalStat('Faltas', hist.f) + portalStat('Justificadas', hist.j) +
+    '</div>' +
+    '<div class="progress green"><i style="width:' + (hist.p + hist.f + hist.j ? Math.round(hist.p / (hist.p + hist.f + hist.j) * 100) : 0) + '%"></i></div>' +
+    '<p class="small muted" style="margin-top:7px">Taxa de presença nos registos recentes</p>';
+
+  const docs = db.docs.filter(d => d.employeeId === e.id);
+  document.getElementById('portalDocs').innerHTML = docs.length
+    ? docs.slice(0, 4).map(d =>
+        '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-soft)">' +
+        '<div style="flex:1;min-width:0"><b style="display:block;font-size:12px;color:var(--ink)">' + esc(d.title) + '</b>' +
+        '<span class="small subtle">' + fmtDateTime(d.at) + '</span></div>' +
+        '<button class="btn sm" onclick="redownloadDoc(' + d.id + ')">Abrir</button></div>').join('')
+    : '<div class="empty" style="padding:16px">Ainda sem documentos.<br><span class="small subtle">Fale com o RH pelo Kima.</span></div>';
+}
+function portalStat(label, value) {
+  return '<div><div class="small muted">' + label + '</div><b style="font-size:18px;color:var(--ink)">' + value + '</b></div>';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   ASSISTENTE IA (regras locais — simula o proxy do produto)
+   ══════════════════════════════════════════════════════════════════════ */
+function renderChat() {
+  const log = document.getElementById('chatLog');
+  if (!db.chat.length) {
+    db.chat.push({
+      role: 'ai',
+      html: '<span class="tag">Assistente Kima</span>Olá! Pergunte-me sobre a <b>folha</b>, a <b>assiduidade</b>, os <b>documentos</b> ou a <b>migração</b>. Respondo apenas com dados desta empresa.'
+    });
+    save();
+  }
+  log.innerHTML = db.chat.map(m =>
+    '<div class="msg ' + m.role + '">' + m.html + '</div>').join('');
+  log.scrollTop = log.scrollHeight;
+
+  document.getElementById('chatSuggest').innerHTML =
+    ['Quanto custa a folha?', 'Quem faltou hoje?', 'Como está a migração?']
+      .map(q => '<button onclick="suggestAsk(\'' + q.replace(/'/g, "\\'") + '\')">' + q + '</button>').join('');
+}
+function suggestAsk(q) {
+  document.getElementById('chatInput').value = q;
+  askAI();
+}
+function askAI() {
+  const input = document.getElementById('chatInput');
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  db.chat.push({ role: 'user', html: esc(q) });
+  const answer = aiReply(q);
+  db.chat.push({ role: 'ai', html: '<span class="tag">Assistente Kima</span>' + answer });
+  db.chat = db.chat.slice(-24);
+  save();
+  renderChat();
+}
+function aiReply(raw) {
+  const q = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const active = db.employees.filter(e => e.status !== 'inactive');
+  const t = payrollTotals();
+  const today = todayKey();
+  const present = active.filter(e => db.attendance[e.id + ':' + today] === 'P').length;
+  const absent = active.filter(e => db.attendance[e.id + ':' + today] === 'F');
+  const justified = active.filter(e => db.attendance[e.id + ':' + today] === 'J');
+
+  // salário de uma pessoa
+  const named = active.find(e => q.includes(e.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ')[0]) &&
+    q.includes('salario') || q.includes('liquido') || q.includes('recebe'));
+  if (named && (q.includes('salario') || q.includes('liquido') || q.includes('recebe') || q.includes('quanto'))) {
+    const l = calcLine(named);
+    return 'Para <b>' + esc(named.name) + '</b>, o recibo de ' + MONTH + ' fica assim:' +
+      '<ul><li>Bruto: <b>' + kz(l.gross) + '</b></li>' +
+      '<li>INSS 3%: − ' + kz(l.inssWorker) + '</li>' +
+      '<li>IRT: − ' + kz(l.irt) + '</li>' +
+      '<li>Líquido: <b>' + kz(l.net) + '</b></li></ul>' +
+      '<span class="small muted">Cálculo do protótipo, com a tabela de IRT simplificada.</span>';
+  }
+  if (q.includes('custo') || q.includes('folha') || q.includes('quanto') || q.includes('pagar') || q.includes('salarios')) {
+    return 'A folha de <b>' + MONTH + '</b> tem ' + active.length + ' colaboradores:' +
+      '<ul><li>Bruto: <b>' + kz(t.gross) + '</b></li>' +
+      '<li>Líquido a pagar: <b>' + kz(t.net) + '</b></li>' +
+      '<li>IRT a entregar: ' + kz(t.irt) + '</li>' +
+      '<li>INSS total (3% + 8%): ' + kz(t.inssWorker + t.inssCompany) + '</li>' +
+      '<li>Custo total para a empresa: <b>' + kz(t.companyCost) + '</b></li></ul>' +
+      '<span class="small muted">Estado: ' + (db.payroll.status === 'closed' ? 'folha fechada.' : 'folha ainda em aberto.') + '</span>';
+  }
+  if (q.includes('falta') || q.includes('faltou') || q.includes('assiduidade') || q.includes('presenca') || q.includes('presente')) {
+    let out = 'Hoje há <b>' + present + ' presentes</b> em ' + active.length + ' colaboradores.';
+    if (absent.length) out += '<br><b>Faltas:</b> ' + absent.map(e => esc(e.name)).join(', ') + '.';
+    if (justified.length) out += '<br><b>Justificadas:</b> ' + justified.map(e => esc(e.name)).join(', ') + '.';
+    if (!absent.length && !justified.length) out += ' Ninguém falta nem tem ausência justificada.';
+    return out + '<br><span class="small muted">Pode marcar a frequência no módulo Frequência.</span>';
+  }
+  if (q.includes('ferias')) {
+    const sorted = active.slice().sort((a, b) => b.vacation - a.vacation);
+    return 'Saldo de férias por colaborador:' +
+      '<ul>' + sorted.slice(0, 5).map(e => '<li>' + esc(e.name) + ': <b>' + e.vacation + ' dias</b></li>').join('') + '</ul>' +
+      '<span class="small muted">Neste protótipo o saldo é demonstrativo.</span>';
+  }
+  if (q.includes('migracao') || q.includes('excel') || q.includes('import')) {
+    const c = completion();
+    return 'A migração está a <b>' + Math.round((c.dados + c.salarios + c.assiduidade + c.documentos) / 4) + '%</b>:' +
+      '<ul><li>Dados pessoais: ' + c.dados + '%</li><li>Salários e NIF: ' + c.salarios + '%</li>' +
+      '<li>Assiduidade de hoje: ' + c.assiduidade + '%</li><li>Documentos: ' + c.documentos + '%</li></ul>' +
+      (c.documentos < 100 ? 'Próximo passo: emitir documentos no módulo Documentos.' : 'Tudo pronto para a operação.');
+  }
+  if (q.includes('documento') || q.includes('declaracao') || q.includes('recibo')) {
+    return 'Já foram emitidos <b>' + db.docs.length + ' documento(s)</b> neste ambiente.' +
+      (db.docs.length ? '<ul>' + db.docs.slice(0, 3).map(d => '<li>' + esc(d.title) + '</li>').join('') + '</ul>' : '') +
+      '<span class="small muted">Pode gerar declarações, recibos e comprovativos em Documentos.</span>';
+  }
+  if (q.includes('quem') && q.includes('equipa') || q.includes('colaboradores') || q.includes('quantos')) {
+    const byDept = {};
+    active.forEach(e => { byDept[e.dept] = (byDept[e.dept] || 0) + 1; });
+    return 'A empresa tem <b>' + active.length + ' colaboradores activos</b>:' +
+      '<ul>' + Object.entries(byDept).map(([d, n]) => '<li>' + esc(d) + ': ' + n + '</li>').join('') + '</ul>';
+  }
+  return 'Ainda não tenho uma resposta para isso neste protótipo. Posso ajudar com:' +
+    '<ul><li>Custo e composição da folha</li><li>Presenças e faltas de hoje</li>' +
+    '<li>Salário líquido de um colaborador</li><li>Progresso da migração</li><li>Documentos emitidos</li></ul>' +
+    '<span class="small muted">No produto, esta pergunta iria ao modelo via Appwrite Function.</span>';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   RENDER GLOBAL
+   ══════════════════════════════════════════════════════════════════════ */
+function renderAll() {
+  const meta = PAGES[currentPage] || ['Kima RH', ''];
+  document.getElementById('pageTitle').textContent = meta[0];
+  document.getElementById('pageSub').textContent = meta[1];
+  renderHoje();
+  renderInbox();
+  renderDashboard();
+  renderImportHistory();
+  renderEmployees();
+  renderAttendance();
+  renderPayroll();
+  renderDocs();
+  renderPortal();
+  renderChat();
+  const me = db.employees[0];
+  if (me) document.getElementById('topAvatar').textContent = initials(me.name);
+}
+renderAll();
+</script>
+</body>
+</html>

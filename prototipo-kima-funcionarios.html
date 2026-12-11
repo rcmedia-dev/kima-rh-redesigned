@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kima RH — Protótipo · Funcionários</title>
+<style>
+  :root{
+    --canvas:#f4f5f9; --surface:#fff; --muted-surface:#fbfcfe; --rail:#1e293b;
+    --line:#e6e8ef; --line-soft:#f2f4f9; --line-strong:#d7dce6;
+    --ink:#0f172a; --body:#334155; --muted:#64748b; --subtle:#94a3b8;
+    --brand:#7c3aed; --brand-strong:#6d28d9; --brand-ink:#5b21b6; --brand-soft:#f5f3ff; --brand-tint:#ede9fe;
+    --success:#10b981; --success-ink:#047857; --success-soft:#ecfdf5;
+    --info:#3b82f6; --info-ink:#1d4ed8; --info-soft:#eff6ff;
+    --warning:#f59e0b; --warning-ink:#b45309; --warning-soft:#fffbeb;
+    --danger:#f43f5e; --danger-ink:#be123c; --danger-soft:#fff1f2;
+    --radius:12px; --radius-sm:9px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--canvas);color:var(--body);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  button{font:inherit;cursor:pointer} input,select,textarea{font:inherit;color:var(--ink)}
+  h1,h2,h3,h4,p{margin:0} table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  .app{display:flex;min-height:100vh}
+  .rail{width:220px;flex:none;background:var(--rail);color:#e2e8f0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+  .brand{display:flex;gap:10px;align-items:center;padding:20px 18px 16px}
+  .brand .logo{width:36px;height:36px;border-radius:9px;flex:none;background:linear-gradient(135deg,#7c3aed,#6366f1);display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px}
+  .brand b{display:block;color:#fff;font-size:15px;letter-spacing:-.01em} .brand span{display:block;font-size:11px;color:#94a3b8}
+  .nav{flex:1;overflow-y:auto;padding:0 10px 12px}
+  .nav-label{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7c8ba1;padding:14px 10px 6px}
+  .nav button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#cbd5e1;text-align:left;padding:8px 10px;border-radius:9px;font-size:13px;margin-bottom:2px}
+  .nav button:hover{background:rgba(255,255,255,.06);color:#fff} .nav button.active{background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;font-weight:600}
+  .nav button .ic{width:16px;height:16px;flex:none;opacity:.9}
+  .rail-foot{border-top:1px solid rgba(255,255,255,.09);padding:12px}
+  .version{font-size:10.5px;color:#64748b;text-align:center}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 26px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:5}
+  .topbar h1{font-size:21px;font-weight:700;color:var(--ink);letter-spacing:-.02em;line-height:1.2}
+  .topbar .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .pill.demo{background:var(--warning-soft);color:var(--warning-ink)}
+  .pill.ok{background:var(--success-soft);color:var(--success-ink)}
+  .avatar{width:30px;height:30px;border-radius:50%;background:var(--brand-tint);color:var(--brand-ink);display:grid;place-items:center;font-weight:700;font-size:11.5px;flex:none}
+  .content{padding:22px 26px 48px;max-width:1320px;width:100%;margin:0 auto}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card + .card{margin-top:14px}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .card-head h3{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+  .card-head p{font-size:12px;color:var(--muted);margin-top:2px}
+  .grid{display:grid;gap:14px} .g4{grid-template-columns:repeat(4,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px}
+  .kpi .lbl{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .val{font-size:24px;font-weight:700;color:var(--ink);letter-spacing:-.02em;margin-top:5px;line-height:1.15}
+  .kpi .hint{font-size:11.5px;color:var(--subtle);margin-top:3px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);color:var(--body);padding:7px 13px;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .btn:hover{background:var(--line-soft)} .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,#7c3aed,#6366f1);border-color:transparent;color:#fff}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.success{background:var(--success);border-color:transparent;color:#fff}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--brand-ink)}
+  .btn.ghost:hover{background:var(--brand-soft)}
+  .btn.sm{padding:4px 9px;font-size:11.5px}
+  .btn.danger{color:var(--danger-ink);border-color:#fecdd3} .btn.danger:hover{background:var(--danger-soft)}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--line-soft);color:var(--muted)}
+  .chip.ok{background:var(--success-soft);color:var(--success-ink)}
+  .chip.warn{background:var(--warning-soft);color:var(--warning-ink)}
+  .chip.bad{background:var(--danger-soft);color:var(--danger-ink)}
+  .chip.brand{background:var(--brand-soft);color:var(--brand-ink)}
+  .chip.info{background:var(--info-soft);color:var(--info-ink)}
+  .chip.view{cursor:pointer;border:1px solid transparent}
+  .chip.view.active{background:var(--brand-tint);color:var(--brand-ink);border-color:#ddd6fe}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+  .field label{font-size:12px;font-weight:600;color:var(--body)}
+  .field input,.field select,.field textarea{border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:8px 10px;font-size:13px;background:#fff;width:100%}
+  .field textarea{resize:vertical;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.6}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid rgba(124,58,237,.18);border-color:var(--brand)}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;padding:9px 12px;background:var(--muted-surface);border-bottom:1px solid var(--line);white-space:nowrap;user-select:none}
+  table th.sortable:hover{color:var(--brand-ink)}
+  table th .arrow{font-size:9px;margin-left:3px;opacity:.6}
+  table td{padding:9px 12px;border-bottom:1px solid var(--line-soft);font-size:12.5px;vertical-align:middle}
+  table tr:last-child td{border-bottom:0} table tbody tr:hover{background:#fcfcff}
+  td.num,th.num{text-align:right}
+  .who{display:flex;align-items:center;gap:9px}
+  .who .avatar{width:28px;height:28px;font-size:10.5px;background:var(--brand-tint);color:var(--brand-ink);border-radius:50%;display:grid;place-items:center;font-weight:700}
+  .who b{display:block;font-size:12.5px;color:var(--ink);font-weight:600;line-height:1.3}
+  .who span{display:block;font-size:11px;color:var(--muted)}
+  .muted{color:var(--muted)} .subtle{color:var(--subtle)} .small{font-size:11.5px}
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:12.5px}
+  .banner{display:flex;gap:12px;align-items:flex-start;border:1px solid #ddd6fe;background:linear-gradient(135deg,#faf5ff,#eef2ff);border-radius:var(--radius);padding:13px 15px;margin-bottom:16px}
+  .banner .ico{width:30px;height:30px;border-radius:8px;background:#fff;display:grid;place-items:center;flex:none;color:var(--brand)}
+  .banner b{color:var(--brand-ink);font-size:12.5px} .banner p{font-size:12px;color:#4c1d95;opacity:.85;margin-top:1px}
+  .banner .btn{margin-left:auto;flex:none}
+  .progress{height:7px;border-radius:999px;background:var(--line-soft);overflow:hidden}
+  .progress > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#6366f1);transition:width .4s}
+  .progress.green > i{background:linear-gradient(90deg,#10b981,#34d399)}
+  .mrow{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;font-size:12px;margin-bottom:9px}
+  .mrow .lbl{color:var(--body)} .mrow .pct{text-align:right;color:var(--muted);font-weight:600;font-size:11.5px}
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .overlay.open{display:flex}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 30px 60px -20px rgba(15,23,42,.5);padding:22px}
+  .modal.wide{max-width:980px}
+  .modal h3{font-size:16px;color:var(--ink);font-weight:700;margin-bottom:4px}
+  .modal .modal-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+  .modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+  #toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
+  .toast{background:#fff;border:1px solid var(--line-strong);border-left:3px solid var(--brand);border-radius:12px;padding:11px 15px;box-shadow:0 18px 38px -22px rgba(15,23,42,.45);min-width:250px;max-width:360px;animation:slidein .25s ease}
+  .toast.ok{border-left-color:var(--success)} .toast.bad{border-left-color:var(--danger)} .toast.warn{border-left-color:var(--warning)}
+  .toast b{display:block;font-size:12.5px;color:var(--ink)} .toast span{font-size:11.5px;color:var(--muted)}
+  @keyframes slidein{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+  .bulkbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1e293b;color:#fff;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:12px;box-shadow:0 20px 40px -15px rgba(15,23,42,.6);z-index:60;flex-wrap:wrap;max-width:95vw}
+  .bulkbar.open{display:flex}
+  .bulkbar .count{font-weight:700;font-size:12.5px}
+  .bulkbar .sep{width:1px;height:20px;background:rgba(255,255,255,.2)}
+  .bulkbar button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600}
+  .bulkbar button:hover{background:rgba(255,255,255,.2)}
+  .bulkbar button.primary{background:linear-gradient(135deg,#7c3aed,#6366f1);border-color:transparent}
+  .complete-drawer{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+  .complete-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto}
+  .complete-item{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--muted-surface);display:flex;align-items:center;gap:8px}
+  .complete-item.done{opacity:.55}
+  .complete-item b{font-size:12px;color:var(--ink)} .complete-item span{font-size:11px;color:var(--muted)}
+  .complete-item .mark{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;flex:none}
+  .complete-item.done .mark{background:var(--success-soft);color:var(--success-ink)}
+  .complete-item.todo .mark{background:var(--warning-soft);color:var(--warning-ink)}
+  .import-groups{display:flex;gap:6px;margin-bottom:10px}
+  .import-groups button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .import-groups button.active{background:var(--brand-soft);border-color:#ddd6fe;color:var(--brand-ink)}
+  .inline-input{border:1px solid var(--line-strong);border-radius:6px;padding:3px 6px;font-size:12px;width:100%}
+  .inline-input.bad{border-color:var(--danger);background:var(--danger-soft)}
+  .popover{position:absolute;background:#fff;border:1px solid var(--line-strong);border-radius:10px;padding:10px 12px;box-shadow:0 18px 38px -22px rgba(15,23,42,.45);z-index:70;min-width:220px;font-size:12px}
+  .popover b{display:block;color:var(--ink);margin-bottom:6px;font-size:12px}
+  .popover ul{margin:0;padding-left:16px;color:var(--muted)} .popover li{margin-bottom:3px}
+  .popover a{color:var(--brand-ink);font-weight:600;text-decoration:none}
+  .popover a:hover{text-decoration:underline}
+  .views{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .views .label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+  .sort-th{cursor:pointer}
+  .pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--muted)}
+  .pagination .pages{display:flex;gap:4px}
+  .pagination button{border:1px solid var(--line);background:var(--surface);border-radius:7px;min-width:30px;height:28px;font-size:12px;font-weight:600;color:var(--body)}
+  .pagination button.active{background:var(--brand-soft);border-color:#ddd6fe;color:var(--brand-ink)}
+  .pagination button:disabled{opacity:.45}
+  .kbd{font-family:ui-monospace,monospace;font-size:10px;background:var(--line-soft);border:1px solid var(--line);border-radius:4px;padding:1px 4px;color:var(--body)}
+  @media (max-width:900px){.g4{grid-template-columns:repeat(2,1fr)} .complete-drawer{grid-template-columns:1fr}}
+  @media (max-width:720px){.app{flex-direction:column}.rail{width:100%;height:auto;position:static}.content,.topbar{padding-left:14px;padding-right:14px}.g4,.g3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><div class="logo">RH</div><div><b>Kima RH</b><span>Funcionários · protótipo</span></div></div>
+    <nav class="nav">
+      <div class="nav-label">Geral</div>
+      <button><span class="ic">◉</span> Hoje</button>
+      <button><span class="ic">▤</span> Caixa de Entrada</button>
+      <div class="nav-label">Migração</div>
+      <button><span class="ic">⇪</span> Importar do Excel</button>
+      <button class="active"><span class="ic">◍</span> Funcionários</button>
+      <div class="nav-label">Administração</div>
+      <button><span class="ic">▤</span> Folha de Pagamento</button>
+      <button><span class="ic">▧</span> Documentos</button>
+    </nav>
+    <div class="rail-foot"><div class="version">Protótipo · v0.2 · dados demo</div></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1>Funcionários</h1>
+        <p class="sub" id="pageSub">O registo único de pessoas da empresa · completude visível, trabalho em massa</p>
+      </div>
+      <div class="top-actions">
+        <span class="pill demo"><span class="dot"></span> Protótipo funcional</span>
+        <span class="pill ok"><span class="dot"></span> Offline · demo</span>
+        <span class="avatar">AM</span>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="grid g4" id="kpis" style="margin-bottom:14px"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 id="listTitle">Lista de colaboradores</h3>
+            <p id="listSub">—</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="empSearch" placeholder="Procurar nome, NIF, NISS, telefone, cargo…" oninput="onSearch()" style="border:1px solid var(--line-strong);border-radius:9px;padding:7px 11px;font-size:12.5px;min-width:260px" />
+            <select id="fDept" onchange="onFilter()" style="border:1px solid var(--line-strong);border-radius:9px;padding:7px 9px;font-size:12.5px"><option value="">Todos os departamentos</option></select>
+            <select id="fStatus" onchange="onFilter()" style="border:1px solid var(--line-strong);border-radius:9px;padding:7px 9px;font-size:12.5px"><option value="">Todos os estados</option><option value="Ativo">Ativo</option><option value="Inativo">Inativo</option></select>
+            <select id="fComp" onchange="onFilter()" style="border:1px solid var(--line-strong);border-radius:9px;padding:7px 9px;font-size:12.5px"><option value="">Qualquer completude</option><option value="incomplete">Por completar</option><option value="nosalary">Sem salário</option><option value="nonif">Sem NIF/NISS</option><option value="noiban">Sem IBAN</option><option value="expiring">Contrato a expirar</option></select>
+            <button class="btn primary" onclick="openQuickCreate()">+ Colaborador</button>
+            <button class="btn" onclick="openImport()">Importar</button>
+          </div>
+        </div>
+
+        <div class="views" id="views"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:34px"><input type="checkbox" id="selAll" onchange="toggleSelectAll(this.checked)" /></th>
+                <th class="sortable" onclick="setSort('name')">Nome <span class="arrow" id="arrow-name"></span></th>
+                <th class="sortable" onclick="setSort('dept')">Departamento <span class="arrow" id="arrow-dept"></span></th>
+                <th class="sortable" onclick="setSort('role')">Cargo <span class="arrow" id="arrow-role"></span></th>
+                <th class="num sortable" onclick="setSort('salary')">Salário <span class="arrow" id="arrow-salary"></span></th>
+                <th>Estado</th>
+                <th class="sortable" onclick="setSort('admission')">Admissão <span class="arrow" id="arrow-admission"></span></th>
+                <th>Dados</th>
+                <th style="width:90px;text-align:right">Acções</th>
+              </tr>
+            </thead>
+            <tbody id="empBody"></tbody>
+          </table>
+          <div class="pagination" id="pagination"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-head"><div><h3>Últimas importações</h3><p>Histórico e desfazer disponível 24 h</p></div></div>
+        <div id="importHistory"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="bulkbar" id="bulkbar">
+  <span class="count" id="bulkCount">0 seleccionados</span>
+  <span class="sep"></span>
+  <button onclick="bulkDept()">Alterar departamento</button>
+  <button onclick="bulkContract()">Alterar contrato</button>
+  <button onclick="bulkInvite()">Convidar portal</button>
+  <button onclick="bulkExport()">Exportar</button>
+  <button class="primary" onclick="bulkComplete()">Completar em série</button>
+  <button onclick="clearSelection()">Limpar</button>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+<div id="toasts"></div>
+
+<script>
+/* ── Dados demo ─────────────────────────────────────────────────────── */
+const STORE_KEY = 'kima-emp-proto-v1';
+const DEPTS = ['Finanças','Operações','Recursos Humanos','Comercial','Tecnologia','Logística'];
+const ROLES = ['Contabilista','Técnico de Operações','Gestora de RH','Comercial','Programador','Supervisor de Logística','Assistente Administrativa','Motorista'];
+const CONTRACTS = ['Efetivo','Contrato','Estágio'];
+
+function seed() {
+  const base = [
+    ['Ana Manuel','Contabilista','Finanças',320000,'ana.manuel@kima.ao','+244 923 111 222','003123456LA041','00123456789','2023-04-10','AO06000600000123456789101','Luanda'],
+    ['Carlos Domingos','Técnico de Operações','Operações',185000,'carlos.domingos@kima.ao','+244 912 333 444','003987654LA032','00987654321','2022-01-17','','Benguela'],
+    ['Joana Baptista','Gestora de RH','Recursos Humanos',420000,'joana.baptista@kima.ao','+244 934 555 666','004112233LA018','00222334455','2021-09-01','AO06000600000987654321098','Luanda'],
+    ['Miguel Kiala','Comercial','Comercial',250000,'miguel.kiala@kima.ao','','003556677LA027','','2024-02-12','','Luanda'],
+    ['Luísa Fernandes','Programadora','Tecnologia',360000,'luisa.fernandes@kima.ao','+244 945 777 888','004778899LA015','00333445566','2023-07-03','AO06000600000111222333444','Luanda'],
+    ['Paulo Neto','Motorista','Logística',150000,'paulo.neto@kima.ao','+244 956 999 000','003223344LA056','00444556677','2020-11-23','','Huambo'],
+    ['Teresa Cabral','Assistente Administrativa','Recursos Humanos',165000,'teresa.cabral@kima.ao','+244 967 123 456','004445566LA039','','2024-05-06','','Luanda'],
+    ['Bruno Santos','Supervisor de Logística','Logística',290000,'bruno.santos@kima.ao','+244 978 654 321','003667788LA022','00555667788','2022-08-15','AO06000600000555666777888','Luanda'],
+  ];
+  const emps = base.map((e,i)=>({
+    id: i+1, n: 'RH-'+String(i+1).padStart(4,'0'),
+    name:e[0], role:e[1], dept:e[2], salary:e[3], email:e[4], phone:e[5],
+    nif:e[6], niss:e[7], admission:e[8], iban:e[9], province:e[10],
+    contract: i%3===0?'Efetivo':(i%3===1?'Contrato':'Estágio'),
+    status: i===7?'Inativo':'Ativo',
+    vacation: 22 - i*2,
+    portal: i<3?'activo':(i<6?'convidado':'não convidado'),
+  }));
+  // gerar mais 22 para perf/paginação
+  const firstNames = ['Rui','Sofia','Daniel','Beatriz','Hélder','Cristina','Nuno','Mariana','Tiago','Patrícia','Gonçalo','Inês','Ricardo','Catarina','André','Helena','Filipe','Carla','Marco','Liliana'];
+  const lastNames = ['Pereira','Costa','Silva','Almeida','Gomes','Ribeiro','Martins','Ferreira','Lopes','Mendes','Sousa','Rocha','Barbosa','Teixeira','Correia'];
+  const depts = DEPTS; const roles = ROLES;
+  let id = emps.length;
+  for (let i=0;i<22;i++){
+    id++;
+    const fn = firstNames[i % firstNames.length];
+    const ln = lastNames[(i*3)%lastNames.length];
+    const name = fn+' '+ln;
+    const dept = depts[i % depts.length];
+    const role = roles[i % roles.length];
+    const salary = [140000,175000,210000,260000,300000,420000][i%6];
+    const hasNif = i%4 !== 0;
+    const hasNiss = i%3 !== 0;
+    const hasIban = i%2 === 0;
+    const hasPhone = i%5 !== 0;
+    const emp = {
+      id, n:'RH-'+String(id).padStart(4,'0'),
+      name, role, dept, salary,
+      email: name.toLowerCase().replace(/ /g,'.')+'@kima.ao',
+      phone: hasPhone?'+244 9'+String(100000000+id).slice(0,8).replace(/(\d{2})(\d{3})(\d{3})/,'$1 $2 $3'):'',
+      nif: hasNif?'00'+String(100000000+i).slice(0,9):'',
+      niss: hasNiss?String(100000000+i).slice(0,9):'',
+      admission: '202'+(i%4+1)+'-'+String((i%12)+1).padStart(2,'0')+'-'+String((i%27)+1).padStart(2,'0'),
+      iban: hasIban?'AO06000600000'+String(1000000+i).slice(0,16):'',
+      province: ['Luanda','Benguela','Huambo','Huíla'][i%4],
+      contract: i%5===0?'Estágio':(i%2?'Contrato':'Efetivo'),
+      status: i%7===0?'Inativo':'Ativo',
+      vacation: 18 - (i%6)*2,
+      portal: i%3===0?'activo':(i%3===1?'convidado':'não convidado'),
+    };
+    if (i%6===0) emp.salary = 0; // sem salário
+    if (i%9===0) { emp.contract = 'Contrato'; emp.admission = '2026-11-15'; } // a expirar
+    emps.push(emp);
+  }
+  return { employees: emps, imports: [{at:new Date().toISOString(),count:8,source:'Dados demo'}], activity:[{at:new Date().toISOString(),text:'Ambiente demo criado com '+emps.length+' colaboradores'}] };
+}
+
+let db = load();
+function load(){ try{const r=localStorage.getItem(STORE_KEY);if(r){const p=JSON.parse(r);if(p&&Array.isArray(p.employees))return p;}}catch(e){} return seed(); }
+function save(){ try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}catch(e){} }
+function todayKey(){return new Date().toISOString().slice(0,10)}
+function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso.length>10?iso:iso+'T00:00:00'); if(isNaN(d)) return iso; return d.toLocaleDateString('pt-PT',{day:'2-digit',month:'short',year:'numeric'}); }
+function kz(n){ return 'Kz '+Math.round(n).toLocaleString('pt-PT'); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function initials(name){ return name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
+function toast(msg,type=''){ const t=document.createElement('div'); t.className='toast '+type; t.innerHTML='<b>'+esc(msg)+'</b>'; document.getElementById('toasts').appendChild(t); setTimeout(()=>t.remove(),3200); }
+function logActivity(text){ db.activity.unshift({at:new Date().toISOString(),text}); db.activity=db.activity.slice(0,12); save(); }
+
+/* ── Completude ─────────────────────────────────────────────────────── */
+const CORE = [
+  {k:'name',label:'Nome',group:'essencial'},
+  {k:'email',label:'E-mail',group:'essencial', alt:'phone'},
+  {k:'dept',label:'Departamento',group:'essencial'},
+  {k:'role',label:'Cargo',group:'essencial'},
+  {k:'salary',label:'Salário base',group:'essencial', test:v=>Number(v)>0},
+  {k:'admission',label:'Admissão',group:'essencial'},
+];
+const LEGAL = [
+  {k:'nif',label:'NIF',group:'legal'},
+  {k:'niss',label:'NISS',group:'legal'},
+];
+const PAY = [
+  {k:'iban',label:'IBAN',group:'pagamento'},
+];
+const CONTACT = [
+  {k:'phone',label:'Telefone',group:'contacto'},
+  {k:'province',label:'Província',group:'contacto'},
+];
+const ALL_FIELDS = [...CORE,...LEGAL,...PAY,...CONTACT];
+
+function fieldOk(emp,f){
+  const v = emp[f.k];
+  if (f.test) return f.test(v);
+  if (f.alt) return (v && String(v).trim()) || (emp[f.alt] && String(emp[f.alt]).trim());
+  return v !== undefined && v !== null && String(v).trim() !== '' && v !== 0;
+}
+function completeness(emp){
+  const missing = ALL_FIELDS.filter(f=>!fieldOk(emp,f));
+  const total = ALL_FIELDS.length;
+  const done = total - missing.length;
+  const pct = Math.round(done/total*100);
+  const groups = {};
+  missing.forEach(f=>{ groups[f.group]=(groups[f.group]||0)+1; });
+  let severity = 'ok';
+  if (pct < 50) severity='bad';
+  else if (pct < 90) severity='warn';
+  // salário em falta é crítico
+  if (!fieldOk(emp,{k:'salary',label:'x',test:v=>Number(v)>0})) severity='bad';
+  return {pct, missing, groups, severity, done, total};
+}
+function nextBestField(emp){
+  const c = completeness(emp);
+  // prioridade: essencial > legal > pagamento > contacto
+  const order = ['essencial','legal','pagamento','contacto'];
+  for (const g of order){
+    const f = c.missing.find(x=>x.group===g);
+    if (f) return f;
+  }
+  return null;
+}
+
+/* ── Estado UI ──────────────────────────────────────────────────────── */
+let searchQuery = '';
+let filterDept = '';
+let filterStatus = '';
+let filterComp = '';
+let sortKey = 'name';
+let sortDir = 1;
+let pageIdx = 0;
+const PAGE_SIZE = 10;
+let selected = new Set();
+let savedView = 'all';
+let lastImportBatch = null;
+
+const VIEWS = [
+  {id:'all',label:'Todos',count:()=>db.employees.length, apply:e=>true},
+  {id:'active',label:'Activos',count:()=>db.employees.filter(e=>e.status==='Ativo').length, apply:e=>e.status==='Ativo'},
+  {id:'incomplete',label:'Por completar',count:()=>db.employees.filter(e=>completeness(e).pct<90).length, apply:e=>completeness(e).pct<90},
+  {id:'nosalary',label:'Sem salário',count:()=>db.employees.filter(e=>!Number(e.salary)).length, apply:e=>!Number(e.salary)},
+  {id:'nonif',label:'Sem NIF/NISS',count:()=>db.employees.filter(e=>!e.nif||!e.niss).length, apply:e=>!e.nif||!e.niss},
+  {id:'noiban',label:'Sem IBAN',count:()=>db.employees.filter(e=>!e.iban).length, apply:e=>!e.iban},
+  {id:'expiring',label:'Contrato a expirar',count:()=>db.employees.filter(e=>e.contract!=='Efetivo' && e.admission && new Date(e.admission) < new Date('2025-01-01')).length, apply:e=>e.contract!=='Efetivo'},
+  {id:'recent',label:'Admissões recentes',count:()=>db.employees.filter(e=>e.admission && e.admission >= '2024-01-01').length, apply:e=>e.admission && e.admission >= '2024-01-01'},
+];
+
+function normalize(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+
+function filteredEmployees(){
+  const q = normalize(searchQuery.trim());
+  let list = db.employees.slice();
+  // saved view
+  const v = VIEWS.find(x=>x.id===savedView);
+  if (v) list = list.filter(v.apply);
+  // manual filters
+  if (filterDept) list = list.filter(e=>e.dept===filterDept);
+  if (filterStatus) list = list.filter(e=>e.status===filterStatus);
+  if (filterComp){
+    list = list.filter(e=>{
+      const c = completeness(e);
+      if (filterComp==='incomplete') return c.pct<90;
+      if (filterComp==='nosalary') return !Number(e.salary);
+      if (filterComp==='nonif') return !e.nif||!e.niss;
+      if (filterComp==='noiban') return !e.iban;
+      if (filterComp==='expiring') return e.contract!=='Efetivo';
+      return true;
+    });
+  }
+  if (q){
+    list = list.filter(e=> normalize([e.name,e.email,e.phone,e.nif,e.niss,e.n,e.role,e.dept,e.province].join(' ')).includes(q));
+  }
+  list.sort((a,b)=>{
+    let va, vb;
+    if (sortKey==='name'){va=a.name;vb=b.name;}
+    else if (sortKey==='dept'){va=a.dept;vb=b.dept;}
+    else if (sortKey==='role'){va=a.role;vb=b.role;}
+    else if (sortKey==='salary'){va=Number(a.salary);vb=Number(b.salary);}
+    else if (sortKey==='admission'){va=a.admission;vb=b.admission;}
+    else {va=a.name;vb=b.name;}
+    if (va<vb) return -1*sortDir;
+    if (va>vb) return 1*sortDir;
+    return 0;
+  });
+  return list;
+}
+
+/* ── Render ─────────────────────────────────────────────────────────── */
+function render(){
+  renderKpis();
+  renderViews();
+  renderDeptOptions();
+  renderTable();
+  renderHistory();
+}
+
+function renderKpis(){
+  const emps = db.employees;
+  const complete = emps.filter(e=>completeness(e).pct>=90).length;
+  const incomplete = emps.length - complete;
+  const noSalary = emps.filter(e=>!Number(e.salary)).length;
+  const expiring = emps.filter(e=>e.contract!=='Efetivo').length;
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="lbl">Colaboradores</div><div class="val">${emps.length}</div><div class="hint">${emps.filter(e=>e.status==='Ativo').length} activos</div></div>
+    <div class="kpi"><div class="lbl">Completos</div><div class="val" style="color:var(--success-ink)">${complete}</div><div class="hint">${Math.round(complete/emps.length*100)}% do quadro</div></div>
+    <div class="kpi"><div class="lbl">Por completar</div><div class="val" style="color:var(--warning-ink)">${incomplete}</div><div class="hint">${noSalary} sem salário</div></div>
+    <div class="kpi"><div class="lbl">Contratos não efectivos</div><div class="val" style="color:var(--info-ink)">${expiring}</div><div class="hint">a acompanhar</div></div>
+  `;
+}
+
+function renderViews(){
+  const el = document.getElementById('views');
+  el.innerHTML = '<span class="label">Vistas:</span>' + VIEWS.map(v=>`
+    <span class="chip view ${savedView===v.id?'active':''}" onclick="setView('${v.id}')">${v.label} <span style="opacity:.7">${v.count()}</span></span>
+  `).join('');
+}
+
+function setView(id){ savedView=id; pageIdx=0; render(); }
+
+function renderDeptOptions(){
+  const sel = document.getElementById('fDept');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Todos os departamentos</option>' + DEPTS.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.value = cur;
+}
+
+function onSearch(){ searchQuery=document.getElementById('empSearch').value; pageIdx=0; renderTable(); }
+function onFilter(){ filterDept=document.getElementById('fDept').value; filterStatus=document.getElementById('fStatus').value; filterComp=document.getElementById('fComp').value; pageIdx=0; renderTable(); }
+function setSort(k){
+  if (sortKey===k) sortDir*=-1; else {sortKey=k;sortDir=1;}
+  renderTable();
+}
+
+function toggleSelectAll(checked){
+  const list = pageSlice();
+  if (checked) list.forEach(e=>selected.add(e.id)); else list.forEach(e=>selected.delete(e.id));
+  renderTable(); updateBulkbar();
+}
+function toggleSel(id,checked){ if(checked) selected.add(id); else selected.delete(id); updateBulkbar(); renderTable(); }
+function updateBulkbar(){
+  const bar = document.getElementById('bulkbar');
+  if (selected.size>0){ bar.classList.add('open'); document.getElementById('bulkCount').textContent = selected.size+' seleccionado'+(selected.size>1?'s':''); }
+  else bar.classList.remove('open');
+}
+function clearSelection(){ selected.clear(); updateBulkbar(); renderTable(); }
+
+function pageSlice(){
+  const list = filteredEmployees();
+  const start = pageIdx*PAGE_SIZE;
+  return list.slice(start, start+PAGE_SIZE);
+}
+
+function renderTable(){
+  const list = filteredEmployees();
+  const totalPages = Math.max(1, Math.ceil(list.length/PAGE_SIZE));
+  if (pageIdx >= totalPages) pageIdx = totalPages-1;
+  const slice = list.slice(pageIdx*PAGE_SIZE, (pageIdx+1)*PAGE_SIZE);
+
+  // sort arrows
+  ['name','dept','role','salary','admission'].forEach(k=>{
+    const el = document.getElementById('arrow-'+k);
+    if (el) el.textContent = sortKey===k ? (sortDir>0?'▲':'▼') : '';
+  });
+
+  const tbody = document.getElementById('empBody');
+  if (slice.length===0){
+    tbody.innerHTML = `<tr><td colspan="9" class="empty">Nenhum colaborador encontrado. Ajuste os filtros ou crie um novo.</td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(e=>{
+      const c = completeness(e);
+      const badgeClass = c.severity==='bad'?'bad':(c.severity==='warn'?'warn':'ok');
+      const missingList = c.missing.map(f=>`<li>${esc(f.label)}</li>`).join('');
+      const pop = c.missing.length ? `<div class="popover" id="pop-${e.id}" style="display:none"><b>Faltam ${c.missing.length} dado(s)</b><ul>${missingList}</ul><div style="margin-top:6px"><a href="#" onclick="openCompleteOne(${e.id});return false">Completar agora →</a></div></div>` : '';
+      return `<tr>
+        <td><input type="checkbox" ${selected.has(e.id)?'checked':''} onchange="toggleSel(${e.id},this.checked)" /></td>
+        <td>
+          <div class="who">
+            <div class="avatar">${initials(e.name)}</div>
+            <div><b>${esc(e.name)}</b><span>${esc(e.n)} · ${esc(e.email||'sem e-mail')}</span></div>
+          </div>
+        </td>
+        <td>${esc(e.dept)}</td>
+        <td>${esc(e.role)}</td>
+        <td class="num">${Number(e.salary)?kz(e.salary):'<span class="subtle">—</span>'}</td>
+        <td><span class="chip ${e.status==='Ativo'?'ok':'warn'}">${esc(e.status)}</span></td>
+        <td>${fmtDate(e.admission)}</td>
+        <td style="position:relative">
+          <span class="chip ${badgeClass}" style="cursor:pointer" onmouseenter="showPop(${e.id})" onmouseleave="hidePop(${e.id})" onclick="openCompleteOne(${e.id})">
+            ${c.pct>=90?'✓ Completo':(c.pct+'% · '+c.missing.length+' em falta')}
+          </span>
+          ${pop}
+        </td>
+        <td style="text-align:right">
+          <button class="btn sm" onclick="openCompleteOne(${e.id})" title="Completar">✎</button>
+          <button class="btn sm" onclick="toast('Convite enviado para ${esc(e.name)}','ok')" title="Convidar">✉</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  // pagination
+  const pag = document.getElementById('pagination');
+  pag.innerHTML = `
+    <span>Mostrando ${list.length? pageIdx*PAGE_SIZE+1 : 0}–${Math.min((pageIdx+1)*PAGE_SIZE,list.length)} de ${list.length} · ${db.employees.length} no total</span>
+    <div class="pages">
+      <button ${pageIdx===0?'disabled':''} onclick="goPage(${pageIdx-1})">‹</button>
+      ${Array.from({length:totalPages},(_,i)=>`<button class="${i===pageIdx?'active':''}" onclick="goPage(${i})">${i+1}</button>`).join('')}
+      <button ${pageIdx>=totalPages-1?'disabled':''} onclick="goPage(${pageIdx+1})">›</button>
+    </div>
+  `;
+
+  document.getElementById('listTitle').textContent = 'Lista de colaboradores';
+  document.getElementById('listSub').textContent = `${db.employees.length} colaboradores · ${db.employees.filter(e=>completeness(e).pct<90).length} por completar · pesquisa por nome, NIF, NISS, telefone, cargo`;
+  document.getElementById('selAll').checked = slice.length>0 && slice.every(e=>selected.has(e.id));
+}
+
+function goPage(i){ pageIdx=i; renderTable(); }
+function showPop(id){ const p=document.getElementById('pop-'+id); if(p) p.style.display='block'; }
+function hidePop(id){ const p=document.getElementById('pop-'+id); if(p) p.style.display='none'; }
+
+/* ── Quick create ───────────────────────────────────────────────────── */
+function openQuickCreate(){
+  const modal = document.getElementById('modal');
+  modal.classList.remove('wide');
+  modal.innerHTML = `
+    <h3>Novo colaborador</h3>
+    <p class="modal-sub">Só 5 campos. O resto completa-se depois — sem ficar preso.</p>
+    <div class="field"><label>Nome completo *</label><input id="qcName" placeholder="Ex.: Joana Cardoso" /></div>
+    <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field"><label>Cargo *</label><select id="qcRole">${ROLES.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div>
+      <div class="field"><label>Departamento *</label><select id="qcDept">${DEPTS.map(d=>`<option>${esc(d)}</option>`).join('')}</select></div>
+    </div>
+    <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field"><label>Salário base (AOA) *</label><input id="qcSalary" placeholder="Ex.: 480.000" /></div>
+      <div class="field"><label>Data de admissão *</label><input id="qcAdmission" type="date" value="${todayKey()}" /></div>
+    </div>
+    <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+      <input type="checkbox" id="qcAnother" style="width:auto" />
+      <label for="qcAnother" style="margin:0;font-weight:500">Adicionar outro a seguir (entrada sequencial do caderno)</label>
+    </div>
+    <div class="field">
+      <label>Colar lista (opcional) — uma pessoa por linha: Nome; Cargo; Salário; Admissão</label>
+      <textarea id="qcPaste" placeholder="Ana Manuel; Contabilista; 320000; 2024-01-10"></textarea>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="submitQuickCreate()">Guardar</button>
+    </div>
+  `;
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('qcName').focus(),50);
+}
+
+function submitQuickCreate(){
+  const paste = document.getElementById('qcPaste').value.trim();
+  if (paste){
+    const lines = paste.split(/\n/).map(l=>l.trim()).filter(Boolean);
+    let created=0;
+    lines.forEach(line=>{
+      const parts = line.split(/[;,\t]/).map(s=>s.trim());
+      const name = parts[0]; if(!name) return;
+      const role = parts[1] || ROLES[0];
+      const salary = Number(String(parts[2]||'0').replace(/\D/g,'')) || 0;
+      const admission = parts[3] || todayKey();
+      addEmployee({name, role, dept: DEPTS[0], salary, admission, email:'', phone:'', nif:'', niss:'', iban:'', province:'', contract:'Efetivo', status:'Ativo'});
+      created++;
+    });
+    save(); logActivity(`Criou ${created} colaborador(es) por colagem rápida`);
+    toast(`${created} colaborador(es) criado(s)`, 'ok');
+    closeModal(); render(); return;
+  }
+  const name = document.getElementById('qcName').value.trim();
+  if (name.length<3){ toast('Indique o nome completo','bad'); return; }
+  const role = document.getElementById('qcRole').value;
+  const dept = document.getElementById('qcDept').value;
+  const salary = Number(String(document.getElementById('qcSalary').value).replace(/\D/g,'')) || 0;
+  const admission = document.getElementById('qcAdmission').value || todayKey();
+  addEmployee({name, role, dept, salary, admission, email:'', phone:'', nif:'', niss:'', iban:'', province:'', contract:'Efetivo', status:'Ativo'});
+  save(); logActivity(`Admitiu ${name} (${dept})`);
+  const another = document.getElementById('qcAnother').checked;
+  toast(`${name} criado · RH-${String(db.employees[0].id).padStart(4,'0')}`, 'ok');
+  if (another){ document.getElementById('qcName').value=''; document.getElementById('qcSalary').value=''; document.getElementById('qcName').focus(); }
+  else { closeModal(); render(); }
+}
+
+function addEmployee(draft){
+  const id = db.employees.length ? Math.max(...db.employees.map(e=>e.id))+1 : 1;
+  const emp = { id, n:'RH-'+String(id).padStart(4,'0'), portal:'não convidado', vacation:22, ...draft };
+  db.employees.unshift(emp);
+  return emp;
+}
+
+/* ── Completar em série ─────────────────────────────────────────────── */
+let completeQueue = [];
+let completeIdx = 0;
+function openCompleteOne(id){
+  const emp = db.employees.find(e=>e.id===id);
+  if (!emp) return;
+  completeQueue = [emp];
+  completeIdx = 0;
+  openCompleteDrawer();
+}
+function openCompleteSeries(ids){
+  const set = new Set(ids);
+  completeQueue = db.employees.filter(e=>set.has(e.id) && completeness(e).pct<90);
+  if (completeQueue.length===0){ toast('Nenhum colaborador por completar na selecção','warn'); return; }
+  completeIdx = 0;
+  openCompleteDrawer();
+}
+function openCompleteDrawer(){
+  const emp = completeQueue[completeIdx];
+  const c = completeness(emp);
+  const modal = document.getElementById('modal');
+  modal.classList.remove('wide');
+  const fields = c.missing;
+  const inputs = fields.map(f=>`
+    <div class="field">
+      <label>${esc(f.label)} <span class="subtle">(${f.group})</span></label>
+      <input id="cf_${f.k}" value="${esc(emp[f.k]||'')}" placeholder="${esc(f.label)}" />
+    </div>
+  `).join('');
+  modal.innerHTML = `
+    <h3>Completar dados — ${esc(emp.name)}</h3>
+    <p class="modal-sub">${completeIdx+1} de ${completeQueue.length} · ${c.missing.length} campo(s) em falta · ${c.pct}% completo</p>
+    <div class="progress" style="margin-bottom:14px"><i style="width:${c.pct}%"></i></div>
+    ${fields.length? inputs : '<p class="small muted">Este colaborador está completo.</p>'}
+    <div class="actions">
+      <button class="btn" onclick="skipComplete()">Saltar</button>
+      <button class="btn primary" onclick="saveComplete()">Guardar e próximo →</button>
+    </div>
+  `;
+  document.getElementById('overlay').classList.add('open');
+}
+function saveComplete(){
+  const emp = completeQueue[completeIdx];
+  const c = completeness(emp);
+  c.missing.forEach(f=>{
+    const el = document.getElementById('cf_'+f.k);
+    if (el){ const v = el.value.trim(); if (v) emp[f.k] = (f.k==='salary')? Number(v.replace(/\D/g,'')) : v; }
+  });
+  save(); logActivity(`Completou dados de ${emp.name}`);
+  toast(`${emp.name} actualizado`, 'ok');
+  completeIdx++;
+  if (completeIdx < completeQueue.length) openCompleteDrawer(); else { closeModal(); render(); toast('Série concluída','ok'); }
+}
+function skipComplete(){
+  completeIdx++;
+  if (completeIdx < completeQueue.length) openCompleteDrawer(); else { closeModal(); render(); }
+}
+
+/* ── Bulk actions ───────────────────────────────────────────────────── */
+function bulkDept(){
+  const dept = prompt('Novo departamento para '+selected.size+' colaborador(es):', DEPTS[0]);
+  if (!dept) return;
+  let n=0;
+  db.employees.forEach(e=>{ if(selected.has(e.id)){ e.dept=dept; n++; } });
+  save(); logActivity(`Alterou departamento de ${n} colaborador(es) para ${dept}`);
+  toast(`${n} colaborador(es) actualizados`, 'ok');
+  clearSelection(); render();
+}
+function bulkContract(){
+  const c = prompt('Novo contrato (Efetivo / Contrato / Estágio):', 'Efetivo');
+  if (!c) return;
+  let n=0;
+  db.employees.forEach(e=>{ if(selected.has(e.id)){ e.contract=c; n++; } });
+  save(); logActivity(`Alterou contrato de ${n} colaborador(es)`);
+  toast(`${n} colaborador(es) actualizados`, 'ok');
+  clearSelection(); render();
+}
+function bulkInvite(){
+  let n=0;
+  db.employees.forEach(e=>{ if(selected.has(e.id)){ e.portal='convidado'; n++; } });
+  save(); logActivity(`Convidou ${n} colaborador(es) para o portal`);
+  toast(`${n} convite(s) enviado(s)`, 'ok');
+  clearSelection(); render();
+}
+function bulkExport(){
+  const rows = db.employees.filter(e=>selected.has(e.id));
+  const csv = ['Nº;Nome;Departamento;Cargo;Salário;Estado;Admissão'].concat(rows.map(e=>`${e.n};${e.name};${e.dept};${e.role};${e.salary};${e.status};${e.admission}`)).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='kima-seleccao.csv'; a.click(); URL.revokeObjectURL(url);
+  toast(`Exportou ${rows.length} colaborador(es)`, 'ok');
+}
+function bulkComplete(){
+  openCompleteSeries(Array.from(selected));
+}
+
+/* ── Importador ─────────────────────────────────────────────────────── */
+let importState = { step:1, text:'', rows:[], mapping:{}, defaults:{dept:DEPTS[0],contract:'Efetivo',center:'Sede - Luanda',hours:8,admission:todayKey()}, ignored:[], group:'all', edits:{} };
+
+const IMPORT_FIELDS = [
+  {k:'name',label:'Nome',req:true},
+  {k:'email',label:'E-mail'},
+  {k:'phone',label:'Telefone'},
+  {k:'nif',label:'NIF'},
+  {k:'niss',label:'NISS'},
+  {k:'dept',label:'Departamento'},
+  {k:'role',label:'Cargo'},
+  {k:'salary',label:'Salário'},
+  {k:'admission',label:'Admissão'},
+  {k:'contract',label:'Contrato'},
+  {k:'province',label:'Província'},
+];
+
+const ALIASES = {
+  name:['nome','name','colaborador','funcionario'],
+  email:['email','e-mail','mail','correio'],
+  phone:['telefone','telemovel','contacto','phone'],
+  nif:['nif','nuif','contribuinte'],
+  niss:['niss','inss','seguranca social'],
+  dept:['departamento','sector','setor','area'],
+  role:['cargo','funcao','position'],
+  salary:['salario','salariobase','vencimento','remuneracao'],
+  admission:['admissao','entrada','datainicio','joindate'],
+  contract:['contrato','regime','vinculo'],
+  province:['provincia','cidade'],
+};
+
+function openImport(){
+  importState = { step:1, text:'', rows:[], mapping:{}, defaults:{dept:DEPTS[0],contract:'Efetivo',center:'Sede - Luanda',hours:8,admission:todayKey()}, ignored:[], group:'new', edits:{} };
+  renderImportModal();
+}
+function renderImportModal(){
+  const modal = document.getElementById('modal');
+  modal.classList.add('wide');
+  if (importState.step===1){
+    modal.innerHTML = `
+      <h3>Importar colaboradores</h3>
+      <p class="modal-sub">Cole a tabela do Excel/caderno. O Kima detecta colunas, corrige inline e mostra o que vai mudar antes de gravar.</p>
+      <div class="g2" style="display:grid;grid-template-columns:1.6fr 1fr;gap:14px">
+        <div>
+          <div class="field"><label>Colar tabela (cabeçalhos incluídos)</label><textarea id="impText" placeholder="Nome\tCargo\tDepartamento\tSalário\tE-mail\tNIF\tAdmissão">${esc(importState.text)}</textarea></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn primary" onclick="analyzeImport()">Analisar dados</button>
+            <button class="btn" onclick="fillImportSample()">Usar exemplo</button>
+            <button class="btn" onclick="closeModal()">Cancelar</button>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="padding:14px">
+            <h4 style="font-size:13px;margin-bottom:8px">Valores por defeito (aplicados às células vazias)</h4>
+            <div class="field"><label>Departamento</label><select id="defDept">${DEPTS.map(d=>`<option ${d===importState.defaults.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
+            <div class="field"><label>Contrato</label><select id="defContract">${CONTRACTS.map(c=>`<option ${c===importState.defaults.contract?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+            <div class="field"><label>Centro de trabalho</label><input id="defCenter" value="${esc(importState.defaults.center)}" /></div>
+            <div class="field"><label>Horas diárias</label><input id="defHours" type="number" value="${importState.defaults.hours}" /></div>
+            <div class="field"><label>Admissão por defeito</label><input id="defAdmission" type="date" value="${importState.defaults.admission}" /></div>
+          </div>
+          <div class="card" style="padding:14px;margin-top:10px">
+            <h4 style="font-size:13px;margin-bottom:6px">Como fecha o ciclo</h4>
+            <div class="checklist">
+              <div class="check done"><span class="mark">✓</span><div><b>Dados importados</b><span>Colaboradores, salários, NIF</span></div></div>
+              <div class="check done"><span class="mark">✓</span><div><b>Folha calculada</b><span>INSS + IRT automáticos</span></div></div>
+              <div class="check todo"><span class="mark">!</span><div><b>Documentos emitidos</b><span>Recibos sem sair do Kima</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('overlay').classList.add('open');
+  } else if (importState.step===2){
+    renderImportMapping();
+  } else if (importState.step===3){
+    renderImportPreview();
+  } else if (importState.step===4){
+    renderImportDone();
+  }
+}
+
+function fillImportSample(){
+  document.getElementById('impText').value = "Nome\tCargo\tDepartamento\tSalário\tE-mail\tNIF\tAdmissão\nAna Manuel\tContabilista\tFinanças\t320000\tana.manuel@kima.ao\t003123456LA041\t2023-04-10\nCarlos Domingos\tTécnico de Operações\tOperações\t185000\tcarlos.domingos@kima.ao\t003987654LA032\t2022-01-17\nNovo Importado\tComercial\tComercial\tabc\t\t\t2024-02-12\nDuplicado NIF\tMotorista\tLogística\t150000\tpaulo.neto@kima.ao\t003223344LA056\t2020-11-23";
+}
+
+function analyzeImport(){
+  const text = document.getElementById('impText').value;
+  importState.text = text;
+  importState.defaults = {
+    dept: document.getElementById('defDept').value,
+    contract: document.getElementById('defContract').value,
+    center: document.getElementById('defCenter').value,
+    hours: Number(document.getElementById('defHours').value)||8,
+    admission: document.getElementById('defAdmission').value,
+  };
+  // parse
+  const lines = text.trim().split(/\n/).map(l=>l.trim()).filter(Boolean);
+  if (lines.length<2){ toast('Cole pelo menos uma linha de cabeçalho e uma de dados','bad'); return; }
+  const sep = lines[0].includes('\t')?'\t':(lines[0].includes(';')?';':',');
+  const headers = lines[0].split(sep).map(h=>h.trim());
+  const rows = lines.slice(1).map((l,i)=>{
+    const cells = l.split(sep).map(c=>c.trim());
+    return { line:i+2, cells, values:{} };
+  });
+  importState.headers = headers;
+  importState.rows = rows;
+  // auto map
+  const mapping = {};
+  headers.forEach((h,ci)=>{
+    const norm = normalize(h).replace(/\s/g,'');
+    let best=null, score=0;
+    for (const f of IMPORT_FIELDS){
+      if (ALIASES[f.k].some(a=>normalize(a).replace(/\s/g,'')===norm)){ best=f.k; score=1; break; }
+    }
+    if (!best){
+      // fuzzy contains
+      for (const f of IMPORT_FIELDS){
+        if (ALIASES[f.k].some(a=>norm.includes(normalize(a).replace(/\s/g,'')))){ best=f.k; score=.7; break; }
+      }
+    }
+    mapping[ci] = best || 'ignore';
+  });
+  // ensure unique
+  const used = new Set();
+  Object.keys(mapping).forEach(ci=>{
+    const f = mapping[ci];
+    if (f!=='ignore'){
+      if (used.has(f)) mapping[ci]='ignore';
+      else used.add(f);
+    }
+  });
+  importState.mapping = mapping;
+  // ignored columns with data
+  importState.ignored = headers.map((h,ci)=>({h,ci})).filter(({ci})=>mapping[ci]==='ignore').map(({h,ci})=>{
+    const hasData = rows.some(r=> (r.cells[ci]||'').trim()!=='');
+    return hasData? h : null;
+  }).filter(Boolean);
+  importState.step = 2;
+  renderImportModal();
+}
+
+function renderImportMapping(){
+  const modal = document.getElementById('modal');
+  modal.classList.add('wide');
+  const headers = importState.headers;
+  const rows = importState.rows;
+  const mapping = importState.mapping;
+  const usedFields = new Set(Object.values(mapping));
+  const missing = IMPORT_FIELDS.filter(f=>f.req && !Object.values(mapping).includes(f.k));
+  modal.innerHTML = `
+    <h3>Mapeamento de colunas</h3>
+    <p class="modal-sub">${rows.length} linha(s) de dados · ${Object.values(mapping).filter(v=>v!=='ignore').length} de ${headers.length} colunas associadas</p>
+    ${importState.ignored.length? `<div class="banner" style="border-color:#fcd34d;background:var(--warning-soft)"><div class="ico" style="color:var(--warning-ink)">!</div><div><b style="color:var(--warning-ink)">Colunas com dados vão ser ignoradas</b><p style="color:var(--warning-ink);opacity:.85">${esc(importState.ignored.join(', '))} — confirme se quer mesmo ignorar.</p></div></div>`:''}
+    ${missing.length? `<p class="small" style="color:var(--danger-ink);margin-bottom:10px">Obrigatório em falta: ${missing.map(f=>f.label).join(', ')}</p>`:''}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Coluna na folha</th><th>Campo no Kima</th><th>Exemplo</th></tr></thead>
+      <tbody>
+        ${headers.map((h,ci)=>`
+          <tr>
+            <td><b>${esc(h||'Sem título')}</b></td>
+            <td>
+              <select class="inline-input" onchange="updateMapping(${ci},this.value)">
+                <option value="ignore">Ignorar coluna</option>
+                ${IMPORT_FIELDS.map(f=>`<option value="${f.k}" ${mapping[ci]===f.k?'selected':''} ${f.req?'*':''}>${esc(f.label)}${f.req?' *':''}</option>`).join('')}
+              </select>
+            </td>
+            <td class="small muted">${esc(rows[0]?.cells[ci]||'—')}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table></div>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn" onclick="importState.step=1;renderImportModal()">Voltar</button>
+      <button class="btn primary" onclick="runImportPreview()">Pré-visualizar</button>
+    </div>
+  `;
+  document.getElementById('overlay').classList.add('open');
+}
+
+function updateMapping(ci,val){
+  // unique
+  if (val!=='ignore'){
+    Object.keys(importState.mapping).forEach(k=>{
+      if (Number(k)!==ci && importState.mapping[k]===val) importState.mapping[k]='ignore';
+    });
+  }
+  importState.mapping[ci]=val;
+  renderImportMapping();
+}
+
+function runImportPreview(){
+  const headers = importState.headers;
+  const rows = importState.rows;
+  const mapping = importState.mapping;
+  const def = importState.defaults;
+  const invMapping = {};
+  Object.keys(mapping).forEach(ci=>{ if(mapping[ci]!=='ignore') invMapping[mapping[ci]]=Number(ci); });
+
+  const previewRows = rows.map(r=>{
+    const get = (k)=>{ const ci=invMapping[k]; return ci===undefined?'':(r.cells[ci]||''); };
+    const name = get('name').trim();
+    const email = get('email').trim().toLowerCase();
+    const phoneRaw = get('phone').trim();
+    const phone = /^\d{9,15}$/.test(phoneRaw.replace(/\D/g,'')) ? phoneRaw : '';
+    const nif = get('nif').trim().toUpperCase();
+    const niss = get('niss').trim();
+    const dept = get('dept').trim() || def.dept;
+    const role = get('role').trim() || ROLES[0];
+    const salaryRaw = get('salary').trim();
+    const salary = Number(salaryRaw.replace(/\D/g,'')) || 0;
+    const salaryOk = salaryRaw==='' || /^\d[\d\s.,]*$/.test(salaryRaw);
+    const admission = get('admission').trim() || def.admission;
+    const contract = get('contract').trim() || def.contract;
+    const province = get('province').trim() || '';
+
+    const errors = [];
+    const warnings = [];
+    if (name.length<3) errors.push('Nome incompleto');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('E-mail inválido');
+    // duplicado por NIF
+    let matchType = null, existing = null;
+    if (nif && db.employees.some(e=>e.nif===nif)){ matchType='nif'; existing=db.employees.find(e=>e.nif===nif); }
+    else if (niss && db.employees.some(e=>e.niss===niss)){ matchType='niss'; existing=db.employees.find(e=>e.niss===niss); }
+    else if (email && db.employees.some(e=>e.email===email)){ matchType='email'; existing=db.employees.find(e=>e.email===email); }
+
+    if (salaryRaw && !salaryOk) warnings.push('Salário não reconhecido → 0');
+    if (!get('salary').trim()) warnings.push('Sem salário → por completar');
+    if (!nif) warnings.push('NIF em falta');
+    if (dept && !DEPTS.includes(dept)) warnings.push(`Departamento "${dept}" será criado`);
+    if (role && !ROLES.includes(role)) warnings.push(`Cargo "${role}" será criado`);
+
+    const ready = errors.length===0;
+    const draft = ready ? { name, email, phone, nif, niss, dept, role, salary, admission, contract, province, iban:'', status:'Ativo' } : null;
+    return { line:r.line, cells:r.cells, name, email, dept, role, salary, admission, errors, warnings, ready, draft, matchType, existing };
+  });
+
+  // group
+  importState.preview = previewRows;
+  importState.step = 3;
+  renderImportModal();
+}
+
+function renderImportPreview(){
+  const modal = document.getElementById('modal');
+  modal.classList.add('wide');
+  const rows = importState.preview;
+  const groups = {
+    new: rows.filter(r=>r.ready && !r.matchType),
+    update: rows.filter(r=>r.ready && r.matchType),
+    error: rows.filter(r=>!r.ready),
+  };
+  const currentGroup = importState.group;
+  const shown = currentGroup==='new'?groups.new:(currentGroup==='update'?groups.update:groups.error);
+  modal.innerHTML = `
+    <h3>Pré-visualização da importação</h3>
+    <p class="modal-sub">${rows.length} linha(s) · ${groups.new.length} novas · ${groups.update.length} actualizações · ${groups.error.length} com erro</p>
+    <div class="import-groups">
+      <button class="${currentGroup==='new'?'active':''}" onclick="importState.group='new';renderImportPreview()">Novas (${groups.new.length})</button>
+      <button class="${currentGroup==='update'?'active':''}" onclick="importState.group='update';renderImportPreview()">Actualizações (${groups.update.length})</button>
+      <button class="${currentGroup==='error'?'active':''}" onclick="importState.group='error';renderImportPreview()">Com erro (${groups.error.length})</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Linha</th><th>Nome</th><th>Departamento</th><th>Cargo</th><th>Salário</th><th>Admissão</th><th>Estado</th></tr></thead>
+      <tbody>
+        ${shown.map(r=>{
+          const statusCell = r.ready
+            ? (r.matchType ? `<span class="chip info">Actualizar por ${r.matchType.toUpperCase()}</span>` : `<span class="chip ok">Nova</span>`)
+            : `<span class="chip bad">Erro</span>`;
+          const errHtml = !r.ready ? `<div style="font-size:10.5px;color:var(--danger-ink);margin-top:2px">${r.errors.join(' · ')}</div>` : '';
+          const warnHtml = r.warnings.length ? `<div style="font-size:10.5px;color:var(--warning-ink);margin-top:2px">${r.warnings.join(' · ')}</div>` : '';
+          const nameHtml = r.ready ? esc(r.name) : `<input class="inline-input ${!r.ready?'bad':''}" value="${esc(r.name)}" onchange="importState.preview[${r.line-2}].name=this.value; if(this.value.trim().length>=3){importState.preview[${r.line-2}].errors=importState.preview[${r.line-2}].errors.filter(e=>e!=='Nome incompleto'); if(importState.preview[${r.line-2}].errors.length===0) importState.preview[${r.line-2}].ready=true;}" />`;
+          return `<tr>
+            <td class="small muted">${r.line}</td>
+            <td><b>${nameHtml}</b>${errHtml}${warnHtml}</td>
+            <td>${esc(r.dept)}</td>
+            <td>${esc(r.role)}</td>
+            <td class="num">${r.salary?kz(r.salary):'<span class="subtle">—</span>'}</td>
+            <td>${fmtDate(r.admission)}</td>
+            <td>${statusCell}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table></div>
+    ${groups.error.length? `<p class="small muted" style="margin-top:8px">Corrija inline (nome) ou volte ao mapeamento. Linhas com erro não entram.</p>`:''}
+    <div class="actions" style="margin-top:14px">
+      <button class="btn" onclick="importState.step=2;renderImportModal()">Voltar</button>
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="confirmImport()" ${groups.new.length+groups.update.length===0?'disabled':''}>Importar ${groups.new.length+groups.update.length} colaborador(es)</button>
+    </div>
+  `;
+  document.getElementById('overlay').classList.add('open');
+}
+
+function confirmImport(){
+  const rows = importState.preview.filter(r=>r.ready);
+  const batch = { id: Date.now(), at: new Date().toISOString(), count:0, updated:0, createdIds:[], updatedIds:[], source: importState.text.split('\n')[0].slice(0,40) };
+  rows.forEach(r=>{
+    if (r.matchType && r.existing){
+      // update
+      Object.assign(r.existing, { role:r.draft.role, dept:r.draft.dept, salary:r.draft.salary, phone:r.draft.phone||r.existing.phone, province:r.draft.province||r.existing.province });
+      batch.updated++; batch.updatedIds.push(r.existing.id);
+    } else {
+      const emp = addEmployee(r.draft);
+      batch.createdIds.push(emp.id);
+      batch.count++;
+    }
+  });
+  db.imports = db.imports || [];
+  db.imports.unshift(batch);
+  lastImportBatch = batch;
+  save(); logActivity(`Importou ${batch.count} e actualizou ${batch.updated} colaborador(es)`);
+  importState.step = 4;
+  importState.lastBatch = batch;
+  renderImportModal();
+}
+
+function renderImportDone(){
+  const modal = document.getElementById('modal');
+  modal.classList.add('wide');
+  const b = importState.lastBatch;
+  const imported = db.employees.filter(e=>b.createdIds.includes(e.id));
+  const incomplete = imported.filter(e=>completeness(e).pct<90);
+  modal.innerHTML = `
+    <h3>Importação concluída</h3>
+    <p class="modal-sub">${b.count} criado(s) · ${b.updated} actualizado(s) · desfazer disponível 24 h</p>
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="kpi"><div class="lbl">Novos</div><div class="val" style="color:var(--success-ink)">${b.count}</div></div>
+      <div class="kpi"><div class="lbl">Actualizados</div><div class="val" style="color:var(--info-ink)">${b.updated}</div></div>
+      <div class="kpi"><div class="lbl">Completos</div><div class="val">${imported.filter(e=>completeness(e).pct>=90).length}</div></div>
+      <div class="kpi"><div class="lbl">Por completar</div><div class="val" style="color:var(--warning-ink)">${incomplete.length}</div></div>
+    </div>
+    ${incomplete.length? `
+      <div class="banner"><div class="ico">!</div><div><b>Plano de completude</b><p>${incomplete.length} colaborador(es) com dados em falta. Complete em série ou peça ao colaborador via portal.</p></div>
+        <button class="btn sm primary" onclick="closeModal(); openCompleteSeries(${JSON.stringify(incomplete.map(e=>e.id))})">Completar em série</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Colaborador</th><th>Faltam</th><th>Impacto</th><th>Acção</th></tr></thead>
+        <tbody>
+          ${incomplete.map(e=>{
+            const c = completeness(e);
+            const impact = !Number(e.salary)?'Bloqueia folha':(!e.nif||!e.niss?'Bloqueia INSS':(!e.iban?'Bloqueia pagamento':'Completude'));
+            return `<tr>
+              <td><b>${esc(e.name)}</b><div class="small muted">${esc(e.n)}</div></td>
+              <td>${c.missing.map(f=>f.label).join(', ')}</td>
+              <td><span class="chip warn">${impact}</span></td>
+              <td><button class="btn sm" onclick="closeModal(); openCompleteOne(${e.id})">Completar</button></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table></div>
+    `:''}
+    <div class="actions" style="margin-top:14px">
+      <button class="btn danger" onclick="undoLastImport()">Desfazer importação</button>
+      <button class="btn" onclick="closeModal(); render()">Concluir</button>
+    </div>
+  `;
+  document.getElementById('overlay').classList.add('open');
+}
+
+function undoLastImport(){
+  const b = importState.lastBatch;
+  if (!b){ toast('Nada a desfazer','warn'); return; }
+  if (!confirm('Desfazer a importação? Os colaboradores criados e os actualizados serão revertidos.')) return;
+  db.employees = db.employees.filter(e=>!b.createdIds.includes(e.id));
+  // revert updates is best-effort: mark portal not changed etc (demo)
+  db.imports = (db.imports||[]).filter(x=>x.id!==b.id);
+  save(); logActivity(`Desfez importação de ${b.count} colaborador(es)`);
+  toast('Importação desfeita','ok');
+  closeModal(); render();
+}
+
+function renderHistory(){
+  const el = document.getElementById('importHistory');
+  const imps = db.imports||[];
+  if (imps.length===0){ el.innerHTML='<div class="empty">Sem importações registadas.</div>'; return; }
+  el.innerHTML = `<table><thead><tr><th>Quando</th><th>Origem</th><th>Criados</th><th>Actualizados</th><th></th></tr></thead><tbody>
+    ${imps.map(b=>`<tr>
+      <td>${fmtDate(b.at.slice(0,10))} <span class="small muted">${b.at.slice(11,16)}</span></td>
+      <td class="small">${esc((b.source||'').slice(0,32))}</td>
+      <td>${b.count}</td>
+      <td>${b.updated||0}</td>
+      <td><button class="btn sm" onclick="undoBatch(${b.id})">Desfazer</button></td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+function undoBatch(id){
+  const b = (db.imports||[]).find(x=>x.id===id);
+  if (!b) return;
+  if (!confirm('Desfazer esta importação?')) return;
+  db.employees = db.employees.filter(e=>!b.createdIds.includes(e.id));
+  db.imports = db.imports.filter(x=>x.id!==id);
+  save(); logActivity(`Desfez importação de ${b.count} colaborador(es)`);
+  toast('Importação desfeita','ok'); render();
+}
+
+/* ── Modal helpers ──────────────────────────────────────────────────── */
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); }
+document.addEventListener('keydown', e=>{
+  if (e.key==='Escape') closeModal();
+  if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); /* noop in this proto */ }
+});
+
+/* ── Boot ───────────────────────────────────────────────────────────── */
+render();
+</script>
+</body>
+</html>

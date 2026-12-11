@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="pt" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Criar conta da empresa — Protótipo</title>
+<style>
+  :root {
+    --ds-canvas: #f4f5f9;
+    --ds-surface: #ffffff;
+    --ds-surface-muted: #fbfcfe;
+    --ds-line: #e6e8ef;
+    --ds-line-soft: #f2f4f9;
+    --ds-line-strong: #d7dce6;
+    --ds-ink: #0f172a;
+    --ds-body: #334155;
+    --ds-muted: #64748b;
+    --ds-subtle: #94a3b8;
+    --ds-faint: #a3aec0;
+    --ds-brand: #7c3aed;
+    --ds-brand-strong: #6d28d9;
+    --ds-brand-ink: #5b21b6;
+    --ds-brand-soft: #f5f3ff;
+    --ds-brand-tint: #ede9fe;
+    --ds-indigo: #6366f1;
+    --ds-success: #10b981;
+    --ds-success-ink: #047857;
+    --ds-success-soft: #ecfdf5;
+    --ds-info: #3b82f6;
+    --ds-info-ink: #1d4ed8;
+    --ds-info-soft: #eff6ff;
+    --ds-warning: #f59e0b;
+    --ds-warning-ink: #b45309;
+    --ds-warning-soft: #fffbeb;
+    --ds-danger: #f43f5e;
+    --ds-danger-ink: #be123c;
+    --ds-danger-soft: #fff1f2;
+    --ds-ring: rgba(124, 58, 237, 0.14);
+    --ds-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -32px rgba(15, 23, 42, 0.35);
+  }
+
+  [data-theme="dark"] {
+    --ds-canvas: #0b1120;
+    --ds-surface: #0f172a;
+    --ds-surface-muted: #111c30;
+    --ds-line: #243044;
+    --ds-line-soft: #1b2638;
+    --ds-line-strong: #334155;
+    --ds-ink: #f8fafc;
+    --ds-body: #cbd5e1;
+    --ds-muted: #94a3b8;
+    --ds-subtle: #64748b;
+    --ds-faint: #475569;
+    --ds-brand: #8b5cf6;
+    --ds-brand-strong: #7c3aed;
+    --ds-brand-ink: #c4b5fd;
+    --ds-brand-soft: #1e1b4b;
+    --ds-brand-tint: #2e1065;
+    --ds-indigo: #818cf8;
+    --ds-success: #34d399;
+    --ds-success-ink: #6ee7b7;
+    --ds-success-soft: #052e22;
+    --ds-info: #60a5fa;
+    --ds-info-ink: #93c5fd;
+    --ds-info-soft: #0c2340;
+    --ds-warning: #fbbf24;
+    --ds-warning-ink: #fcd34d;
+    --ds-warning-soft: #2c1f06;
+    --ds-danger: #fb7185;
+    --ds-danger-ink: #fda4af;
+    --ds-danger-soft: #3b0d18;
+    --ds-ring: rgba(139, 92, 246, 0.28);
+    --ds-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -28px rgba(0, 0, 0, 0.7);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13.5px; line-height: 1.5; color: var(--ds-body);
+    background: var(--ds-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .ic { width: 18px; height: 18px; flex: none; }
+
+  /* ---------- Estrutura ---------- */
+  .auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  @media (min-width: 1024px) {
+    .auth { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ---------- Painel de marca ---------- */
+  .brand-panel {
+    position: relative; display: none; overflow: hidden;
+    padding: 40px; color: #fff;
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+  }
+  @media (min-width: 1024px) {
+    .brand-panel { display: flex; flex-direction: column; justify-content: space-between; }
+  }
+  .brand-panel::before,
+  .brand-panel::after {
+    content: ""; position: absolute; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1); filter: blur(28px); pointer-events: none;
+  }
+  .brand-panel::before { width: 300px; height: 300px; top: -110px; right: -90px; }
+  .brand-panel::after { width: 320px; height: 320px; bottom: -130px; left: -60px; filter: blur(44px); }
+  .brand-panel .ring {
+    position: absolute; right: 48px; top: 33%; width: 96px; height: 96px;
+    border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.2); pointer-events: none;
+  }
+  .brand-panel .dot {
+    position: absolute; right: 82px; bottom: 96px; width: 12px; height: 12px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.4); pointer-events: none;
+  }
+  .brand-head { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px);
+    font-weight: 800; font-size: 17px; letter-spacing: -0.02em;
+  }
+  .brand-head .name { font-size: 16px; font-weight: 700; line-height: 1.2; }
+  .brand-head .tag { font-size: 11.5px; color: rgba(255, 255, 255, 0.7); }
+  .brand-body { position: relative; z-index: 1; max-width: 420px; }
+  .brand-body h2 {
+    margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 700;
+  }
+  .brand-body p.lead { margin: 12px 0 0; font-size: 13.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.8); }
+  .features { list-style: none; margin: 36px 0 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+  .features li { display: flex; gap: 14px; }
+  .features .f-ic {
+    width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center;
+    background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px);
+  }
+  .features .f-ic .ic { width: 16px; height: 16px; }
+  .features strong { display: block; font-size: 13px; font-weight: 600; }
+  .features span { font-size: 11.5px; color: rgba(255, 255, 255, 0.7); }
+  .brand-foot { position: relative; z-index: 1; font-size: 11.5px; color: rgba(255, 255, 255, 0.6); }
+
+  /* ---------- Painel de formulário ---------- */
+  .pane {
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 20px; position: relative;
+  }
+  @media (min-width: 640px) { .pane { padding: 40px 28px; } }
+  @media (min-width: 1024px) { .pane { padding: 40px; } }
+  .pane-inner { width: 100%; max-width: 420px; }
+
+  .theme-toggle {
+    position: absolute; top: 18px; right: 18px;
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border: 1px solid var(--ds-line); border-radius: 10px;
+    background: var(--ds-surface); color: var(--ds-muted);
+    transition: 140ms ease; z-index: 5;
+  }
+  .theme-toggle:hover { color: var(--ds-brand); border-color: color-mix(in srgb, var(--ds-brand) 34%, var(--ds-line)); background: var(--ds-brand-soft); }
+
+  .mobile-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; }
+  @media (min-width: 1024px) { .mobile-brand { display: none; } }
+  .mobile-mark {
+    width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--ds-brand), var(--ds-brand-strong));
+    color: #fff; font-weight: 800; font-size: 14px;
+  }
+  .mobile-brand .name { font-size: 16px; font-weight: 700; color: var(--ds-ink); line-height: 1.2; }
+  .mobile-brand .tag { font-size: 11.5px; color: var(--ds-muted); }
+
+  /* ---------- Stepper ---------- */
+  .stepper {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 26px;
+  }
+  .stepper .step { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .stepper .node {
+    width: 26px; height: 26px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11.5px; font-weight: 700;
+    border: 1px solid var(--ds-line-strong); color: var(--ds-subtle);
+    background: var(--ds-surface); transition: 180ms ease;
+  }
+  .stepper .label {
+    font-size: 11.5px; font-weight: 600; color: var(--ds-subtle); white-space: nowrap;
+    transition: 180ms ease;
+  }
+  .stepper .bar { flex: 1; height: 2px; border-radius: 2px; background: var(--ds-line); min-width: 10px; transition: 180ms ease; }
+  .stepper .step.is-active .node {
+    border-color: transparent; color: #fff;
+    background: linear-gradient(140deg, var(--ds-brand), var(--ds-brand-strong));
+    box-shadow: 0 6px 14px -8px var(--ds-brand);
+  }
+  .stepper .step.is-active .label { color: var(--ds-brand-ink); }
+  .stepper .step.is-done .node {
+    border-color: transparent; color: var(--ds-success-ink);
+    background: var(--ds-success-soft);
+  }
+  .stepper .step.is-done .label { color: var(--ds-success-ink); }
+
+  /* ---------- Cabeçalhos / vistas ---------- */
+  .view { display: none; animation: fade 220ms ease; }
+  .view.is-active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .view h1 {
+    margin: 0; font-size: 25px; line-height: 1.15; font-weight: 700;
+    letter-spacing: -0.02em; color: var(--ds-ink);
+  }
+  .view .sub { margin: 6px 0 0; font-size: 13.5px; color: var(--ds-muted); }
+
+  /* ---------- Campos ---------- */
+  .form { margin-top: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--ds-body); }
+  .field .tag-agt {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--ds-brand-ink);
+    background: var(--ds-brand-soft); border: 1px solid color-mix(in srgb, var(--ds-brand) 20%, transparent);
+    padding: 2px 7px; border-radius: 999px;
+  }
+  .control { position: relative; }
+  .control .lead-ic {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--ds-subtle); pointer-events: none; display: flex;
+  }
+  .control .lead-ic .ic { width: 16px; height: 16px; }
+  .control input {
+    width: 100%; height: 44px; border-radius: 9px;
+    border: 1px solid var(--ds-line-strong); background: var(--ds-surface);
+    color: var(--ds-ink); padding: 0 14px 0 42px; outline: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .control input::placeholder { color: var(--ds-faint); }
+  .control input:focus { border-color: var(--ds-brand); box-shadow: 0 0 0 3px var(--ds-ring); }
+  .control input:disabled, .control input[readonly] {
+    background: var(--ds-surface-muted); color: var(--ds-muted); cursor: not-allowed;
+  }
+  .control.no-icon input { padding-left: 14px; }
+  .control .suffix {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--ds-success); display: none;
+  }
+  .field.is-valid .suffix { display: flex; }
+  .field.is-valid .control input { border-color: color-mix(in srgb, var(--ds-success) 50%, var(--ds-line-strong)); }
+  .field.is-invalid .control input { border-color: var(--ds-danger); box-shadow: 0 0 0 3px var(--ds-danger-soft); }
+  .hint { font-size: 11.5px; color: var(--ds-subtle); }
+  .error { font-size: 11.5px; color: var(--ds-danger-ink); display: none; }
+  .field.is-invalid .error { display: block; }
+  .field.is-invalid .hint { display: none; }
+
+  .nif-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
+  .nif-count { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ds-subtle); font-weight: 600; }
+  .nif-count.ok { color: var(--ds-success-ink); }
+
+  .check {
+    display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--ds-muted);
+    cursor: pointer; user-select: none;
+  }
+  .check input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--ds-brand); }
+  .check a { color: var(--ds-brand-ink); font-weight: 600; text-decoration: none; }
+  .check a:hover { text-decoration: underline; }
+
+  .field-error-box {
+    display: none; align-items: flex-start; gap: 8px;
+    padding: 10px 12px; border-radius: 9px; font-size: 11.5px;
+    border: 1px solid color-mix(in srgb, var(--ds-danger) 30%, transparent);
+    background: var(--ds-danger-soft); color: var(--ds-danger-ink);
+  }
+  .field-error-box.is-visible { display: flex; }
+
+  /* ---------- Botões ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 9px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 600; transition: 140ms ease; text-decoration: none;
+  }
+  .btn .ic { width: 16px; height: 16px; }
+  .btn-primary {
+    color: #fff; background: linear-gradient(135deg, var(--ds-brand), var(--ds-brand-strong));
+    box-shadow: 0 8px 18px -12px var(--ds-brand);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-primary:active { filter: brightness(0.96); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; filter: none; }
+  .btn-secondary {
+    color: var(--ds-body); background: var(--ds-surface);
+    border-color: var(--ds-line-strong);
+  }
+  .btn-secondary:hover { border-color: color-mix(in srgb, var(--ds-brand) 40%, var(--ds-line-strong)); color: var(--ds-brand-ink); background: var(--ds-brand-soft); }
+  .btn-block { width: 100%; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row .btn { flex: 1; }
+
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff;
+    animation: spin 700ms linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Vista de verificação ---------- */
+  .verify-card {
+    margin-top: 26px; padding: 28px 24px; border-radius: 16px;
+    background: var(--ds-surface); border: 1px solid var(--ds-line);
+    box-shadow: var(--ds-shadow); text-align: center;
+  }
+  .agt-badge {
+    width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 18px;
+    display: grid; place-items: center; position: relative;
+    background: var(--ds-brand-soft); color: var(--ds-brand);
+    border: 1px solid color-mix(in srgb, var(--ds-brand) 20%, transparent);
+  }
+  .agt-badge .ic { width: 30px; height: 30px; }
+  .agt-badge .pulse {
+    position: absolute; inset: -6px; border-radius: 22px;
+    border: 2px solid color-mix(in srgb, var(--ds-brand) 28%, transparent);
+    animation: pulse 1.6s ease-out infinite;
+  }
+  @keyframes pulse { 0% { transform: scale(0.9); opacity: 0.9; } 70% { transform: scale(1.12); opacity: 0; } 100% { opacity: 0; } }
+  .verify-card h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-ink); }
+  .verify-card .sub { margin: 5px 0 0; font-size: 12.5px; color: var(--ds-muted); }
+  .verify-steps {
+    margin: 22px 0 0; padding: 0; list-style: none; text-align: left;
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .verify-steps li {
+    display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+    border-radius: 9px; font-size: 12.5px; color: var(--ds-subtle);
+    transition: 200ms ease;
+  }
+  .verify-steps li .mark {
+    width: 22px; height: 22px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; border: 1.5px solid var(--ds-line-strong);
+    color: var(--ds-subtle); transition: 200ms ease;
+  }
+  .verify-steps li .mark .ic { width: 12px; height: 12px; }
+  .verify-steps li.active { background: var(--ds-brand-soft); color: var(--ds-brand-ink); font-weight: 600; }
+  .verify-steps li.active .mark {
+    border-color: transparent; background: var(--ds-brand); color: #fff;
+  }
+  .verify-steps li.active .mark::after {
+    content: ""; width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff;
+    animation: spin 700ms linear infinite;
+  }
+  .verify-steps li.done { color: var(--ds-body); font-weight: 500; }
+  .verify-steps li.done .mark {
+    border-color: transparent; background: var(--ds-success-soft); color: var(--ds-success-ink);
+  }
+  .verify-steps li.done .mark::after { content: "✓"; font-size: 11px; font-weight: 800; }
+  .verify-note {
+    margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--ds-line);
+    font-size: 11px; color: var(--ds-subtle); display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  /* ---------- Vista de confirmação ---------- */
+  .banner {
+    display: flex; align-items: flex-start; gap: 11px; margin-top: 22px;
+    padding: 12px 14px; border-radius: 11px; font-size: 12px;
+    background: var(--ds-info-soft); border: 1px solid color-mix(in srgb, var(--ds-info) 26%, transparent);
+    color: var(--ds-info-ink);
+  }
+  .banner .ic { width: 17px; height: 17px; margin-top: 1px; }
+  .banner strong { display: block; font-size: 12.5px; }
+  .banner span { color: color-mix(in srgb, var(--ds-info-ink) 75%, var(--ds-body)); }
+
+  .company-card {
+    margin-top: 16px; border: 1px solid var(--ds-line); border-radius: 16px;
+    background: var(--ds-surface); box-shadow: var(--ds-shadow); overflow: hidden;
+  }
+  .company-top {
+    display: flex; align-items: center; gap: 13px; padding: 18px 18px 16px;
+    border-bottom: 1px solid var(--ds-line-soft);
+    background: linear-gradient(160deg, var(--ds-brand-soft), var(--ds-surface) 78%);
+  }
+  .company-logo {
+    width: 48px; height: 48px; flex: none; border-radius: 13px;
+    display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    color: var(--ds-brand); background: var(--ds-surface);
+    border: 1px solid color-mix(in srgb, var(--ds-brand) 22%, transparent);
+  }
+  .company-top .info { min-width: 0; flex: 1; }
+  .company-top .info h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ds-ink); line-height: 1.25; }
+  .company-top .info .nif { font-size: 11.5px; color: var(--ds-muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .pill-active {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    padding: 5px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    background: var(--ds-success-soft); color: var(--ds-success-ink);
+    border: 1px solid color-mix(in srgb, var(--ds-success) 26%, transparent);
+  }
+  .pill-active .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ds-success); }
+
+  .company-grid {
+    display: grid; grid-template-columns: 1fr; gap: 0;
+    padding: 4px 18px 14px;
+  }
+  @media (min-width: 480px) { .company-grid { grid-template-columns: 1fr 1fr; column-gap: 20px; } }
+  .kv { padding: 11px 0; border-bottom: 1px solid var(--ds-line-soft); min-width: 0; }
+  .kv:last-child, .kv:nth-last-child(2) { border-bottom: 0; }
+  .kv .k { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ds-subtle); }
+  .kv .v { font-size: 12.5px; color: var(--ds-body); font-weight: 500; margin-top: 2px; overflow-wrap: anywhere; }
+  .kv .v.strong { color: var(--ds-ink); font-weight: 600; }
+  .company-src {
+    display: flex; align-items: center; gap: 7px; padding: 11px 18px;
+    border-top: 1px solid var(--ds-line-soft); background: var(--ds-surface-muted);
+    font-size: 10.5px; color: var(--ds-subtle);
+  }
+  .company-src .ic { width: 13px; height: 13px; }
+  .company-actions { margin-top: 18px; }
+
+  /* ---------- Vista de conta ---------- */
+  .locked-note {
+    display: flex; align-items: center; gap: 8px; margin-top: 18px;
+    padding: 10px 13px; border-radius: 10px; font-size: 11.5px;
+    background: var(--ds-brand-soft); border: 1px solid color-mix(in srgb, var(--ds-brand) 16%, transparent);
+    color: var(--ds-brand-ink);
+  }
+  .locked-note .ic { width: 15px; height: 15px; }
+  .divider { display: flex; align-items: center; gap: 12px; margin: 4px 0; color: var(--ds-subtle); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--ds-line); }
+
+  /* ---------- Sucesso ---------- */
+  .success-card {
+    margin-top: 26px; padding: 32px 24px; border-radius: 16px; text-align: center;
+    background: var(--ds-surface); border: 1px solid var(--ds-line); box-shadow: var(--ds-shadow);
+  }
+  .success-ic {
+    width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--ds-success-soft); color: var(--ds-success-ink);
+    border: 1px solid color-mix(in srgb, var(--ds-success) 26%, transparent);
+  }
+  .success-ic .ic { width: 30px; height: 30px; }
+  .success-card h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ds-ink); }
+  .success-card p { margin: 6px 0 0; font-size: 12.5px; color: var(--ds-muted); }
+
+  .footer-note { margin-top: 24px; font-size: 11.5px; color: var(--ds-subtle); line-height: 1.55; }
+  .footer-note a { color: var(--ds-brand-ink); font-weight: 600; text-decoration: none; }
+  .footer-note a:hover { text-decoration: underline; }
+
+  .login-link { text-align: left; margin-top: 22px; font-size: 12.5px; color: var(--ds-muted); }
+  .login-link button {
+    border: 0; background: none; padding: 0; color: var(--ds-brand-ink);
+    font-weight: 600; cursor: pointer;
+  }
+  .login-link button:hover { text-decoration: underline; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="auth">
+  <!-- Marca -->
+  <aside class="brand-panel">
+    <div class="ring"></div>
+    <div class="dot"></div>
+
+    <div class="brand-head">
+      <div class="brand-mark">RH</div>
+      <div>
+        <div class="name">Kima RH</div>
+        <div class="tag">Recursos Humanos</div>
+      </div>
+    </div>
+
+    <div class="brand-body">
+      <h2>Pessoas no centro da sua organização.</h2>
+      <p class="lead">Centralize colaboradores, jornada e folha de pagamento numa plataforma simples e segura.</p>
+      <ul class="features">
+        <li>
+          <div class="f-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+          <div><strong>Gestão de pessoas</strong><span>Colaboradores, cargos e departamentos num só lugar.</span></div>
+        </li>
+        <li>
+          <div class="f-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg></div>
+          <div><strong>Jornada e frequência</strong><span>Escalas, presenças e férias sempre atualizadas.</span></div>
+        </li>
+        <li>
+          <div class="f-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <div><strong>Acesso seguro</strong><span>Permissões ajustadas ao perfil de cada utilizador.</span></div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="brand-foot">© <span id="year"></span> Kima RH. Todos os direitos reservados.</div>
+  </aside>
+
+  <!-- Formulário -->
+  <main class="pane">
+    <button class="theme-toggle" id="themeToggle" aria-label="Alternar tema" type="button">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    </button>
+
+    <div class="pane-inner">
+      <div class="mobile-brand">
+        <div class="mobile-mark">RH</div>
+        <div><div class="name">Kima RH</div><div class="tag">Recursos Humanos</div></div>
+      </div>
+
+      <!-- Stepper -->
+      <div class="stepper" id="stepper">
+        <div class="step is-active" data-step="1">
+          <div class="node">1</div><div class="label">NIF</div>
+        </div>
+        <div class="bar"></div>
+        <div class="step" data-step="2">
+          <div class="node">2</div><div class="label">Confirmação</div>
+        </div>
+        <div class="bar"></div>
+        <div class="step" data-step="3">
+          <div class="node">3</div><div class="label">Acesso</div>
+        </div>
+      </div>
+
+      <!-- PASSO 1: NIF -->
+      <section class="view is-active" id="view-nif">
+        <h1>Criar conta da empresa</h1>
+        <p class="sub">O Kima RH é usado por empresas. Comece por indicar o NIF da sua empresa para validarmos os dados junto da AGT.</p>
+
+        <form class="form" id="nifForm" novalidate>
+          <div class="field" id="nifField">
+            <div class="field-head">
+              <label for="nif">NIF da empresa</label>
+              <span class="nif-count" id="nifCount">0/10</span>
+            </div>
+            <div class="control">
+              <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/></svg></span>
+              <input id="nif" name="nif" inputmode="numeric" autocomplete="off" placeholder="5000000000" maxlength="10" />
+              <span class="suffix"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            </div>
+            <p class="hint">Empresas têm um NIF com 10 dígitos, começado por 5. Não precisa de espaços nem pontos.</p>
+            <p class="error" id="nifError">O NIF da empresa deve ter 10 dígitos e começar por 5.</p>
+          </div>
+
+          <div class="field-error-box" id="nifSubmitError">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+            <span>Não foi possível validar o NIF junto da AGT. Verifique o número e tente novamente.</span>
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" id="nifSubmit">Validar NIF</button>
+        </form>
+
+        <p class="footer-note">
+          Ao continuar, os dados públicos da empresa são consultados junto da Agência Geral de Tributação (AGT). Apenas o NIF é usado nesta verificação.
+        </p>
+
+        <div class="login-link">
+          Já tem conta? <button type="button" onclick="alert('Demonstração — a ligação para o login seria aberta aqui.')">Iniciar sessão</button>
+        </div>
+      </section>
+
+      <!-- PASSO 2a: A verificar -->
+      <section class="view" id="view-verify">
+        <h1>A validar junto da AGT</h1>
+        <p class="sub">Estamos a confirmar o NIF <strong id="verifyNif" style="color:var(--ds-ink)"></strong> e a obter os dados da empresa.</p>
+
+        <div class="verify-card">
+          <div class="agt-badge">
+            <span class="pulse"></span>
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg>
+          </div>
+          <h3>Verificação em curso</h3>
+          <p class="sub">Não feche esta janela. Demora apenas alguns segundos.</p>
+
+          <ul class="verify-steps" id="verifySteps">
+            <li data-vstep="0" class="active"><span class="mark"></span> A ligar à Agência Geral de Tributação</li>
+            <li data-vstep="1"><span class="mark"></span> A validar o NIF da empresa</li>
+            <li data-vstep="2"><span class="mark"></span> A obter os dados da empresa</li>
+          </ul>
+
+          <div class="verify-note">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Ligação segura · AGT (simulação)
+          </div>
+        </div>
+      </section>
+
+      <!-- PASSO 2b: Confirmação -->
+      <section class="view" id="view-confirm">
+        <h1>Confirme os dados da empresa</h1>
+        <p class="sub">Encontrámos esta empresa na base de dados da AGT. Verifique se os dados estão corretos antes de continuar.</p>
+
+        <div class="banner">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <div>
+            <strong>Dados obtidos junto da AGT</strong>
+            <span>Se algo não corresponder à sua empresa, cancele e confirme o NIF.</span>
+          </div>
+        </div>
+
+        <div class="company-card">
+          <div class="company-top">
+            <div class="company-logo" id="companyInitial">K</div>
+            <div class="info">
+              <h3 id="companyName">—</h3>
+              <div class="nif">NIF <span id="companyNif">—</span></div>
+            </div>
+            <span class="pill-active" id="companyStatusPill"><span class="dot"></span><span id="companyStatusPillText">Activo</span></span>
+          </div>
+          <div class="company-grid">
+            <div class="kv"><div class="k">Tipo</div><div class="v" id="companyType">—</div></div>
+            <div class="kv"><div class="k">Estado</div><div class="v strong" id="companyStatus">—</div></div>
+            <div class="kv"><div class="k">Inadimplente</div><div class="v" id="companyDelinquent">—</div></div>
+            <div class="kv"><div class="k">Regime de IVA</div><div class="v" id="companyVat">—</div></div>
+            <div class="kv"><div class="k">Residente fiscal</div><div class="v" id="companyResident">—</div></div>
+          </div>
+          <div class="company-src">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            Fonte: Agência Geral de Tributação (AGT) · Consulta simulada
+          </div>
+        </div>
+
+        <div class="btn-row company-actions">
+          <button class="btn btn-secondary" type="button" id="cancelConfirm">Cancelar</button>
+          <button class="btn btn-primary" type="button" id="acceptConfirm">
+            Confirmar dados
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- PASSO 3: Credenciais -->
+      <section class="view" id="view-account">
+        <h1>Configure o seu acesso</h1>
+        <p class="sub">A empresa foi confirmada. Defina agora o e-mail e a palavra-passe do responsável pela conta.</p>
+
+        <div class="locked-note">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Nome da empresa preenchido pela AGT. Indique o nome do responsável pela conta.
+        </div>
+
+        <form class="form" id="accountForm" novalidate>
+          <div class="field">
+            <div class="field-head"><label for="accCompany">Nome da empresa</label><span class="tag-agt">AGT</span></div>
+            <div class="control">
+              <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg></span>
+              <input id="accCompany" readonly />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head"><label for="accRep">Nome do responsável</label></div>
+            <div class="control">
+              <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+              <input id="accRep" placeholder="Nome de quem gere a conta" />
+            </div>
+            <p class="hint">Indique o nome de quem gere a conta. Não vem da AGT.</p>
+          </div>
+
+          <div class="divider">Acesso à conta</div>
+
+          <div class="field" id="accEmailField">
+            <label for="accEmail">E-mail do responsável</label>
+            <div class="control">
+              <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+              <input id="accEmail" type="email" autocomplete="email" placeholder="responsavel@empresa.ao" />
+            </div>
+            <p class="hint">Use um e-mail válido. Será o contacto para recuperar o acesso.</p>
+            <p class="error" id="accEmailError">Indique um e-mail válido.</p>
+          </div>
+
+          <div class="field" id="accPassField">
+            <label for="accPass">Palavra-passe</label>
+            <div class="control">
+              <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <input id="accPass" type="password" autocomplete="new-password" placeholder="••••••••" />
+            </div>
+            <p class="hint">Mínimo de 8 caracteres, com letras e números.</p>
+            <p class="error" id="accPassError">A palavra-passe deve ter 8+ caracteres com letras e números.</p>
+          </div>
+
+          <div class="field" id="accConfirmField">
+            <label for="accConfirm">Confirmar palavra-passe</label>
+            <div class="control">
+              <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <input id="accConfirm" type="password" autocomplete="new-password" placeholder="••••••••" />
+            </div>
+            <p class="error" id="accConfirmError">As palavras-passe não coincidem.</p>
+          </div>
+
+          <label class="check">
+            <input type="checkbox" id="terms" />
+            <span>Concordo com os <a href="#" onclick="return false">termos de utilização</a> e com a <a href="#" onclick="return false">política de privacidade</a> do Kima RH.</span>
+          </label>
+          <p class="error" id="termsError" style="margin-top:-10px">Aceite os termos para criar a conta.</p>
+
+          <button class="btn btn-primary btn-block" type="submit" id="accSubmit">Criar conta</button>
+        </form>
+
+        <p class="footer-note">Cada empresa tem os seus próprios dados: funcionários, folha e histórico não são partilhados com outras contas.</p>
+      </section>
+
+      <!-- SUCESSO -->
+      <section class="view" id="view-success">
+        <h1>Conta criada</h1>
+        <p class="sub">Tudo pronto para começar.</p>
+        <div class="success-card">
+          <div class="success-ic">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+          <h3>A conta da empresa foi criada</h3>
+          <p><strong id="successCompany" style="color:var(--ds-ink)">—</strong> está registada no Kima RH. Está a entrar no painel de recursos humanos.</p>
+          <div style="margin-top:22px"><button class="btn btn-primary btn-block" type="button" onclick="restart()">Voltar ao início</button></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  const $ = (sel) => document.querySelector(sel);
+  const views = ['nif', 'verify', 'confirm', 'account', 'success'];
+  let currentNif = '';
+  let company = null;
+
+  const SAMPLE = {
+    nif: '5000873160',
+    name: 'ROGERIO DANIEL - COMERCIO E GESTAO DE PROJECTOS(SU)LDA',
+    type: 'COLECTIVO - Empresa',
+    status: 'Activo',
+    delinquent: 'Não',
+    vat: 'Regime Geral (Factura IVA)',
+    resident: 'Sim',
+    responsible: 'ROGERIO DANIEL',
+  };
+
+  const VARIANTS = [
+    SAMPLE,
+    { nif: '', name: 'NZINGA SERVICOS, LDA.', type: 'COLECTIVO - Empresa', status: 'Activo', delinquent: 'Não', vat: 'Regime Geral (Factura IVA)', resident: 'Sim', responsible: 'MARIA NZINGA' },
+    { nif: '', name: 'TUKULA COMERCIO E INDUSTRIA, S.A.', type: 'COLECTIVO - Empresa', status: 'Activo', delinquent: 'Não', vat: 'Regime Simplificado', resident: 'Sim', responsible: 'CARLOS MANUEL' },
+    { nif: '', name: 'WAMBA LOGISTICA, LDA.', type: 'COLECTIVO - Empresa', status: 'Activo', delinquent: 'Sim', vat: 'Regime Geral (Factura IVA)', resident: 'Sim', responsible: 'ANA PAULA' },
+  ];
+
+  function pickMock(nif) {
+    if (nif === SAMPLE.nif) return SAMPLE;
+    let sum = 0;
+    for (const c of nif) sum += Number(c);
+    return VARIANTS[sum % VARIANTS.length];
+  }
+
+  function formatNif(nif) {
+    return nif.replace(/\D/g, '');
+  }
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  function showView(name) {
+    views.forEach((v) => $('#view-' + v).classList.toggle('is-active', v === name));
+  }
+
+  function setStepper(step, doneUpTo = 0) {
+    document.querySelectorAll('#stepper .step').forEach((el) => {
+      const s = Number(el.dataset.step);
+      el.classList.toggle('is-active', s === step);
+      el.classList.toggle('is-done', s <= doneUpTo && s !== step);
+    });
+  }
+
+  // ---- Passo 1: NIF ----
+  const nifInput = $('#nif');
+  const nifField = $('#nifField');
+  const nifCount = $('#nifCount');
+
+  nifInput.addEventListener('input', () => {
+    let digits = nifInput.value.replace(/\D/g, '').slice(0, 10);
+    nifInput.value = digits;
+    nifCount.textContent = digits.length + '/10';
+    const complete = digits.length === 10 && digits.startsWith('5');
+    nifCount.classList.toggle('ok', complete);
+    if (complete) {
+      nifField.classList.add('is-valid');
+      nifField.classList.remove('is-invalid');
+    } else {
+      nifField.classList.remove('is-valid');
+    }
+    $('#nifSubmitError').classList.remove('is-visible');
+  });
+
+  $('#nifForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const digits = nifInput.value.replace(/\D/g, '');
+    if (digits.length !== 10 || !digits.startsWith('5')) {
+      nifField.classList.add('is-invalid');
+      nifField.classList.remove('is-valid');
+      nifInput.focus();
+      return;
+    }
+    currentNif = digits;
+    startVerification();
+  });
+
+  // ---- Passo 2: verificação simulada ----
+  function startVerification() {
+    $('#verifyNif').textContent = formatNif(currentNif);
+    setStepper(1);
+    showView('verify');
+
+    const items = document.querySelectorAll('#verifySteps li');
+    items.forEach((li) => { li.className = ''; });
+    items[0].classList.add('active');
+
+    setTimeout(() => {
+      items[0].classList.remove('active'); items[0].classList.add('done');
+      items[1].classList.add('active');
+    }, 900);
+    setTimeout(() => {
+      items[1].classList.remove('active'); items[1].classList.add('done');
+      items[2].classList.add('active');
+    }, 1800);
+    setTimeout(() => {
+      items[2].classList.remove('active'); items[2].classList.add('done');
+      finishVerification();
+    }, 2700);
+  }
+
+  function finishVerification() {
+    company = pickMock(currentNif);
+    $('#companyName').textContent = company.name;
+    $('#companyNif').textContent = formatNif(currentNif);
+    $('#companyType').textContent = company.type;
+    $('#companyStatus').textContent = company.status;
+    $('#companyDelinquent').textContent = company.delinquent;
+    $('#companyVat').textContent = company.vat;
+    $('#companyResident').textContent = company.resident;
+    $('#companyStatusPillText').textContent = company.status;
+    $('#companyStatusPill').style.display = company.status ? '' : 'none';
+    $('#companyInitial').textContent = company.name.trim().charAt(0).toUpperCase();
+
+    setStepper(2, 1);
+    showView('confirm');
+  }
+
+  $('#cancelConfirm').addEventListener('click', () => {
+    setStepper(1);
+    showView('nif');
+    nifInput.focus();
+    nifInput.select();
+  });
+
+  $('#acceptConfirm').addEventListener('click', () => {
+    $('#accCompany').value = company.name;
+    $('#accRep').value = '';
+    setStepper(3, 2);
+    showView('account');
+  });
+
+  // ---- Passo 3: credenciais ----
+  const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function setFieldError(fieldSel, bad) {
+    $(fieldSel).classList.toggle('is-invalid', bad);
+  }
+
+  ['#accEmail', '#accPass', '#accConfirm'].forEach((id) => {
+    $(id).addEventListener('input', () => {
+      $(id).closest('.field').classList.remove('is-invalid');
+    });
+  });
+
+  $('#accountForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = $('#accEmail').value.trim();
+    const pass = $('#accPass').value;
+    const confirm = $('#accConfirm').value;
+    let ok = true;
+
+    if (!emailRe.test(email)) { setFieldError('#accEmailField', true); ok = false; }
+    if (pass.length < 8 || !/[a-zA-Z]/.test(pass) || !/\d/.test(pass)) { setFieldError('#accPassField', true); ok = false; }
+    if (pass !== confirm) { setFieldError('#accConfirmField', true); ok = false; }
+    const termsBad = !$('#terms').checked;
+    $('#termsError').style.display = termsBad ? 'block' : 'none';
+    if (termsBad) ok = false;
+
+    if (!ok) return;
+
+    setStepper(3, 3);
+    $('#successCompany').textContent = company.name;
+    showView('success');
+  });
+
+  function restart() {
+    currentNif = ''; company = null;
+    nifInput.value = ''; nifCount.textContent = '0/10';
+    nifCount.classList.remove('ok');
+    nifField.classList.remove('is-valid', 'is-invalid');
+    $('#accountForm').reset();
+    document.querySelectorAll('#accountForm .field').forEach((f) => f.classList.remove('is-invalid'));
+    $('#termsError').style.display = 'none';
+    setStepper(1);
+    showView('nif');
+    nifInput.focus();
+  }
+
+  // ---- Tema ----
+  $('#themeToggle').addEventListener('click', () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  nifInput.value = SAMPLE.nif;
+  nifInput.dispatchEvent(new Event('input'));
+  nifInput.focus();
+  nifInput.select();
+</script>
+</body>
+</html>

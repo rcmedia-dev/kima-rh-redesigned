@@ -140,6 +140,12 @@ export async function hasAppwriteSession(): Promise<boolean> {
   return (await getSessionUser()) !== null;
 }
 
+/** Ligação falhou antes de chegar ao servidor: CORS, endpoint ou rede do browser. */
+const isNetworkFailure = (error: unknown): boolean =>
+  error instanceof TypeError ||
+  (error instanceof Error &&
+    /failed to fetch|networkerror|load failed|fetch/i.test(error.message));
+
 /** Mensagem amigável para erros de autenticação. */
 export function describeAuthError(error: unknown): string {
   if (error instanceof AppwriteException) {
@@ -151,8 +157,8 @@ export function describeAuthError(error: unknown): string {
     return error.message;
   }
 
-  if (error instanceof TypeError) {
-    return 'Não foi possível ligar ao servidor. Verifique a ligação à internet.';
+  if (isNetworkFailure(error)) {
+    return 'Não foi possível ligar ao servidor. Se a internet funciona, o endereço desta página pode não estar registado no Appwrite (CORS). Abra a app no endereço oficial ou registe este domínio nas plataformas web do projeto.';
   }
 
   return error instanceof Error ? error.message : 'Não foi possível iniciar sessão.';
@@ -166,8 +172,8 @@ export function describeRecoveryError(error: unknown): string {
     return error.message;
   }
 
-  if (error instanceof TypeError) {
-    return 'Não foi possível ligar ao servidor. Verifique a ligação à internet.';
+  if (isNetworkFailure(error)) {
+    return 'Não foi possível ligar ao servidor. Se a internet funciona, o endereço desta página pode não estar registado no Appwrite (CORS). Abra a app no endereço oficial ou registe este domínio nas plataformas web do projeto.';
   }
 
   return error instanceof Error ? error.message : 'Não foi possível atualizar a palavra-passe.';

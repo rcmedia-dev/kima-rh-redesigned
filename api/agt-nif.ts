@@ -264,44 +264,79 @@ async function fetchAgtCompany(nif: string): Promise<AgtCompany> {
   return parseAgtPanel(panel);
 }
 
-const json = (status: number, body: unknown) =>
-  Response.json(body, {
-    status,
-    headers: { 'Cache-Control': 'no-store' },
+const json = (res: NodeResponse, status: number, body: unknown) => {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(payload),
   });
+  res.end(payload);
+};
 
-export default async function handler(request: Request): Promise<Response> {
+async function handleRequest(request: NodeRequest): Promise<{ status: number; body: unknown }> {
   let nif = '';
 
-  if (request.method === 'GET') {
-    nif = new URL(request.url).searchParams.get('nif') ?? '';
-  } else if (request.method === 'POST') {
+  const method = (request.method ?? 'GET').toUpperCase();
+  if (method === 'GET') {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    nif = url.searchParams.get('nif') ?? '';
+  } else if (method === 'POST') {
+    const rawBody = await readRequestBody(request).catch(() => null);
+    if (rawBody === null) {
+      return { status: 400, body: { error: 'Pedido inválido.' } };
+    }
     try {
-      const body = (await request.json()) as { nif?: unknown };
-      nif = typeof body?.nif === 'string' ? body.nif : '';
+      const parsed = rawBody ? (JSON.parse(rawBody) as { nif?: unknown }) : {};
+      nif = typeof parsed?.nif === 'string' ? parsed.nif : '';
     } catch {
-      return json(400, { error: 'Pedido inválido.' });
+      return { status: 400, body: { error: 'Pedido inválido.' } };
     }
   } else {
-    return json(405, { error: 'Método não permitido.' });
+    return { status: 405, body: { error: 'Método não permitido.' } };
   }
 
   const digits = nif.trim();
-  if (!digits) return json(400, { error: 'Indique o NIF a consultar.' });
+  if (!digits) return { status: 400, body: { error: 'Indique o NIF a consultar.' } };
   if (!/^\d{10}$/.test(digits)) {
-    return json(400, { error: 'O NIF da empresa deve ter 10 dígitos.' });
+    return { status: 400, body: { error: 'O NIF da empresa deve ter 10 dígitos.' } };
   }
   if (!digits.startsWith('5')) {
-    return json(400, { error: 'O NIF de empresa deve começar por 5.' });
+    return { status: 400, body: { error: 'O NIF de empresa deve começar por 5.' } };
   }
 
   try {
     const company = await fetchAgtCompany(digits);
-    return json(200, company);
+    return { status: 200, body: company };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Não foi possível consultar o NIF junto da AGT.';
     const notFound = /não encontrado/i.test(message);
-    return json(notFound ? 404 : 502, { error: message });
+    return { status: notFound ? 404 : 502, body: { error: message } };
+  }
+}
+
+function readRequestBody(request: NodeRequest): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk as never)));
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    request.on('error', reject);
+  });
+}
+
+type NodeRequest = import('node:http').IncomingMessage;
+type NodeResponse = import('node:http').ServerResponse;
+
+export default async function handler(request: NodeRequest, response: NodeResponse): Promise<void> {
+  try {
+    const result = await handleRequest(request);
+    json(response, result.status, result.body);
+  } catch {
+    if (!response.headersSent) {
+      json(response, 502, {
+        error: 'Não foi possível consultar o NIF junto da AGT. Tente novamente.',
+      });
+    }
   }
 }

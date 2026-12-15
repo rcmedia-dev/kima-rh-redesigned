@@ -1,12 +1,14 @@
-import { AppwriteException, Query } from 'appwrite';
 import { DEFAULT_SETTINGS } from '../../mockData';
 import type { CompanySettings, Department, Role } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, databases } from './client';
+import {
+  getDocument,
+  listDocuments,
+  softDeleteDocument,
+  upsertDocument,
+} from './db';
 import { getRemoteTenant } from './tenantContext';
-import { buildDocumentPermissions } from './permissions';
 
-const DB = APPWRITE_DATABASE_ID;
 const SETTINGS_COLLECTION = 'company_settings';
 
 const nowIso = () => new Date().toISOString();
@@ -75,41 +77,16 @@ const roleData = (role: Role) => ({
   deletedAt: null,
 });
 
-const isNotFound = (error: unknown) =>
-  error instanceof AppwriteException && error.code === 404;
-
-async function upsertDocument(
-  collection: 'departments' | 'roles',
-  id: string,
-  data: Record<string, unknown>
-) {
-  const permissions = await buildDocumentPermissions();
-
-  try {
-    await databases.updateDocument(DB, collection, id, data, permissions);
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, collection, id, data, permissions);
-  }
-}
-
 async function listCollection<T>(
   collection: 'departments' | 'roles',
   map: (doc: RemoteDocument) => T
 ): Promise<T[]> {
-  try {
-    const response = await databases.listDocuments(DB, collection, [
-      Query.equal('tenantId', getRemoteTenant()),
-      Query.orderAsc('clientUpdatedAt'),
-      Query.limit(500),
-    ]);
-    return (response.documents as unknown as RemoteDocument[])
-      .filter((doc) => !doc.deletedAt)
-      .map(map);
-  } catch (error) {
-    if (isNotFound(error)) return [];
-    throw error;
-  }
+  const docs = await listDocuments(collection, {
+    orderBy: 'clientUpdatedAt',
+    ascending: true,
+    limit: 500,
+  });
+  return docs.filter((doc) => !doc.deletedAt).map(map);
 }
 
 /** Normaliza/configurações recebidas para o esquema atual, sem perder valores. */
@@ -169,16 +146,10 @@ export async function loadRemoteOrganization(): Promise<RemoteOrganization> {
 
   let settings: CompanySettings | null = null;
   try {
-    const doc = (await databases.getDocument(
-      DB,
-      SETTINGS_COLLECTION,
-      getRemoteTenant()
-    )) as unknown as RemoteDocument | null;
+    const doc = await getDocument(SETTINGS_COLLECTION, getRemoteTenant());
     settings = parseSettingsJson(doc?.data);
-  } catch (error) {
-    // Documento ainda não criado (404), conta sem permissão (401/403) ou
-    // coleção ainda não provisionada: arranca sem configurações remotas.
-    if (error instanceof AppwriteException && error.code >= 500) throw error;
+  } catch {
+    // Documento ainda nao criado ou sem permissao: arranca sem configuracoes remotas.
   }
 
   return { departments, roles, settings };
@@ -196,17 +167,7 @@ export async function softDeleteOrganization(
   collection: 'departments' | 'roles',
   id: string
 ): Promise<void> {
-  try {
-    await databases.updateDocument(
-      DB,
-      collection,
-      id,
-      { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      await buildDocumentPermissions()
-    );
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-  }
+  await softDeleteDocument(collection, id);
 }
 
 /** Publica as configurações da empresa (cria o documento se faltar). */
@@ -219,12 +180,5 @@ export async function pushCompanySettings(settings: CompanySettings): Promise<vo
     originDevice: getDeviceId(),
     deletedAt: null,
   };
-  const permissions = await buildDocumentPermissions();
-
-  try {
-    await databases.updateDocument(DB, SETTINGS_COLLECTION, getRemoteTenant(), data, permissions);
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, SETTINGS_COLLECTION, getRemoteTenant(), data, permissions);
-  }
+  await upsertDocument(SETTINGS_COLLECTION, getRemoteTenant(), data);
 }

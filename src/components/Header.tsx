@@ -54,7 +54,7 @@ const SYNC_DOTS: Record<SyncState, string> = {
   error: 'bg-ds-danger',
 };
 
-/** Indicador do estado da sincronização com o Appwrite. */
+/** Indicador do estado da sincronização com o Supabase. */
 function SyncIndicator() {
   const { state, lastSuccessAt, lastError } = useSyncStatus();
 
@@ -66,7 +66,7 @@ function SyncIndicator() {
 
   const detail =
     state === 'disabled'
-      ? 'Appwrite não configurado — os dados ficam apenas neste dispositivo.'
+      ? 'Supabase não configurado — os dados ficam apenas neste dispositivo.'
       : state === 'syncing'
         ? 'A enviar e receber alterações do servidor…'
         : state === 'error'

@@ -3,16 +3,15 @@ import type { Dispatch, SetStateAction } from 'react';
 import { toast } from 'sonner';
 import type { Circular } from '../mockData';
 import type { DomainSnapshot } from '../lib/db/snapshot';
-import { isOwnOrigin, subscribeToCollection } from '../lib/appwrite/realtime';
+import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 import {
   loadCirculars,
   pushCircular,
   softDeleteCircular,
-} from '../lib/appwrite/circularsRepository';
+} from '../lib/supabase/circularsRepository';
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() &&
-    import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
 const stableStringify = (value: unknown): string => {
@@ -113,7 +112,7 @@ interface RemoteCircularsOptions {
 }
 
 /**
- * Sincroniza os comunicados com a BD Appwrite usada pelo mobile.
+ * Sincroniza os comunicados com a BD Supabase usada pelo mobile.
  * Tem um poll próprio (60s) para não misturar HTML longo com a Jornada.
  */
 export function useRemoteCirculars({ ready, snapshot, setSnapshot }: RemoteCircularsOptions) {

@@ -1,10 +1,10 @@
 /**
  * Autenticação do Kima RH.
  *
- * - Com `VITE_APPWRITE_ENDPOINT` e `VITE_APPWRITE_PROJECT_ID` definidos, usa o
- *   Appwrite Auth: contas sincronizadas entre dispositivos e recuperação por
+ * - Com `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` definidos, usa o
+ *   Supabase Auth: contas sincronizadas entre dispositivos e recuperação por
  *   código enviado por e-mail.
- * - Sem configuração Appwrite, funciona localmente (localStorage) com hash +
+ * - Sem configuração Supabase, funciona localmente (localStorage) com hash +
  *   salt, para desenvolvimento e demonstração.
  *
  * A API exportada é a mesma nos dois modos; a UI só precisa de saber
@@ -14,7 +14,7 @@
 import { tenantIdForEmail } from './tenant';
 
 export type UserRole = 'admin' | 'employee';
-export type AuthBackend = 'appwrite' | 'local';
+export type AuthBackend = 'supabase' | 'local';
 
 /** Dados da empresa dona da conta. */
 export interface CompanyProfile {
@@ -47,7 +47,7 @@ export interface ResetRequestResult {
   email: string;
   /** Código de demonstração — apenas no modo local. */
   code?: string;
-  /** Identificador Appwrite devolvido ao pedir o código OTP. */
+  /** E-mail usado como identificador ao pedir o código OTP (verifyOtp recovery). */
   userId?: string;
 }
 
@@ -79,15 +79,15 @@ const RESET_TTL_MS = 15 * 60 * 1000;
 const PASSWORD_MIN_LENGTH = 8;
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() && import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
-/** 'appwrite' quando a autenticação remota está configurada; caso contrário 'local'. */
-export const authBackend: AuthBackend = remoteEnabled ? 'appwrite' : 'local';
+/** 'supabase' quando a autenticação remota está configurada; caso contrário 'local'. */
+export const authBackend: AuthBackend = remoteEnabled ? 'supabase' : 'local';
 
-/** Verdadeiro quando as contas são geridas pelo Appwrite Auth. */
+/** Verdadeiro quando as contas são geridas pelo Supabase Auth. */
 export function isRemoteAuth(): boolean {
-  return authBackend === 'appwrite';
+  return authBackend === 'supabase';
 }
 
 /** Verdadeiro no modo local enquanto não existir nenhuma conta criada. */
@@ -129,8 +129,8 @@ export function resolveRole(): UserRole {
   return 'admin';
 }
 
-// ── Appwrite (carregado apenas quando configurado) ───────────────────────────
-const appwriteAuth = () => import('./appwrite/auth');
+// ── Supabase (carregado apenas quando configurado) ───────────────────────────
+const supabaseAuth = () => import('./supabase/auth');
 
 const toSession = (
   email: string,
@@ -145,7 +145,7 @@ const toSession = (
     email: normalizedEmail,
     name: companyName,
     role: resolveRole(),
-    // Remoto: ID da equipa Appwrite da empresa. Local: hash determinístico.
+    // Remoto: ID da equipa Supabase da empresa. Local: hash determinístico.
     tenantId: tenantId?.trim() || tenantIdForEmail(normalizedEmail),
     company: {
       name: companyName,
@@ -156,10 +156,12 @@ const toSession = (
   };
 };
 
-type AppwriteUserLike = {
+type SupabaseUserLike = {
   email: string;
   name: string;
+  user_metadata?: Record<string, unknown>;
   prefs?: Record<string, unknown>;
+  id?: string;
 };
 
 /**
@@ -169,27 +171,36 @@ type AppwriteUserLike = {
  * provisionamento é idempotente e repara-as no login. Se a função ainda não
  * estiver publicada, o tenant por omissão mantém a app a funcionar.
  */
-async function resolveAppwriteTenant(
-  user: AppwriteUserLike,
+async function resolveSupabaseTenant(
+  user: SupabaseUserLike,
   _company: Partial<CompanyProfile>
 ): Promise<string> {
-  const prefs = user.prefs ?? {};
-  const stored = typeof prefs.tenantId === 'string' ? prefs.tenantId.trim() : '';
+  const meta = { ...(user.prefs ?? {}), ...(user.user_metadata ?? {}) };
+  const stored = typeof meta.tenantId === 'string' ? meta.tenantId.trim() : '';
   if (stored) return stored;
 
   // Contas existentes (criadas antes do provisionamento por empresa) não podem
   // ser provisionadas aqui: isso criaria uma empresa nova e vazia e os dados
   // antigos (guardados sob kima-demo) deixariam de aparecer. O provisionamento
-  // só acontece no registo (signUpWithAppwrite). Em login, recai-se no tenant
+  // só acontece no registo (signUpWithSupabase). Em login, recai-se no tenant
   // por omissão, onde vivem os dados do piloto.
-  const fallbackTenant = import.meta.env.VITE_DEFAULT_TENANT_ID?.trim() || 'kima-demo';
-  return fallbackTenant;
+  try {
+    const { resolveTenantForUser } = await import('./supabase/provisioning');
+    const uid = (user as SupabaseUserLike & { id?: string }).id;
+    if (uid) {
+      const resolved = await resolveTenantForUser(uid);
+      if (resolved) return resolved;
+    }
+  } catch {
+    // Sem tenant resolvido: hash deterministico do e-mail (modo demo/local).
+  }
+  return tenantIdForEmail(user.email);
 }
 
-/** Sessão a partir do utilizador Appwrite, recuperando a empresa das preferências. */
-const sessionFromAppwriteUser = async (user: AppwriteUserLike): Promise<AuthSession> => {
-  const prefs = user.prefs ?? {};
-  const read = (key: string) => (typeof prefs[key] === 'string' ? (prefs[key] as string) : '');
+/** Sessão a partir do utilizador Supabase, recuperando a empresa das preferências. */
+const sessionFromSupabaseUser = async (user: SupabaseUserLike): Promise<AuthSession> => {
+  const meta = { ...(user.prefs ?? {}), ...(user.user_metadata ?? {}) };
+  const read = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : '');
 
   const company = {
     name: read('companyName') || user.name,
@@ -198,7 +209,7 @@ const sessionFromAppwriteUser = async (user: AppwriteUserLike): Promise<AuthSess
     responsibleName: read('responsibleName'),
   };
 
-  const tenantId = await resolveAppwriteTenant(user, company);
+  const tenantId = await resolveSupabaseTenant(user, company);
   return toSession(user.email, user.name, company, tenantId);
 };
 
@@ -289,14 +300,14 @@ function clearLocalSession() {
 }
 
 /**
- * Restaura a sessão ativa: consulta o Appwrite quando configurado,
+ * Restaura a sessão ativa: consulta o Supabase quando configurado,
  * ou lê a sessão guardada localmente.
  */
 export async function restoreSession(): Promise<AuthSession | null> {
   if (remoteEnabled) {
-    const { getSessionUser } = await appwriteAuth();
+    const { getSessionUser } = await supabaseAuth();
     const user = await getSessionUser();
-    return user ? await sessionFromAppwriteUser(user) : null;
+    return user ? await sessionFromSupabaseUser(user) : null;
   }
   return getLocalSession();
 }
@@ -304,11 +315,11 @@ export async function restoreSession(): Promise<AuthSession | null> {
 // ── Início de sessão ─────────────────────────────────────────────────────────
 export async function signIn(email: string, password: string): Promise<AuthSession> {
   if (remoteEnabled) {
-    const { loginWithAppwrite, describeAuthError } = await appwriteAuth();
+    const { loginWithSupabase, describeAuthError } = await supabaseAuth();
     try {
-      const user = await loginWithAppwrite(email.trim(), password);
+      const user = await loginWithSupabase(email.trim(), password);
       clearLocalSession();
-      return await sessionFromAppwriteUser(user);
+      return await sessionFromSupabaseUser(user);
     } catch (error) {
       throw new Error(describeAuthError(error));
     }
@@ -383,11 +394,11 @@ export async function signUp({
   };
 
   if (remoteEnabled) {
-    const { signUpWithAppwrite, describeAuthError } = await appwriteAuth();
+    const { signUpWithSupabase, describeAuthError } = await supabaseAuth();
     try {
-      const user = await signUpWithAppwrite(company, password);
+      const user = await signUpWithSupabase(company, password);
       clearLocalSession();
-      return await sessionFromAppwriteUser(user);
+      return await sessionFromSupabaseUser(user);
     } catch (error) {
       throw new Error(describeAuthError(error));
     }
@@ -425,7 +436,7 @@ export async function requestPasswordReset(email: string): Promise<ResetRequestR
   }
 
   if (remoteEnabled) {
-    const { requestRecoveryOTP, describeAuthError } = await appwriteAuth();
+    const { requestRecoveryOTP, describeAuthError } = await supabaseAuth();
     try {
       const userId = await requestRecoveryOTP(normalizedEmail);
       return { email: normalizedEmail, userId };
@@ -471,7 +482,7 @@ export async function resetPassword({
     if (!userId) {
       throw new Error('Recuperação inválida. Peça um novo código.');
     }
-    const { completeRecoveryOTP, describeRecoveryError } = await appwriteAuth();
+    const { completeRecoveryOTP, describeRecoveryError } = await supabaseAuth();
     try {
       await completeRecoveryOTP(userId, code.trim(), password);
     } catch (error) {
@@ -515,7 +526,7 @@ export async function resetPassword({
 export async function signOut(): Promise<void> {
   clearLocalSession();
   if (remoteEnabled) {
-    const { logoutAppwrite } = await appwriteAuth();
-    await logoutAppwrite();
+    const { logoutSupabase } = await supabaseAuth();
+    await logoutSupabase();
   }
 }

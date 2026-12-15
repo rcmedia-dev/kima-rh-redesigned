@@ -40,9 +40,9 @@ import { getActiveTenant, LEGACY_SNAPSHOT_KEY, snapshotKeyFor } from '../tenant'
  * é persistido em localStorage e espelhado no SQLite (funcionários e folha).
  * A versão permite migrar snapshots de esquemas antigos sem perder dados.
  */
-export const SNAPSHOT_VERSION = 8;
+export const SNAPSHOT_VERSION = 9;
 /** Versões antigas aceites e migradas para o esquema actual. */
-const SUPPORTED_VERSIONS = [4, 5, 6, 7, 8] as const;
+const SUPPORTED_VERSIONS = [4, 5, 6, 7, 8, 9] as const;
 
 /** Dados legais da empresa, usados para arrancar um tenant novo. */
 export interface SnapshotCompany {
@@ -229,11 +229,20 @@ function normalizeSnapshot(parsed: Record<string, unknown>): DomainSnapshot | nu
 
   if (!isRecord(parsed.settings)) return null;
 
-  const employees = (parsed.employees as Record<string, unknown>[]).map((employee, index) => ({
-    ...(employee as unknown as Employee),
-    employeeNumber: asString(employee.employeeNumber, `RH-${String(index + 1).padStart(4, '0')}`),
-    nif: asString(employee.nif),
-  }));
+  const REMOVED_EMPLOYEE_FIELDS = [
+    'location', 'workVisaNumber', 'workVisaExpiresAt', 'province', 'municipality',
+    'educationCourse', 'educationInstitution', 'educationCompletionYear', 'profession',
+    'emergencyContactName', 'dependents',
+  ] as const;
+  const employees = (parsed.employees as Record<string, unknown>[]).map((employee, index) => {
+    const cleaned: Record<string, unknown> = { ...(employee as Record<string, unknown>) };
+    for (const field of REMOVED_EMPLOYEE_FIELDS) delete cleaned[field];
+    return {
+      ...(cleaned as unknown as Employee),
+      employeeNumber: asString(employee.employeeNumber, `RH-${String(index + 1).padStart(4, '0')}`),
+      nif: asString(employee.nif),
+    };
+  });
 
   const payroll = (parsed.payroll as Record<string, unknown>[]).map((entry) => ({
     ...(entry as unknown as PayrollEntry),

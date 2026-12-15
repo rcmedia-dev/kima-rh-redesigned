@@ -1,4 +1,3 @@
-import { AppwriteException, Query } from 'appwrite';
 import type {
   Circular,
   CircularAudienceType,
@@ -6,11 +5,9 @@ import type {
   CircularStatus,
 } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, databases } from './client';
+import { listDocuments, softDeleteDocument, upsertDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
-import { buildDocumentPermissions } from './permissions';
 
-const DB = APPWRITE_DATABASE_ID;
 const COLLECTION = 'circulars';
 
 type RemoteDocument = Record<string, unknown> & {
@@ -99,53 +96,24 @@ const toData = (circular: Circular) => ({
   deletedAt: null,
 });
 
-const isNotFound = (error: unknown) =>
-  error instanceof AppwriteException && error.code === 404;
-
 export async function loadCirculars(): Promise<Circular[]> {
-  try {
-    const response = await databases.listDocuments(DB, COLLECTION, [
-      Query.equal('tenantId', getRemoteTenant()),
-      Query.limit(200),
-    ]);
+  const docs = await listDocuments(COLLECTION, { limit: 200 });
 
-    return (response.documents as unknown as RemoteDocument[])
-      .filter((doc) => !doc.deletedAt)
-      .map(toCircular)
-      .sort((a, b) => {
-        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        const dateA = a.publishedAt ?? a.createdAt;
-        const dateB = b.publishedAt ?? b.createdAt;
-        return dateB.localeCompare(dateA);
-      });
-  } catch (error) {
-    if (isNotFound(error)) return [];
-    throw error;
-  }
+  return docs
+    .filter((doc) => !doc.deletedAt)
+    .map(toCircular)
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      const dateA = a.publishedAt ?? a.createdAt;
+      const dateB = b.publishedAt ?? b.createdAt;
+      return dateB.localeCompare(dateA);
+    });
 }
 
 export async function pushCircular(circular: Circular): Promise<void> {
-  const data = toData(circular);
-  const permissions = await buildDocumentPermissions();
-
-  try {
-    await databases.updateDocument(DB, COLLECTION, circular.id, data, permissions);
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, COLLECTION, circular.id, data, permissions);
-  }
+  await upsertDocument(COLLECTION, circular.id, toData(circular));
 }
 
 export async function softDeleteCircular(id: string): Promise<void> {
-  try {
-    await databases.updateDocument(
-      DB,
-      COLLECTION,
-      id,
-      { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      await buildDocumentPermissions()
-    );
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-  }
+  await softDeleteDocument(COLLECTION, id);
 }

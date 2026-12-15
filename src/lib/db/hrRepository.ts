@@ -19,7 +19,8 @@ interface EmployeeRow {
   name: string;
   email: string;
   phone: string;
-  location: string;
+  allowance: number | null;
+  bonus: number | null;
   department: string;
   role: string;
   salary: number;
@@ -56,7 +57,8 @@ const toEmployee = (row: EmployeeRow): Employee => ({
   name: row.name,
   email: row.email,
   phone: row.phone,
-  location: row.location,
+  allowance: row.allowance ?? undefined,
+  bonus: row.bonus ?? undefined,
   department: row.department,
   role: row.role,
   salary: row.salary,
@@ -156,15 +158,16 @@ export async function upsertEmployee(employee: Employee, { queue = true }: Write
 
   await db.execute(
     `INSERT INTO employees
-       (id, tenant_id, employee_number, nif, name, email, phone, location, department, role, salary, status, join_date, contract, notes, created_at, updated_at, version)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 1)
+       (id, tenant_id, employee_number, nif, name, email, phone, allowance, bonus, department, role, salary, status, join_date, contract, notes, created_at, updated_at, version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 1)
      ON CONFLICT (id) DO UPDATE SET
        employee_number = excluded.employee_number,
        nif = excluded.nif,
        name = excluded.name,
        email = excluded.email,
        phone = excluded.phone,
-       location = excluded.location,
+       allowance = excluded.allowance,
+       bonus = excluded.bonus,
        department = excluded.department,
        role = excluded.role,
        salary = excluded.salary,
@@ -183,7 +186,8 @@ export async function upsertEmployee(employee: Employee, { queue = true }: Write
       employee.name,
       employee.email,
       employee.phone,
-      employee.location,
+      employee.allowance ?? null,
+      employee.bonus ?? null,
       employee.department,
       employee.role,
       employee.salary,

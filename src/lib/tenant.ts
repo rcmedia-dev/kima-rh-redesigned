@@ -60,7 +60,7 @@ export function clearActiveTenant(): void {
 
 /**
  * Copia o snapshot do tenant antigo (derivado do e-mail) para o tenant novo
- * (equipa Appwrite), na primeira sessão após a migração. Não apaga o original.
+ * (empresa no Supabase), na primeira sessão após a migração. Não apaga o original.
  */
 export function migrateSnapshotTenant(email: string, tenantId: string): void {
   if (typeof window === 'undefined') return;

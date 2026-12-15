@@ -1,4 +1,3 @@
-import { AppwriteException, Query } from 'appwrite';
 import type {
   AttendanceRecord,
   CalendarEvent,
@@ -7,11 +6,9 @@ import type {
   ShiftAssignment,
 } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, databases } from './client';
+import { listDocuments, softDeleteDocument, upsertDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
-import { buildDocumentPermissions } from './permissions';
 
-const DB = APPWRITE_DATABASE_ID;
 
 const nowIso = () => new Date().toISOString();
 const dateOnly = (value: unknown) => String(value ?? '').slice(0, 10);
@@ -219,35 +216,8 @@ const eventData = (event: CalendarEvent) => ({
   ...syncData(),
 });
 
-const isNotFound = (error: unknown) =>
-  error instanceof AppwriteException && error.code === 404;
-
 async function listCollection(collection: JornadaCollection): Promise<RemoteDocument[]> {
-  try {
-    const response = await databases.listDocuments(DB, collection, [
-      Query.equal('tenantId', getRemoteTenant()),
-      Query.limit(500),
-    ]);
-    return response.documents as unknown as RemoteDocument[];
-  } catch (error) {
-    if (isNotFound(error)) return [];
-    throw error;
-  }
-}
-
-async function upsertDocument(
-  collection: JornadaCollection,
-  id: string,
-  data: Record<string, unknown>
-) {
-  const permissions = await buildDocumentPermissions();
-
-  try {
-    await databases.updateDocument(DB, collection, id, data, permissions);
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, collection, id, data, permissions);
-  }
+  return listDocuments(collection, { limit: 500 });
 }
 
 /** Carrega toda a jornada partilhada (frequência, licenças, escalas e eventos). */
@@ -308,15 +278,5 @@ export async function pushJornadaRecord(
 }
 
 export async function softDeleteJornada(collection: JornadaCollection, id: string) {
-  try {
-    await databases.updateDocument(
-      DB,
-      collection,
-      id,
-      { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      await buildDocumentPermissions()
-    );
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-  }
+  await softDeleteDocument(collection, id);
 }

@@ -14,7 +14,6 @@ import {
   EDUCATION_LEVELS,
   GENDERS,
   MARITAL_STATUSES,
-  PROVINCES,
   PROFESSIONAL_SITUATIONS,
 } from '../../mockData';
 
@@ -24,7 +23,6 @@ export type ImportField =
   | 'name'
   | 'email'
   | 'phone'
-  | 'location'
   | 'nif'
   | 'niss'
   | 'birthDate'
@@ -36,18 +34,10 @@ export type ImportField =
   | 'documentNumber'
   | 'documentIssuedAt'
   | 'documentExpiresAt'
-  | 'workVisaNumber'
-  | 'workVisaExpiresAt'
-  | 'province'
-  | 'municipality'
   | 'address'
   | 'educationLevel'
-  | 'educationCourse'
-  | 'educationInstitution'
-  | 'educationCompletionYear'
   | 'department'
   | 'role'
-  | 'profession'
   | 'professionalCategory'
   | 'workCenter'
   | 'professionalSituation'
@@ -57,11 +47,11 @@ export type ImportField =
   | 'dailyHours'
   | 'weeklyHours'
   | 'salary'
-  | 'emergencyContactName'
+  | 'allowance'
+  | 'bonus'
   | 'emergencyContactRelation'
   | 'emergencyContactPhone'
   | 'iban'
-  | 'dependents'
   | 'notes'
   | 'status'
   | 'ignore';
@@ -158,10 +148,11 @@ const FIELD_DEFINITIONS: ImportFieldDefinition[] = [
   { key: 'department', label: 'Departamento', group: 'tabela', aliases: ['departamento', 'sector', 'setor', 'department', 'area', 'direcao'] },
   { key: 'role', label: 'Cargo', group: 'tabela', aliases: ['cargo', 'funcao', 'position', 'jobtitle', 'cargofuncao'] },
   { key: 'salary', label: 'Salário base (AOA)', group: 'tabela', aliases: ['salariobase', 'salario', 'salariobaseaoa', 'salariobasekoa', 'salariomensal', 'remuneracao', 'remuneracaobase', 'vencimento', 'ordenado', 'salary', 'salariobruto'] },
+  { key: 'allowance', label: 'Subsídio mensal (AOA)', group: 'ficha', aliases: ['subsidio', 'subsidiomensal', 'subsidiofixo', 'allowance'] },
+  { key: 'bonus', label: 'Bónus mensal (AOA)', group: 'ficha', aliases: ['bonus', 'bonusmensal', 'premiomensal', 'bonusfixo'] },
   { key: 'joinDate', label: 'Data de admissão', group: 'tabela', aliases: ['datadeadmissao', 'admissao', 'datadeentrada', 'entrada', 'datainicio', 'iniciocontrato', 'joindate', 'hiredate'] },
   { key: 'phone', label: 'Telefone', group: 'tabela', aliases: ['telefone', 'telemovel', 'contacto', 'contactotelefonico', 'telefonecontacto', 'phone', 'mobile', 'celular'] },
   { key: 'status', label: 'Estado', group: 'tabela', aliases: ['estado', 'status', 'situacaofuncionario'] },
-  { key: 'location', label: 'Localização', group: 'ficha', aliases: ['localizacao', 'cidadeepais', 'localdetrabalho', 'residencia', 'cidade'] },
   { key: 'nif', label: 'NIF', group: 'ficha', aliases: ['nif', 'nuif', 'numerodeidentificacaofiscal', 'numerofiscal', 'contribuinte', 'taxid'] },
   { key: 'niss', label: 'NISS (INSS)', group: 'ficha', aliases: ['niss', 'inss', 'numerodesegurancasocial', 'numerobeneficiario', 'segurancasocial'] },
   { key: 'birthDate', label: 'Data de nascimento', group: 'ficha', aliases: ['datadenascimento', 'nascimento', 'datanascimento', 'birthdate'] },
@@ -173,16 +164,8 @@ const FIELD_DEFINITIONS: ImportFieldDefinition[] = [
   { key: 'documentNumber', label: 'N.º do documento', group: 'ficha', aliases: ['numerododocumento', 'numerodocumento', 'ndocumento', 'numerobi', 'bi', 'passaporte'] },
   { key: 'documentIssuedAt', label: 'Emissão do documento', group: 'ficha', aliases: ['datadeemissao', 'emissao', 'dataemissao', 'emissaodocumento'] },
   { key: 'documentExpiresAt', label: 'Validade do documento', group: 'ficha', aliases: ['datadevalidade', 'validade', 'datavalidade', 'expira', 'expiracao'] },
-  { key: 'workVisaNumber', label: 'N.º do visto de trabalho', group: 'ficha', aliases: ['vistodetrabalho', 'numerodovisto', 'visto'] },
-  { key: 'workVisaExpiresAt', label: 'Validade do visto', group: 'ficha', aliases: ['validadedovisto', 'datavalidadevisto'] },
-  { key: 'province', label: 'Província', group: 'ficha', aliases: ['provincia', 'provinciaderesidencia'] },
-  { key: 'municipality', label: 'Município', group: 'ficha', aliases: ['municipio', 'cidade', 'concelho'] },
   { key: 'address', label: 'Morada', group: 'ficha', aliases: ['morada', 'endereco', 'enderecocompleto', 'rua', 'address'] },
   { key: 'educationLevel', label: 'Nível académico', group: 'ficha', aliases: ['nivelacademico', 'habilitacoes', 'habilitacoesliterarias', 'escolaridade', 'formacao'] },
-  { key: 'educationCourse', label: 'Curso / área', group: 'ficha', aliases: ['curso', 'cursoarea', 'areaformacao', 'formacaoarea'] },
-  { key: 'educationInstitution', label: 'Instituição de ensino', group: 'ficha', aliases: ['instituicao', 'instituicaodeensino', 'escola', 'universidade'] },
-  { key: 'educationCompletionYear', label: 'Ano de conclusão', group: 'ficha', aliases: ['anodeconclusao', 'conclusao', 'anoformacao'] },
-  { key: 'profession', label: 'Profissão', group: 'ficha', aliases: ['profissao', 'occupation', 'profession'] },
   { key: 'professionalCategory', label: 'Categoria profissional', group: 'ficha', aliases: ['categoria', 'categoriaprofissional', 'grau'] },
   { key: 'workCenter', label: 'Centro de trabalho', group: 'ficha', aliases: ['centrodetrabalho', 'localdetrabalho', 'unidade', 'estabelecimento', 'delegacao'] },
   { key: 'professionalSituation', label: 'Situação profissional', group: 'ficha', aliases: ['situacaoprofissional', 'situacao', 'vinculo'] },
@@ -190,11 +173,9 @@ const FIELD_DEFINITIONS: ImportFieldDefinition[] = [
   { key: 'contractEndDate', label: 'Fim do contrato', group: 'ficha', aliases: ['fimdocontrato', 'terminodocontrato', 'datadefim', 'fimcontrato'] },
   { key: 'dailyHours', label: 'Horas diárias', group: 'ficha', aliases: ['horasdiarias', 'horadiaria', 'cargahorariadiaria'] },
   { key: 'weeklyHours', label: 'Horas semanais', group: 'ficha', aliases: ['horassemanais', 'horasemanal', 'cargahorariasemanal'] },
-  { key: 'emergencyContactName', label: 'Contacto de emergência', group: 'ficha', aliases: ['contactodeemergencia', 'nomecontactoemergencia', 'contactoemergencianome'] },
   { key: 'emergencyContactRelation', label: 'Parentesco do contacto', group: 'ficha', aliases: ['parentesco', 'grauparentesco'] },
   { key: 'emergencyContactPhone', label: 'Telefone de emergência', group: 'ficha', aliases: ['telefoneemergencia', 'telefonecontactoemergencia', 'telemovelemergencia'] },
   { key: 'iban', label: 'IBAN', group: 'ficha', aliases: ['iban', 'numerodeconta', 'contabancaria', 'conta'] },
-  { key: 'dependents', label: 'Dependentes', group: 'ficha', aliases: ['dependentes', 'numerodedependentes', 'agregadofamiliar'] },
   { key: 'notes', label: 'Observações', group: 'ficha', aliases: ['observacoes', 'notas', 'comentarios', 'obs'] },
 ];
 
@@ -439,7 +420,6 @@ const CONTENT_SCORERS: Partial<Record<ImportFieldKey, (values: string[]) => numb
   documentType: (values) => enumContentScore('documentType', values),
   educationLevel: (values) => enumContentScore('educationLevel', values),
   professionalSituation: (values) => enumContentScore('professionalSituation', values),
-  province: (values) => enumContentScore('province', values),
   status: (values) => enumContentScore('status', values),
 };
 
@@ -674,7 +654,6 @@ const ENUM_VALUES: Partial<Record<ImportFieldKey, readonly string[]>> = {
   documentType: DOCUMENT_TYPES,
   educationLevel: EDUCATION_LEVELS,
   professionalSituation: PROFESSIONAL_SITUATIONS,
-  province: PROVINCES,
   status: ['Ativo', 'Inativo'],
 };
 
@@ -835,6 +814,8 @@ export function buildImportPreview({
 
     const salaryRaw = cell(row, mapping, 'salary');
     const salary = parseImportMoney(salaryRaw);
+    const allowanceNum = parseImportMoney(cell(row, mapping, 'allowance')) ?? 0;
+    const bonusNum = parseImportMoney(cell(row, mapping, 'bonus')) ?? 0;
     const joinDate = readDate('joinDate', 'Data de admissão') ?? '';
 
     if (name.length < 3) errors.push('Falta o nome completo. Escreva o nome da pessoa na coluna do nome.');
@@ -904,12 +885,10 @@ export function buildImportPreview({
     const gender = readEnum('gender', 'género') as Employee['gender'] | undefined;
     const maritalStatus = readEnum('maritalStatus', 'estado civil') as Employee['maritalStatus'] | undefined;
     const documentType = readEnum('documentType', 'tipo de documento') as Employee['documentType'] | undefined;
-    const province = readEnum('province', 'província');
     const educationLevel = readEnum('educationLevel', 'nível académico') as Employee['educationLevel'] | undefined;
 
     const dailyHours = Number(cell(row, mapping, 'dailyHours').replace(',', '.'));
     const weeklyHours = Number(cell(row, mapping, 'weeklyHours').replace(',', '.'));
-    const dependents = Number(cell(row, mapping, 'dependents'));
 
     const ready = errors.length === 0 && (!exists || duplicateMode === 'update');
     const notes = cell(row, mapping, 'notes');
@@ -950,10 +929,11 @@ export function buildImportPreview({
     put('name', name);
     put('email', email);
     put('phone', validPhone ? phone : undefined);
-    put('location', cell(row, mapping, 'location') || undefined);
     put('department', department);
     put('role', role);
     put('salary', salary ?? undefined);
+    put('allowance', allowanceNum > 0 ? allowanceNum : undefined);
+    put('bonus', bonusNum > 0 ? bonusNum : undefined);
     put('status', status);
     put('joinDate', joinDate || undefined);
     put('contract', contractValue ? contract : undefined);
@@ -968,16 +948,8 @@ export function buildImportPreview({
     put('documentNumber', cell(row, mapping, 'documentNumber') || undefined);
     put('documentIssuedAt', documentIssuedAt);
     put('documentExpiresAt', documentExpiresAt);
-    put('workVisaNumber', cell(row, mapping, 'workVisaNumber') || undefined);
-    put('workVisaExpiresAt', readDate('workVisaExpiresAt', 'Validade do visto'));
-    put('province', province);
-    put('municipality', cell(row, mapping, 'municipality') || undefined);
     put('address', cell(row, mapping, 'address') || undefined);
     put('educationLevel', educationLevel);
-    put('educationCourse', cell(row, mapping, 'educationCourse') || undefined);
-    put('educationInstitution', cell(row, mapping, 'educationInstitution') || undefined);
-    put('educationCompletionYear', cell(row, mapping, 'educationCompletionYear') || undefined);
-    put('profession', cell(row, mapping, 'profession') || undefined);
     put('professionalCategory', cell(row, mapping, 'professionalCategory') || undefined);
     put('workCenter', cell(row, mapping, 'workCenter') || undefined);
     put(
@@ -987,14 +959,9 @@ export function buildImportPreview({
     put('dailyHours', Number.isFinite(dailyHours) && dailyHours > 0 ? dailyHours : undefined);
     put('weeklyHours', Number.isFinite(weeklyHours) && weeklyHours > 0 ? weeklyHours : undefined);
     put('contractEndDate', contractEndDate);
-    put('emergencyContactName', cell(row, mapping, 'emergencyContactName') || undefined);
     put('emergencyContactRelation', cell(row, mapping, 'emergencyContactRelation') || undefined);
     put('emergencyContactPhone', cell(row, mapping, 'emergencyContactPhone') || undefined);
     put('iban', cell(row, mapping, 'iban').toUpperCase() || undefined);
-    put(
-      'dependents',
-      Number.isInteger(dependents) && dependents >= 0 ? dependents : undefined
-    );
     put('notes', [notes, pendingNotes].filter(Boolean).join(' ') || undefined);
 
     // Valores base para criar; o patch não os pode deixar em falta.
@@ -1002,7 +969,6 @@ export function buildImportPreview({
       name,
       email,
       phone: validPhone ? phone : '',
-      location: cell(row, mapping, 'location'),
       department,
       role,
       salary: salary ?? 0,
@@ -1010,7 +976,6 @@ export function buildImportPreview({
       joinDate,
       contract,
       notes: [notes, pendingNotes].filter(Boolean).join(' '),
-      dependents: 0,
       nif,
     };
 
@@ -1024,7 +989,6 @@ export function buildImportPreview({
             name,
             email,
             phone: base.phone,
-            location: base.location,
             department,
             role,
             salary: base.salary,

@@ -1,10 +1,10 @@
 /**
  * Armazenamento de imagens (logótipo e fotos de colaboradores).
  *
- * Com Appwrite configurado, a imagem vai para o bucket `media` e o snapshot
+ * Com Supabase configurado, a imagem vai para o bucket `media` e o snapshot
  * guarda o URL público (sincronizado com o app do colaborador).
  *
- * Sem Appwrite: no desktop os ficheiros ficam em `<app_data>/media/<pasta>/`
+ * Sem Supabase: no desktop os ficheiros ficam em `<app_data>/media/<pasta>/`
  * e o snapshot guarda o caminho; no browser a imagem redimensionada é
  * guardada como data URL, para não encher o localStorage com originais.
  */
@@ -16,7 +16,7 @@ import {
   isMediaStorageConfigured,
   isStorageMediaUrl,
   uploadMediaFile,
-} from './appwrite/mediaRepository';
+} from './supabase/mediaRepository';
 
 const MAX_INPUT_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
@@ -87,7 +87,7 @@ const randomSuffix = () => Math.random().toString(36).slice(2, 8);
 
 /**
  * Prepara e guarda uma imagem. Devolve a referência a colocar no snapshot:
- * URL do Appwrite Storage, caminho local no desktop ou data URL no browser.
+ * URL do Supabase Storage, caminho local no desktop ou data URL no browser.
  */
 export async function saveImage(file: File, options: SaveImageOptions): Promise<string> {
   const { folder, maxSize = 512, format = 'jpeg' } = options;
@@ -104,7 +104,7 @@ export async function saveImage(file: File, options: SaveImageOptions): Promise<
   const extension = isSvg ? 'svg' : format === 'png' ? 'png' : 'jpg';
   const fileName = `${folder}-${Date.now()}-${randomSuffix()}.${extension}`;
 
-  // Appwrite Storage primeiro: o URL fica sincronizado com o app do colaborador.
+  // Supabase Storage primeiro: o URL fica sincronizado com o app do colaborador.
   if (isMediaStorageConfigured()) {
     try {
       const upload = new File([blob], fileName, {

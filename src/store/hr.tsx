@@ -63,9 +63,9 @@ import { DEMO_TENANT_ID } from '../lib/tenant';
 import {
   pushAttendancePointSettings,
   type AttendancePointSettings,
-} from '../lib/appwrite/attendanceSettingsRepository';
-import { pushCompanyBranding } from '../lib/appwrite/companyRepository';
-import { pushEmployee } from '../lib/appwrite/hrRepository';
+} from '../lib/supabase/attendanceSettingsRepository';
+import { pushCompanyBranding } from '../lib/supabase/companyRepository';
+import { pushEmployee } from '../lib/supabase/hrRepository';
 import { newId } from '../lib/id';
 import {
   findShiftForEmployee,
@@ -517,7 +517,7 @@ export function HrProvider({
       role: employee.role,
       department: employee.department,
       salary: employee.salary,
-      allowances: 0,
+      allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0),
       deductions: 0,
       overtime: 0,
       absenceDeductions: 0,
@@ -625,7 +625,7 @@ export function HrProvider({
         role: employee.role,
         department: employee.department,
         salary: employee.salary,
-        allowances: 0,
+        allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0),
         deductions: 0,
         overtime: 0,
         absenceDeductions: 0,
@@ -742,7 +742,7 @@ export function HrProvider({
             department: employee.department,
           };
           return isPayrollEditable(entry.status)
-            ? { ...base, salary: employee.salary }
+            ? { ...base, salary: employee.salary, allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0) }
             : base;
         }),
         activity: [
@@ -805,7 +805,7 @@ export function HrProvider({
           role: updated.role,
           department: updated.department,
         };
-        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary } : base;
+        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: (updated.allowance ?? 0) + (updated.bonus ?? 0) } : base;
       });
 
     setSnapshot((prev) => {
@@ -817,7 +817,7 @@ export function HrProvider({
           role: updated.role,
           department: updated.department,
         };
-        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary } : base;
+        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: (updated.allowance ?? 0) + (updated.bonus ?? 0) } : base;
       });
 
       return {
@@ -1176,7 +1176,7 @@ export function HrProvider({
             ? scheduleHours.weeklyHours
             : employee.weeklyHours,
         dailyHours,
-        earnings: [{ code: 'baseSalary', amount: employee.salary }],
+        earnings: [{ code: 'baseSalary', amount: employee.salary }, ...( (employee.allowance ?? 0) > 0 ? [{ code: 'other', label: 'Subsídio', amount: employee.allowance ?? 0 }] : []), ...( (employee.bonus ?? 0) > 0 ? [{ code: 'bonuses', label: 'Bónus', amount: employee.bonus ?? 0 }] : [])],
         lateness: autoDeductions ? lateness : [],
         absences: autoDeductions ? absences : [],
         rules: resolved.rules,
@@ -1202,7 +1202,7 @@ export function HrProvider({
         role: employee.role,
         department: employee.department,
         salary: employee.salary,
-        allowances: 0,
+        allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0),
         deductions:
           calculation.inssEmployee +
           calculation.irt +

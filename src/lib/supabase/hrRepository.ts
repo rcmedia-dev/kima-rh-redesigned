@@ -1,4 +1,3 @@
-import { AppwriteException, Query } from 'appwrite';
 import {
   DOCUMENT_TYPES,
   EDUCATION_LEVELS,
@@ -9,11 +8,9 @@ import {
 import type { Employee, PayrollEntry } from '../../mockData';
 import type { PayrollCalculationResult } from '../payroll/types';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, databases } from './client';
+import { listChanges, listDocuments, softDeleteDocument, upsertDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
-import { buildDocumentPermissions } from './permissions';
 
-const DB = APPWRITE_DATABASE_ID;
 
 const nowIso = () => new Date().toISOString();
 
@@ -75,7 +72,6 @@ const toEmployee = (doc: RemoteDocument): Employee => ({
   name: String(doc.name ?? ''),
   email: String(doc.email ?? ''),
   phone: String(doc.phone ?? ''),
-  location: String(doc.location ?? ''),
   department: String(doc.department ?? ''),
   role: String(doc.role ?? ''),
   salary: Number(doc.salary ?? 0),
@@ -96,27 +92,19 @@ const toEmployee = (doc: RemoteDocument): Employee => ({
   documentNumber: optionalString(doc.documentNumber),
   documentIssuedAt: optionalDate(doc.documentIssuedAt),
   documentExpiresAt: optionalDate(doc.documentExpiresAt),
-  workVisaNumber: optionalString(doc.workVisaNumber),
-  workVisaExpiresAt: optionalDate(doc.workVisaExpiresAt),
-  province: optionalString(doc.province),
-  municipality: optionalString(doc.municipality),
   address: optionalString(doc.address),
   educationLevel: optionalEnum(doc.educationLevel, EDUCATION_LEVELS),
-  educationCourse: optionalString(doc.educationCourse),
-  educationInstitution: optionalString(doc.educationInstitution),
-  educationCompletionYear: optionalString(doc.educationCompletionYear),
-  profession: optionalString(doc.profession),
   professionalCategory: optionalString(doc.professionalCategory),
   workCenter: optionalString(doc.workCenter),
   professionalSituation: optionalEnum(doc.professionalSituation, PROFESSIONAL_SITUATIONS),
   dailyHours: optionalNumber(doc.dailyHours),
   weeklyHours: optionalNumber(doc.weeklyHours),
   contractEndDate: optionalDate(doc.contractEndDate),
-  emergencyContactName: optionalString(doc.emergencyContactName),
   emergencyContactRelation: optionalString(doc.emergencyContactRelation),
   emergencyContactPhone: optionalString(doc.emergencyContactPhone),
   iban: optionalString(doc.iban),
-  dependents: optionalNumber(doc.dependents),
+  allowance: optionalNumber(doc.allowance),
+  bonus: optionalNumber(doc.bonus),
 });
 
 const toPayroll = (doc: RemoteDocument): PayrollEntry => ({
@@ -158,10 +146,11 @@ const employeeData = (employee: Employee) => ({
   name: employee.name,
   email: employee.email,
   phone: employee.phone,
-  location: employee.location,
   department: employee.department,
   role: employee.role,
   salary: employee.salary,
+    allowance: employee.allowance ?? null,
+    bonus: employee.bonus ?? null,
   status: employee.status,
   joinDate: fullDate(employee.joinDate),
   contract: employee.contract,
@@ -177,27 +166,17 @@ const employeeData = (employee: Employee) => ({
   documentNumber: employee.documentNumber ?? null,
   documentIssuedAt: employee.documentIssuedAt ? fullDate(employee.documentIssuedAt) : null,
   documentExpiresAt: employee.documentExpiresAt ? fullDate(employee.documentExpiresAt) : null,
-  workVisaNumber: employee.workVisaNumber ?? null,
-  workVisaExpiresAt: employee.workVisaExpiresAt ? fullDate(employee.workVisaExpiresAt) : null,
-  province: employee.province ?? null,
-  municipality: employee.municipality ?? null,
   address: employee.address ?? null,
   educationLevel: employee.educationLevel ?? null,
-  educationCourse: employee.educationCourse ?? null,
-  educationInstitution: employee.educationInstitution ?? null,
-  educationCompletionYear: employee.educationCompletionYear ?? null,
-  profession: employee.profession ?? null,
   professionalCategory: employee.professionalCategory ?? null,
   workCenter: employee.workCenter ?? null,
   professionalSituation: employee.professionalSituation ?? null,
   dailyHours: employee.dailyHours ?? null,
   weeklyHours: employee.weeklyHours ?? null,
   contractEndDate: employee.contractEndDate ? fullDate(employee.contractEndDate) : null,
-  emergencyContactName: employee.emergencyContactName ?? null,
   emergencyContactRelation: employee.emergencyContactRelation ?? null,
   emergencyContactPhone: employee.emergencyContactPhone ?? null,
   iban: employee.iban ?? null,
-  dependents: employee.dependents ?? null,
   version: 1,
   clientUpdatedAt: nowIso(),
   originDevice: getDeviceId(),
@@ -226,39 +205,11 @@ const payrollData = (entry: PayrollEntry) => ({
   originDevice: getDeviceId(),
 });
 
-const isNotFound = (error: unknown) =>
-  error instanceof AppwriteException && error.code === 404;
-
-/** Cria ou atualiza um documento com o ID fornecido. */
-async function upsertDocument(
-  collection: 'employees' | 'payroll_entries',
-  id: string,
-  data: Record<string, unknown>
-) {
-  const permissions = await buildDocumentPermissions();
-
-  try {
-    await databases.updateDocument(DB, collection, id, data, permissions);
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, collection, id, data, permissions);
-  }
-}
-
 export async function loadRemoteSnapshot(): Promise<RemoteSnapshot> {
-  const queries = [
-    Query.equal('tenantId', getRemoteTenant()),
-    Query.orderDesc('clientUpdatedAt'),
-    Query.limit(500),
-  ];
-
-  const [employees, payroll] = await Promise.all([
-    databases.listDocuments(DB, 'employees', queries),
-    databases.listDocuments(DB, 'payroll_entries', queries),
+  const [employeeDocs, payrollDocs] = await Promise.all([
+    listDocuments('employees', { orderBy: 'clientUpdatedAt', ascending: false, limit: 500 }),
+    listDocuments('payroll_entries', { orderBy: 'clientUpdatedAt', ascending: false, limit: 500 }),
   ]);
-
-  const employeeDocs = employees.documents as unknown as RemoteDocument[];
-  const payrollDocs = payroll.documents as unknown as RemoteDocument[];
 
   return {
     employees: employeeDocs.filter((doc) => !doc.deletedAt).map(toEmployee),
@@ -278,17 +229,7 @@ export async function softDeleteRemote(
   collection: 'employees' | 'payroll_entries',
   id: string
 ) {
-  try {
-    await databases.updateDocument(
-      DB,
-      collection,
-      id,
-      { deletedAt: nowIso(), clientUpdatedAt: nowIso(), originDevice: getDeviceId() },
-      await buildDocumentPermissions()
-    );
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-  }
+  await softDeleteDocument(collection, id);
 }
 
 /** Alterações remotas desde o cursor (ou todas, quando `since` é null). */
@@ -296,24 +237,17 @@ export async function pullChanges(
   collection: 'employees' | 'payroll_entries',
   since: string | null
 ): Promise<RemoteChange[]> {
-  const queries = [
-    Query.equal('tenantId', getRemoteTenant()),
-    Query.orderAsc('clientUpdatedAt'),
-    Query.limit(200),
-  ];
-
-  if (since) {
-    queries.push(Query.greaterThan('clientUpdatedAt', since));
-  }
-
-  const response = await databases.listDocuments(DB, collection, queries);
-  const docs = response.documents as unknown as RemoteDocument[];
+  const docs = await listChanges(collection, since, 200);
 
   return docs.map((doc) => ({
     id: doc.$id,
     deletedAt: (doc.deletedAt as string | null | undefined) ?? null,
     clientUpdatedAt:
-      (doc.clientUpdatedAt as string | undefined) ?? doc.$updatedAt ?? new Date().toISOString(),
+      typeof doc.clientUpdatedAt === 'string'
+        ? doc.clientUpdatedAt
+        : typeof doc.$updatedAt === 'string'
+          ? doc.$updatedAt
+          : new Date().toISOString(),
     ...(collection === 'employees' ? { employee: toEmployee(doc) } : { payroll: toPayroll(doc) }),
   }));
 }

@@ -6,12 +6,11 @@ import {
   ACTIVITY_LIMIT,
   loadRemoteActivity,
   pushActivity,
-} from '../lib/appwrite/activityRepository';
-import { isOwnOrigin, subscribeToCollection } from '../lib/appwrite/realtime';
+} from '../lib/supabase/activityRepository';
+import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() &&
-    import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
 const sortActivity = (entries: ActivityEntry[]) =>

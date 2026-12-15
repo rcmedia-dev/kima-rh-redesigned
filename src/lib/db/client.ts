@@ -8,7 +8,7 @@ let databasePromise: Promise<Database> | null = null;
 
 /**
  * Devolve a ligação SQLite (uma única instância por processo).
- * Só pode ser chamada no desktop; na web usa-se o adaptador Appwrite.
+ * Só pode ser chamada no desktop; na web usa-se o adaptador Supabase.
  */
 export function getDatabase(): Promise<Database> {
   if (!isDesktop()) {

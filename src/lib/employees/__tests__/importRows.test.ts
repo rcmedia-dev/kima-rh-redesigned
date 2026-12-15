@@ -194,7 +194,6 @@ describe('resolveEnum', () => {
     expect(resolveEnum('maritalStatus', 'solteiro')).toBe('Solteiro(a)');
     expect(resolveEnum('contract', 'estágio')).toBe('Estágio');
     expect(resolveEnum('educationLevel', 'Licenciatura')).toBe('Licenciatura');
-    expect(resolveEnum('province', 'huila')).toBe('Huíla');
   });
 
   it('devolve null para valores desconhecidos', () => {

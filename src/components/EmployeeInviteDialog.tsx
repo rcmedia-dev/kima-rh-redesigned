@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppwriteException } from 'appwrite';
 import { Check, Copy, RefreshCw, Send, ShieldCheck, XCircle } from 'lucide-react';
-import { pushEmployee } from '../lib/appwrite/hrRepository';
+import { pushEmployee } from '../lib/supabase/hrRepository';
 import {
   activePendingInvite,
   createInvite,
@@ -11,7 +10,7 @@ import {
   revokePendingInvites,
   type CreatedInvite,
   type EmployeeInvite,
-} from '../lib/appwrite/invites';
+} from '../lib/supabase/invites';
 import type { Employee } from '../mockData';
 import { cn } from '../lib/utils';
 import { DsBadge, DsButton, DsDialog } from './ds';
@@ -35,21 +34,27 @@ const formatDateTime = (value: string) => {
 };
 
 const describeInviteError = (error: unknown) => {
-  if (error instanceof AppwriteException) {
-    if (error.code === 404) {
-      return 'A coleção de convites não está configurada. Execute "npm run db:setup".';
-    }
-    if (error.code === 401) {
-      return 'A sua sessão expirou. Volte a iniciar sessão para gerir convites.';
-    }
-    if (error.code === 403) {
-      return 'A conta com que iniciou sessão não tem acesso a esta empresa. Confirme se pertence à equipa ou inicie sessão com uma conta da equipa.';
-    }
-    return error.message || 'Não foi possível concluir a operação.';
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? (error as { status: unknown }).status
+      : undefined;
+  const msg =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message: unknown }).message)
+        : '';
+  if (status === 401) {
+    return 'A sua sessão expirou. Volte a iniciar sessão para gerir convites.';
   }
-
-  return error instanceof Error ? error.message : 'Não foi possível concluir a operação.';
-};
+  if (status === 403) {
+    return 'A conta com que iniciou sessão não tem acesso a esta empresa. Confirme se pertence à equipa ou inicie sessão com uma conta da equipa.';
+  }
+  if (status === 404) {
+    return 'A tabela de convites não está configurada no Supabase. Aplique o SQL inicial no dashboard.';
+  }
+  return msg || 'Não foi possível concluir a operação.';
+}
 
 async function copyToClipboard(value: string): Promise<boolean> {
   try {
@@ -138,7 +143,7 @@ export function EmployeeInviteDialog({ open, employee, onClose }: EmployeeInvite
     setError(null);
 
     try {
-      // Garante que o colaborador existe na BD Appwrite antes de o convidar:
+      // Garante que o colaborador existe na BD Supabase antes de o convidar:
       // o desktop mantém a cópia local, mas o app mobile lê a BD partilhada.
       await pushEmployee(employee);
       if (pending) await revokePendingInvites(employee.id);

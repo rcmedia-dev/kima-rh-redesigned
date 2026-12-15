@@ -3,7 +3,7 @@ import {
   getSyncStatus,
   subscribeSyncStatus,
   syncConfigured,
-} from '../lib/appwrite/syncStatus';
+} from '../lib/supabase/syncStatus';
 
 export type SyncState = 'disabled' | 'idle' | 'syncing' | 'synced' | 'error';
 

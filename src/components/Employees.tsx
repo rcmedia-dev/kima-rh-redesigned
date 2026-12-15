@@ -33,7 +33,6 @@ import {
   EDUCATION_LEVELS,
   GENDERS,
   MARITAL_STATUSES,
-  PROVINCES,
   PROFESSIONAL_SITUATIONS,
   payrollNet,
 } from '../mockData';
@@ -75,7 +74,6 @@ interface FormValues {
   phone: string;
   nif: string;
   niss: string;
-  location: string;
   birthDate: string;
   gender: Employee['gender'] | '';
   maritalStatus: Employee['maritalStatus'] | '';
@@ -85,18 +83,10 @@ interface FormValues {
   documentNumber: string;
   documentIssuedAt: string;
   documentExpiresAt: string;
-  workVisaNumber: string;
-  workVisaExpiresAt: string;
-  province: string;
-  municipality: string;
   address: string;
   educationLevel: Employee['educationLevel'] | '';
-  educationCourse: string;
-  educationInstitution: string;
-  educationCompletionYear: string;
   department: string;
   role: string;
-  profession: string;
   professionalCategory: string;
   workCenter: string;
   professionalSituation: Employee['professionalSituation'] | '';
@@ -106,11 +96,11 @@ interface FormValues {
   dailyHours: string;
   weeklyHours: string;
   salary: string;
-  emergencyContactName: string;
+  allowance: string;
+  bonus: string;
   emergencyContactRelation: string;
   emergencyContactPhone: string;
   iban: string;
-  dependents: string;
   notes: string;
   photoUrl: string;
   active: boolean;
@@ -124,7 +114,6 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   phone: employee?.phone ?? '',
   nif: employee?.nif ?? '',
   niss: employee?.niss ?? '',
-  location: employee?.location ?? '',
   birthDate: employee?.birthDate ?? '',
   gender: employee?.gender ?? '',
   maritalStatus: employee?.maritalStatus ?? '',
@@ -134,18 +123,10 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   documentNumber: employee?.documentNumber ?? '',
   documentIssuedAt: employee?.documentIssuedAt ?? '',
   documentExpiresAt: employee?.documentExpiresAt ?? '',
-  workVisaNumber: employee?.workVisaNumber ?? '',
-  workVisaExpiresAt: employee?.workVisaExpiresAt ?? '',
-  province: employee?.province ?? '',
-  municipality: employee?.municipality ?? '',
   address: employee?.address ?? '',
   educationLevel: employee?.educationLevel ?? '',
-  educationCourse: employee?.educationCourse ?? '',
-  educationInstitution: employee?.educationInstitution ?? '',
-  educationCompletionYear: employee?.educationCompletionYear ?? '',
   department: employee?.department ?? '',
   role: employee?.role ?? '',
-  profession: employee?.profession ?? '',
   professionalCategory: employee?.professionalCategory ?? '',
   workCenter: employee?.workCenter ?? '',
   professionalSituation: employee?.professionalSituation ?? 'Ativo',
@@ -155,11 +136,11 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   dailyHours: employee?.dailyHours !== undefined ? String(employee.dailyHours) : '8',
   weeklyHours: employee?.weeklyHours !== undefined ? String(employee.weeklyHours) : '40',
   salary: employee ? formatMoney(employee.salary) : '',
-  emergencyContactName: employee?.emergencyContactName ?? '',
+  allowance: employee?.allowance ? formatMoney(employee.allowance) : '',
+  bonus: employee?.bonus ? formatMoney(employee.bonus) : '',
   emergencyContactRelation: employee?.emergencyContactRelation ?? '',
   emergencyContactPhone: employee?.emergencyContactPhone ?? '',
   iban: employee?.iban ?? '',
-  dependents: employee?.dependents !== undefined ? String(employee.dependents) : '0',
   notes: employee?.notes ?? '',
   photoUrl: employee?.photoUrl ?? '',
   active: employee ? employee.status === 'Ativo' : true,
@@ -228,11 +209,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     onCancel();
   };
 
-  const requiresVisa =
-    values.documentType === 'Passaporte' ||
-    values.documentType === 'Cartão de Residente' ||
-    (values.nationality.trim().length > 0 && !/^angol/i.test(values.nationality.trim()));
-
   const validate = (): FormErrors => {
     const next: FormErrors = {};
     const today = new Date().toISOString().slice(0, 10);
@@ -275,21 +251,10 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     else if (values.documentIssuedAt && values.documentExpiresAt <= values.documentIssuedAt) {
       next.documentExpiresAt = 'A validade deve ser posterior à emissão.';
     }
-    if (requiresVisa) {
-      if (!values.workVisaNumber.trim()) {
-        next.workVisaNumber = 'Indique o n.º do visto de trabalho.';
-      }
-      if (!values.workVisaExpiresAt) {
-        next.workVisaExpiresAt = 'Indique a validade do visto de trabalho.';
-      }
-    }
-    if (!values.province) next.province = 'Selecione a província.';
-    if (!values.municipality.trim()) next.municipality = 'Indique o município.';
     if (!values.address.trim()) next.address = 'Indique a morada completa.';
     if (!values.educationLevel) next.educationLevel = 'Selecione o nível académico.';
     if (!values.department) next.department = 'Selecione um departamento.';
     if (!values.role.trim()) next.role = 'Selecione o cargo.';
-    if (!values.profession.trim()) next.profession = 'Indique a profissão.';
     if (!values.professionalCategory.trim()) {
       next.professionalCategory = 'Indique a categoria profissional.';
     }
@@ -310,6 +275,8 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
       next.weeklyHours = 'Indique entre 1 e 168 horas semanais.';
     }
     if (parseMoney(values.salary) <= 0) next.salary = 'Indique o salário base mensal.';
+    if (parseMoney(values.allowance) < 0) next.allowance = 'Indique um subsídio válido (0 ou mais).';
+    if (parseMoney(values.bonus) < 0) next.bonus = 'Indique um bónus válido (0 ou mais).';
     if (
       values.emergencyContactPhone.trim() &&
       !/^\d{9,15}$/.test(phoneDigits(values.emergencyContactPhone))
@@ -318,10 +285,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     }
     if (values.iban.trim() && values.iban.trim().length < 15) {
       next.iban = 'Indique um IBAN válido.';
-    }
-    const dependents = Number(values.dependents);
-    if (!Number.isInteger(dependents) || dependents < 0) {
-      next.dependents = 'Indique um número de dependentes válido.';
     }
 
     return next;
@@ -341,7 +304,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     onSubmit(values);
   };
 
-  const salary = parseMoney(values.salary);
+  const salary = parseMoney(values.salary) + parseMoney(values.allowance) + parseMoney(values.bonus);
 
   return (
     <DsCard>
@@ -452,14 +415,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Localização" htmlFor="employee-location" optional hint="Cidade e país onde trabalha.">
-                <DsInput
-                  id="employee-location"
-                  value={values.location}
-                  onChange={(event) => update('location', event.target.value)}
-                  placeholder="Luanda, Angola"
-                />
-              </DsField>
 
               <DsField label="E-mail" htmlFor="employee-email" optional error={errors.email} hint="Opcional se indicar telefone angolano. Usado para acesso e convites.">
                 <DsInput
@@ -555,56 +510,13 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              {requiresVisa && (
-                <>
-                  <DsField label="N.º do visto de trabalho" htmlFor="employee-workVisaNumber" required error={errors.workVisaNumber}>
-                    <DsInput
-                      id="employee-workVisaNumber"
-                      value={values.workVisaNumber}
-                      onChange={(event) => update('workVisaNumber', event.target.value)}
-                      invalid={Boolean(errors.workVisaNumber)}
-                    />
-                  </DsField>
-
-                  <DsField label="Validade do visto" htmlFor="employee-workVisaExpiresAt" required error={errors.workVisaExpiresAt}>
-                    <DsInput
-                      id="employee-workVisaExpiresAt"
-                      type="date"
-                      value={values.workVisaExpiresAt}
-                      onChange={(event) => update('workVisaExpiresAt', event.target.value)}
-                      invalid={Boolean(errors.workVisaExpiresAt)}
-                    />
-                  </DsField>
-                </>
-              )}
             </div>
           </section>
 
           <section className="mt-6 border-t border-ds-line-soft pt-5">
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Morada</h2>
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Província" htmlFor="employee-province" required error={errors.province}>
-                <DsSelect
-                  id="employee-province"
-                  value={values.province}
-                  onChange={(event) => update('province', event.target.value)}
-                  invalid={Boolean(errors.province)}
-                  placeholder="Selecionar província"
-                  options={Array.from(new Set([...PROVINCES, values.province].filter(Boolean))).map(
-                    (province) => ({ value: province, label: province })
-                  )}
-                />
-              </DsField>
 
-              <DsField label="Município" htmlFor="employee-municipality" required error={errors.municipality}>
-                <DsInput
-                  id="employee-municipality"
-                  value={values.municipality}
-                  onChange={(event) => update('municipality', event.target.value)}
-                  invalid={Boolean(errors.municipality)}
-                  placeholder="Ex.: Luanda"
-                />
-              </DsField>
 
               <DsField label="Morada completa" htmlFor="employee-address" required error={errors.address} className="md:col-span-2">
                 <DsInput
@@ -632,33 +544,8 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Curso / área" htmlFor="employee-educationCourse" optional>
-                <DsInput
-                  id="employee-educationCourse"
-                  value={values.educationCourse}
-                  onChange={(event) => update('educationCourse', event.target.value)}
-                  placeholder="Ex.: Engenharia Informática"
-                />
-              </DsField>
 
-              <DsField label="Instituição" htmlFor="employee-educationInstitution" optional>
-                <DsInput
-                  id="employee-educationInstitution"
-                  value={values.educationInstitution}
-                  onChange={(event) => update('educationInstitution', event.target.value)}
-                  placeholder="Ex.: Universidade Agostinho Neto"
-                />
-              </DsField>
 
-              <DsField label="Ano de conclusão" htmlFor="employee-educationCompletionYear" optional>
-                <DsInput
-                  id="employee-educationCompletionYear"
-                  inputMode="numeric"
-                  value={values.educationCompletionYear}
-                  onChange={(event) => update('educationCompletionYear', event.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="Ex.: 2015"
-                />
-              </DsField>
             </div>
           </section>
 
@@ -693,15 +580,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Profissão" htmlFor="employee-profession" required error={errors.profession} hint="Profissão declarada para o mapa RENT.">
-                <DsInput
-                  id="employee-profession"
-                  value={values.profession}
-                  onChange={(event) => update('profession', event.target.value)}
-                  invalid={Boolean(errors.profession)}
-                  placeholder="Ex.: Engenheiro de Software"
-                />
-              </DsField>
 
               <DsField label="Categoria profissional" htmlFor="employee-professionalCategory" required error={errors.professionalCategory} hint="Nível de qualificação ou categoria interna.">
                 <DsInput
@@ -820,6 +698,50 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 </div>
               </DsField>
 
+              <DsField
+                label="Subsídio mensal"
+                htmlFor="employee-allowance"
+                optional
+                error={errors.allowance}
+                hint="Subsídio fixo mensal (AOA). Entra automaticamente na folha."
+              >
+                <div className="relative">
+                  <DsInput
+                    id="employee-allowance"
+                    type="text"
+                    inputMode="numeric"
+                    value={values.allowance}
+                    onChange={(event) => update('allowance', formatMoney(parseMoney(event.target.value)))}
+                    invalid={Boolean(errors.allowance)}
+                    placeholder="Ex.: 50.000"
+                    className="pr-14"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
+                </div>
+              </DsField>
+
+              <DsField
+                label="Bónus mensal"
+                htmlFor="employee-bonus"
+                optional
+                error={errors.bonus}
+                hint="Bónus fixo mensal (AOA). Entra automaticamente na folha."
+              >
+                <div className="relative">
+                  <DsInput
+                    id="employee-bonus"
+                    type="text"
+                    inputMode="numeric"
+                    value={values.bonus}
+                    onChange={(event) => update('bonus', formatMoney(parseMoney(event.target.value)))}
+                    invalid={Boolean(errors.bonus)}
+                    placeholder="Ex.: 25.000"
+                    className="pr-14"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
+                </div>
+              </DsField>
+
               <div className="flex items-end">
                 <div className="w-full rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-2.5">
                   <p className="text-ds-micro font-bold uppercase text-ds-brand">Impacto na folha</p>
@@ -834,14 +756,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
           <section className="mt-6 border-t border-ds-line-soft pt-5">
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Contacto de emergência</h2>
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Nome" htmlFor="employee-emergencyContactName" optional>
-                <DsInput
-                  id="employee-emergencyContactName"
-                  value={values.emergencyContactName}
-                  onChange={(event) => update('emergencyContactName', event.target.value)}
-                  placeholder="Ex.: Marta Silva"
-                />
-              </DsField>
 
               <DsField label="Parentesco" htmlFor="employee-emergencyContactRelation" optional>
                 <DsInput
@@ -878,17 +792,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Dependentes" htmlFor="employee-dependents" optional error={errors.dependents} hint="Número de dependentes a cargo.">
-                <DsInput
-                  id="employee-dependents"
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={values.dependents}
-                  onChange={(event) => update('dependents', event.target.value)}
-                  invalid={Boolean(errors.dependents)}
-                />
-              </DsField>
 
               <DsField label="Observações" htmlFor="employee-notes" optional hint="Visível apenas para administradores de RH." className="md:col-span-2">
                 <DsTextarea
@@ -1062,11 +965,6 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
         <span className="text-ds-subtle">Não indicado</span>
       ),
     },
-    {
-      icon: MapPin,
-      label: 'Localização',
-      value: employee.location || <span className="text-ds-subtle">Não indicada</span>,
-    },
   ];
 
   const professionalItems: DetailItem[] = [
@@ -1085,7 +983,6 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
     { icon: UserRound, label: 'Estado civil', value: show(employee.maritalStatus) },
     { icon: MapPin, label: 'Nacionalidade', value: show(employee.nationality) },
     { icon: MapPin, label: 'Naturalidade', value: show(employee.birthPlace) },
-    { icon: Phone, label: 'Contacto de emergência', value: show(employee.emergencyContactName) },
     { icon: Phone, label: 'Parentesco', value: show(employee.emergencyContactRelation) },
     { icon: Phone, label: 'Telefone de emergência', value: show(employee.emergencyContactPhone) },
   ];
@@ -1097,26 +994,17 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
     { icon: FileText, label: 'Número do documento', value: show(employee.documentNumber) },
     { icon: CalendarDays, label: 'Emissão', value: showDate(employee.documentIssuedAt) },
     { icon: CalendarDays, label: 'Validade', value: showDate(employee.documentExpiresAt) },
-    { icon: FileText, label: 'Visto de trabalho', value: show(employee.workVisaNumber) },
-    { icon: CalendarDays, label: 'Validade do visto', value: showDate(employee.workVisaExpiresAt) },
   ];
 
   const addressItems: DetailItem[] = [
-    { icon: MapPin, label: 'Província', value: show(employee.province) },
-    { icon: MapPin, label: 'Município', value: show(employee.municipality) },
     { icon: MapPin, label: 'Morada', value: show(employee.address) },
-    { icon: MapPin, label: 'Localização', value: show(employee.location) },
   ];
 
   const educationItems: DetailItem[] = [
     { icon: GraduationCap, label: 'Nível académico', value: show(employee.educationLevel) },
-    { icon: GraduationCap, label: 'Curso / área', value: show(employee.educationCourse) },
-    { icon: GraduationCap, label: 'Instituição', value: show(employee.educationInstitution) },
-    { icon: CalendarDays, label: 'Ano de conclusão', value: show(employee.educationCompletionYear) },
   ];
 
   const professionalCharacterization: DetailItem[] = [
-    { icon: Briefcase, label: 'Profissão', value: show(employee.profession) },
     { icon: Briefcase, label: 'Categoria profissional', value: show(employee.professionalCategory) },
     { icon: Building2, label: 'Centro de trabalho', value: show(employee.workCenter) },
     { icon: UserRound, label: 'Situação profissional', value: show(employee.professionalSituation) },
@@ -1127,7 +1015,8 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
 
   const bankItems: DetailItem[] = [
     { icon: Wallet, label: 'IBAN', value: show(employee.iban) },
-    { icon: Users, label: 'Dependentes', value: show(employee.dependents) },
+    { icon: Wallet, label: 'Subsídio mensal', value: employee.allowance ? `${formatMoney(employee.allowance)} AOA` : show(undefined) },
+    { icon: Wallet, label: 'Bónus mensal', value: employee.bonus ? `${formatMoney(employee.bonus)} AOA` : show(undefined) },
   ];
 
   return (
@@ -1601,7 +1490,6 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       phone: values.phone.trim(),
       nif: values.nif.trim().toUpperCase(),
       niss: values.niss.trim() || undefined,
-      location: values.location.trim(),
       birthDate: values.birthDate,
       gender: values.gender || undefined,
       maritalStatus: values.maritalStatus || undefined,
@@ -1611,18 +1499,10 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       documentNumber: values.documentNumber.trim() || undefined,
       documentIssuedAt: values.documentIssuedAt || undefined,
       documentExpiresAt: values.documentExpiresAt || undefined,
-      workVisaNumber: values.workVisaNumber.trim() || undefined,
-      workVisaExpiresAt: values.workVisaExpiresAt || undefined,
-      province: values.province || undefined,
-      municipality: values.municipality.trim() || undefined,
       address: values.address.trim() || undefined,
       educationLevel: values.educationLevel || undefined,
-      educationCourse: values.educationCourse.trim() || undefined,
-      educationInstitution: values.educationInstitution.trim() || undefined,
-      educationCompletionYear: values.educationCompletionYear.trim() || undefined,
       department: values.department,
       role: values.role.trim(),
-      profession: values.profession.trim() || undefined,
       professionalCategory: values.professionalCategory.trim() || undefined,
       workCenter: values.workCenter.trim() || undefined,
       professionalSituation: values.professionalSituation || undefined,
@@ -1631,11 +1511,11 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       dailyHours: Number(values.dailyHours) || undefined,
       weeklyHours: Number(values.weeklyHours) || undefined,
       salary: parseMoney(values.salary),
-      emergencyContactName: values.emergencyContactName.trim() || undefined,
+      allowance: parseMoney(values.allowance) || undefined,
+      bonus: parseMoney(values.bonus) || undefined,
       emergencyContactRelation: values.emergencyContactRelation.trim() || undefined,
       emergencyContactPhone: values.emergencyContactPhone.trim() || undefined,
       iban: values.iban.trim() || undefined,
-      dependents: Number(values.dependents) || 0,
       joinDate: values.joinDate,
       contract: values.contract,
       notes: values.notes.trim(),
@@ -1714,16 +1594,11 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
           { header: 'Nº documento', width: 18, value: (employee) => employee.documentNumber },
           { header: 'Emissão', width: 12, value: (employee) => employee.documentIssuedAt },
           { header: 'Validade', width: 12, value: (employee) => employee.documentExpiresAt },
-          { header: 'Visto de trabalho', width: 16, value: (employee) => employee.workVisaNumber },
-          { header: 'Validade do visto', width: 12, value: (employee) => employee.workVisaExpiresAt },
-          { header: 'Província', width: 14, value: (employee) => employee.province },
-          { header: 'Município', width: 14, value: (employee) => employee.municipality },
           { header: 'Morada', width: 30, value: (employee) => employee.address },
           { header: 'E-mail', width: 26, value: (employee) => employee.email },
           { header: 'Telefone', width: 16, value: (employee) => employee.phone },
           { header: 'Departamento', width: 18, value: (employee) => employee.department },
           { header: 'Cargo', width: 22, value: (employee) => employee.role },
-          { header: 'Profissão', width: 24, value: (employee) => employee.profession },
           { header: 'Categoria profissional', width: 20, value: (employee) => employee.professionalCategory },
           { header: 'Centro de trabalho', width: 20, value: (employee) => employee.workCenter },
           { header: 'Situação profissional', width: 18, value: (employee) => employee.professionalSituation },
@@ -1733,16 +1608,13 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
           { header: 'Horas diárias', width: 12, value: (employee) => employee.dailyHours },
           { header: 'Horas semanais', width: 12, value: (employee) => employee.weeklyHours },
           { header: 'Habilitações', width: 18, value: (employee) => employee.educationLevel },
-          { header: 'Curso / área', width: 22, value: (employee) => employee.educationCourse },
-          { header: 'Instituição', width: 24, value: (employee) => employee.educationInstitution },
-          { header: 'Ano de conclusão', width: 12, value: (employee) => employee.educationCompletionYear },
           { header: 'Salário base (AOA)', width: 16, value: (employee) => employee.salary },
+          { header: 'Subsídio (AOA)', width: 16, value: (employee) => employee.allowance },
+          { header: 'Bónus (AOA)', width: 16, value: (employee) => employee.bonus },
           { header: 'Estado', width: 12, value: (employee) => employee.status },
-          { header: 'Contacto de emergência', width: 22, value: (employee) => employee.emergencyContactName },
           { header: 'Parentesco', width: 14, value: (employee) => employee.emergencyContactRelation },
           { header: 'Tel. emergência', width: 16, value: (employee) => employee.emergencyContactPhone },
           { header: 'IBAN', width: 28, value: (employee) => employee.iban },
-          { header: 'Dependentes', width: 12, value: (employee) => employee.dependents },
         ],
       });
 

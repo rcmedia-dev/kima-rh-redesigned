@@ -11,23 +11,22 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
-    # A configuração do Appwrite é embutida no bundle pelo Vite em tempo de
+    # A configuração do Supabase é embutida no bundle pelo Vite em tempo de
     # build. O `.env` não é versionado, por isso sem estas variáveis de
     # repositório o instalador saía sem backend e a app abria em branco.
     # São valores públicos (ficam no bundle), logo usam-se Variables e não
     # Secrets: Settings > Secrets and variables > Actions > Variables.
     env:
-      VITE_APPWRITE_ENDPOINT: ${{ vars.VITE_APPWRITE_ENDPOINT }}
-      VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID }}
-      VITE_DEFAULT_TENANT_ID: ${{ vars.VITE_DEFAULT_TENANT_ID }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validar configuração do build
         shell: bash
         run: |
-          if [ -z "$VITE_APPWRITE_ENDPOINT" ] || [ -z "$VITE_APPWRITE_PROJECT_ID" ]; then
-            echo "::error::Faltam as variáveis de repositório VITE_APPWRITE_ENDPOINT e/ou VITE_APPWRITE_PROJECT_ID. Defina-as em Settings > Secrets and variables > Actions > Variables."
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Faltam as variáveis de repositório NEXT_PUBLIC_SUPABASE_URL e/ou NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Defina-as em Settings > Secrets and variables > Actions > Variables."
             exit 1
           fi
 

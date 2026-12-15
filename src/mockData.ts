@@ -21,7 +21,6 @@ export interface Employee {
   name: string;
   email: string;
   phone: string;
-  location: string;
   department: string;
   role: string;
   /** Salário base mensal em kwanzas (AOA). Alimenta a folha de pagamento. */
@@ -30,7 +29,7 @@ export interface Employee {
   joinDate: string;
   contract: 'Efetivo' | 'Contrato' | 'Estágio';
   notes: string;
-  /** Conta Appwrite ligada ao portal do colaborador, quando ativada. */
+  /** Conta Supabase ligada ao portal do colaborador, quando ativada. */
   accountUserId?: string;
   /** Foto de perfil: caminho de ficheiro no desktop ou data URL no browser. */
   photoUrl?: string;
@@ -46,27 +45,21 @@ export interface Employee {
   documentNumber?: string;
   documentIssuedAt?: string;
   documentExpiresAt?: string;
-  workVisaNumber?: string;
-  workVisaExpiresAt?: string;
-  province?: string;
-  municipality?: string;
   address?: string;
   educationLevel?: EducationLevel;
-  educationCourse?: string;
-  educationInstitution?: string;
-  educationCompletionYear?: string;
-  profession?: string;
   professionalCategory?: string;
   workCenter?: string;
   professionalSituation?: ProfessionalSituation;
   dailyHours?: number;
   weeklyHours?: number;
   contractEndDate?: string;
-  emergencyContactName?: string;
   emergencyContactRelation?: string;
   emergencyContactPhone?: string;
   iban?: string;
-  dependents?: number;
+  /** Subsídio mensal fixo (AOA) da ficha; entra automaticamente na folha. */
+  allowance?: number;
+  /** Bónus mensal fixo (AOA) da ficha; entra automaticamente na folha. */
+  bonus?: number;
 }
 
 export const GENDERS = ['Masculino', 'Feminino', 'Outro'] as const;
@@ -162,7 +155,6 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'João Silva',
     email: 'joao.silva@empresa.com',
     phone: '+244 923 111 222',
-    location: 'Luanda, Angola',
     department: 'Engenharia',
     role: 'Engenheiro de Software',
     salary: 480000,
@@ -179,24 +171,14 @@ export const MOCK_EMPLOYEES: Employee[] = [
     documentNumber: '001234567LA012',
     documentIssuedAt: '2018-06-01',
     documentExpiresAt: '2028-06-01',
-    province: 'Luanda',
-    municipality: 'Luanda',
     address: 'Rua da Liberdade, 12, Ingombota',
     educationLevel: 'Licenciatura',
-    educationCourse: 'Engenharia Informática',
-    educationInstitution: 'Universidade Agostinho Neto',
-    educationCompletionYear: '2015',
-    profession: 'Engenheiro de Software',
-    professionalCategory: 'Técnico Superior',
     workCenter: 'Sede - Luanda',
-    professionalSituation: 'Ativo',
     dailyHours: 8,
     weeklyHours: 40,
-    emergencyContactName: 'Marta Silva',
     emergencyContactRelation: 'Cônjuge',
     emergencyContactPhone: '+244 923 000 111',
     iban: 'AO06000600000123456789101',
-    dependents: 2,
     notes: ''
   },
   {
@@ -206,7 +188,6 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'Maria Santos',
     email: 'maria.santos@empresa.com',
     phone: '+244 923 333 444',
-    location: 'Luanda, Angola',
     department: 'Marketing',
     role: 'Gerente de Marketing',
     salary: 650000,
@@ -223,24 +204,14 @@ export const MOCK_EMPLOYEES: Employee[] = [
     documentNumber: '002345678LA023',
     documentIssuedAt: '2017-03-15',
     documentExpiresAt: '2027-03-15',
-    province: 'Luanda',
-    municipality: 'Luanda',
     address: 'Avenida 4 de Fevereiro, 45, Maianga',
     educationLevel: 'Mestrado',
-    educationCourse: 'Gestão de Marketing',
-    educationInstitution: 'Universidade Católica de Angola',
-    educationCompletionYear: '2014',
-    profession: 'Gestora de Marketing',
-    professionalCategory: 'Técnico Superior',
     workCenter: 'Sede - Luanda',
-    professionalSituation: 'Ativo',
     dailyHours: 8,
     weeklyHours: 40,
-    emergencyContactName: 'Paulo Santos',
     emergencyContactRelation: 'Cônjuge',
     emergencyContactPhone: '+244 923 000 222',
     iban: 'AO06000600000234567890102',
-    dependents: 1,
     notes: ''
   },
   {
@@ -250,7 +221,6 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'Roberto Oliveira',
     email: 'roberto.oliveira@empresa.com',
     phone: '',
-    location: 'Benguela, Angola',
     department: 'Vendas',
     role: 'Representante de Vendas',
     salary: 320000,
@@ -267,25 +237,15 @@ export const MOCK_EMPLOYEES: Employee[] = [
     documentNumber: '003456789LA034',
     documentIssuedAt: '2020-08-10',
     documentExpiresAt: '2030-08-10',
-    province: 'Benguela',
-    municipality: 'Benguela',
     address: 'Rua Comandante Cassanje, 8',
     educationLevel: 'Ensino Médio',
-    educationCourse: 'Técnico de Comércio',
-    educationInstitution: 'Instituto Politécnico de Benguela',
-    educationCompletionYear: '2014',
-    profession: 'Representante de Vendas',
-    professionalCategory: 'Técnico Médio',
     workCenter: 'Delegação - Benguela',
-    professionalSituation: 'Ativo',
     dailyHours: 8,
     weeklyHours: 40,
     contractEndDate: '2026-12-31',
-    emergencyContactName: 'Rosa Oliveira',
     emergencyContactRelation: 'Mãe',
     emergencyContactPhone: '+244 923 000 333',
     iban: 'AO06000600000345678901103',
-    dependents: 0,
     notes: ''
   },
   {
@@ -295,7 +255,6 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'Aline Costa',
     email: 'aline.costa@empresa.com',
     phone: '+244 923 555 666',
-    location: 'Luanda, Angola',
     department: 'RH',
     role: 'Especialista de RH',
     salary: 410000,
@@ -312,24 +271,14 @@ export const MOCK_EMPLOYEES: Employee[] = [
     documentNumber: '004567890LA045',
     documentIssuedAt: '2019-02-20',
     documentExpiresAt: '2029-02-20',
-    province: 'Luanda',
-    municipality: 'Luanda',
     address: 'Rua Amílcar Cabral, 21, Rangel',
     educationLevel: 'Licenciatura',
-    educationCourse: 'Gestão de Recursos Humanos',
-    educationInstitution: 'Universidade Lusíada de Angola',
-    educationCompletionYear: '2013',
-    profession: 'Especialista de Recursos Humanos',
-    professionalCategory: 'Técnico Superior',
     workCenter: 'Sede - Luanda',
-    professionalSituation: 'Ativo',
     dailyHours: 8,
     weeklyHours: 40,
-    emergencyContactName: 'António Costa',
     emergencyContactRelation: 'Cônjuge',
     emergencyContactPhone: '+244 923 000 444',
     iban: 'AO06000600000456789011104',
-    dependents: 2,
     notes: ''
   },
   {
@@ -339,7 +288,6 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'Carlos Souza',
     email: 'carlos.souza@empresa.com',
     phone: '',
-    location: 'Luanda, Angola',
     department: 'Design',
     role: 'Designer de UI',
     salary: 390000,
@@ -356,25 +304,15 @@ export const MOCK_EMPLOYEES: Employee[] = [
     documentNumber: '005678901LA056',
     documentIssuedAt: '2021-05-05',
     documentExpiresAt: '2031-05-05',
-    province: 'Luanda',
-    municipality: 'Luanda',
     address: 'Rua dos Coqueiros, 3, Talatona',
     educationLevel: 'Licenciatura',
-    educationCourse: 'Design de Comunicação',
-    educationInstitution: 'Universidade de Luanda',
-    educationCompletionYear: '2016',
-    profession: 'Designer de Interfaces',
-    professionalCategory: 'Técnico Superior',
     workCenter: 'Sede - Luanda',
-    professionalSituation: 'Cessado',
     dailyHours: 8,
     weeklyHours: 40,
     contractEndDate: '2025-05-21',
-    emergencyContactName: 'Ana Souza',
     emergencyContactRelation: 'Companheira',
     emergencyContactPhone: '+244 923 000 555',
     iban: 'AO06000600000567890121105',
-    dependents: 1,
     notes: ''
   },
   {
@@ -384,7 +322,6 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'Diana Lima',
     email: 'diana.lima@empresa.com',
     phone: '+244 923 777 888',
-    location: 'Huambo, Angola',
     department: 'Engenharia',
     role: 'Engenheira DevOps',
     salary: 720000,
@@ -401,25 +338,15 @@ export const MOCK_EMPLOYEES: Employee[] = [
     documentNumber: '006789012LA067',
     documentIssuedAt: '2022-01-18',
     documentExpiresAt: '2032-01-18',
-    province: 'Huambo',
-    municipality: 'Huambo',
     address: 'Rua do Comércio, 17',
     educationLevel: 'Licenciatura',
-    educationCourse: 'Engenharia de Computadores',
-    educationInstitution: 'Universidade José Eduardo dos Santos',
-    educationCompletionYear: '2017',
-    profession: 'Engenheira DevOps',
-    professionalCategory: 'Técnico Superior',
     workCenter: 'Sede - Luanda',
-    professionalSituation: 'Ativo',
     dailyHours: 8,
     weeklyHours: 40,
     contractEndDate: '2026-02-13',
-    emergencyContactName: 'Joana Lima',
     emergencyContactRelation: 'Irmã',
     emergencyContactPhone: '+244 923 000 666',
     iban: 'AO06000600000678901231106',
-    dependents: 0,
     notes: ''
   }
 ];

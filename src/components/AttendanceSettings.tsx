@@ -16,7 +16,7 @@ import {
   attendanceQrText,
   createAttendanceQrPayload,
 } from '../lib/attendancePoint';
-import { getRemoteTenant } from '../lib/appwrite/tenantContext';
+import { getRemoteTenant } from '../lib/supabase/tenantContext';
 import { useHr } from '../store/hr';
 import { cn } from '../lib/utils';
 import {

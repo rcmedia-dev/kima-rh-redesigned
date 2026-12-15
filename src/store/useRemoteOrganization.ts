@@ -8,8 +8,8 @@ import {
   pushDepartment,
   pushRole,
   softDeleteOrganization,
-} from '../lib/appwrite/organizationRepository';
-import { isOwnOrigin, subscribeToCollection } from '../lib/appwrite/realtime';
+} from '../lib/supabase/organizationRepository';
+import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 
 type OrgKey = 'departments' | 'roles';
 
@@ -21,8 +21,7 @@ const COLLECTION: Record<OrgKey, 'departments' | 'roles'> = {
 };
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() &&
-    import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
 const stableStringify = (value: unknown): string => {

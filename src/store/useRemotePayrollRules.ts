@@ -5,12 +5,11 @@ import type { PayrollRulesConfig } from '../lib/payroll/types';
 import {
   loadRemotePayrollRules,
   pushPayrollRules,
-} from '../lib/appwrite/payrollRulesRepository';
-import { isOwnOrigin, subscribeToCollection } from '../lib/appwrite/realtime';
+} from '../lib/supabase/payrollRulesRepository';
+import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() &&
-    import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
 /** JSON estável para comparar versões e excepções. */

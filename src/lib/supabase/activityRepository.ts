@@ -1,11 +1,8 @@
-import { AppwriteException, Query } from 'appwrite';
 import type { ActivityEntry } from '../../mockData';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, databases } from './client';
+import { listDocuments, upsertDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
-import { buildDocumentPermissions } from './permissions';
 
-const DB = APPWRITE_DATABASE_ID;
 const COLLECTION = 'activity';
 /** Quantos registos mais recentes são carregados do servidor. */
 export const ACTIVITY_LIMIT = 500;
@@ -50,29 +47,23 @@ const activityData = (entry: ActivityEntry) => ({
 
 /** Registos mais recentes do servidor. */
 export async function loadRemoteActivity(): Promise<ActivityEntry[]> {
-  const response = await databases.listDocuments(DB, COLLECTION, [
-    Query.equal('tenantId', getRemoteTenant()),
-    Query.orderDesc('at'),
-    Query.limit(ACTIVITY_LIMIT),
-  ]);
+  const docs = await listDocuments(COLLECTION, {
+    orderBy: 'at',
+    ascending: false,
+    limit: ACTIVITY_LIMIT,
+  });
 
-  return (response.documents as unknown as RemoteDocument[])
-    .filter((doc) => !doc.deletedAt)
-    .map(toActivity);
+  return docs.filter((doc) => !doc.deletedAt).map(toActivity);
 }
 
 /** Publica um registo (idempotente pelo ID local; registos são imutáveis). */
 export async function pushActivity(entry: ActivityEntry): Promise<void> {
   try {
-    await databases.createDocument(
-      DB,
-      COLLECTION,
-      entry.id,
-      activityData(entry),
-      await buildDocumentPermissions()
-    );
+    await upsertDocument(COLLECTION, entry.id, activityData(entry));
   } catch (error) {
-    if (error instanceof AppwriteException && error.code === 409) return;
+    // 23505 = registo ja publicado (idempotente); outros erros propagam.
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code === '23505') return;
     throw error;
   }
 }

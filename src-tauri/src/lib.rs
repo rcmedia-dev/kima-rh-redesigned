@@ -329,6 +329,12 @@ pub fn run() {
       sql: include_str!("../migrations/0004_payroll_calculation.sql"),
       kind: MigrationKind::Up,
     },
+    Migration {
+      version: 5,
+      description: "add_employee_allowance_bonus",
+      sql: include_str!("../migrations/0005_employee_fields.sql"),
+      kind: MigrationKind::Up,
+    },
   ];
 
   let builder = tauri::Builder::default()

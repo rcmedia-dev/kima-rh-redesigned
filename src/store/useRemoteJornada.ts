@@ -2,15 +2,15 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { toast } from 'sonner';
 import type { DomainSnapshot } from '../lib/db/snapshot';
-import { isOwnOrigin, subscribeToCollection } from '../lib/appwrite/realtime';
-import type { RealtimeCollection } from '../lib/appwrite/realtime';
+import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
+import type { RealtimeCollection } from '../lib/supabase/realtime';
 import {
   loadJornadaSnapshot,
   pushJornadaRecord,
   softDeleteJornada,
   type JornadaCollection,
   type JornadaSnapshot,
-} from '../lib/appwrite/jornadaRepository';
+} from '../lib/supabase/jornadaRepository';
 
 type JornadaKey = keyof JornadaSnapshot;
 type JornadaIndex = Record<JornadaKey, Map<string, string>>;
@@ -32,8 +32,7 @@ const COLLECTION: Record<JornadaKey, JornadaCollection> = {
 };
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() &&
-    import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
 const stableStringify = (value: unknown): string => {
@@ -206,7 +205,7 @@ interface RemoteJornadaOptions {
 }
 
 /**
- * Mantém a jornada do desktop alinhada com a BD Appwrite usada pelo mobile.
+ * Mantém a jornada do desktop alinhada com a BD Supabase usada pelo mobile.
  * O pull aplica apenas alterações remotas, preservando edições locais ainda
  * por enviar; o push envia diferenças locais (incluindo eliminações).
  */

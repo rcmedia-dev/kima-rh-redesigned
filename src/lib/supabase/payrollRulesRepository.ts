@@ -1,18 +1,12 @@
-import { AppwriteException } from 'appwrite';
 import type { PayrollRulesConfig } from '../payroll/types';
 import { getDeviceId } from '../device';
-import { APPWRITE_DATABASE_ID, databases } from './client';
+import { getDocument, upsertDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
-import { buildDocumentPermissions } from './permissions';
 
-const DB = APPWRITE_DATABASE_ID;
 const COLLECTION = 'payroll_rules';
 const DOCUMENT_ID = () => getRemoteTenant();
 
 const nowIso = () => new Date().toISOString();
-
-const isNotFound = (error: unknown) =>
-  error instanceof AppwriteException && error.code === 404;
 
 /** Aceita apenas configurações com a forma esperada. */
 function parseRules(raw: unknown): PayrollRulesConfig | null {
@@ -36,10 +30,9 @@ function parseRules(raw: unknown): PayrollRulesConfig | null {
 /** Carrega as regras salariais partilhadas, ou null se ainda não existirem. */
 export async function loadRemotePayrollRules(): Promise<PayrollRulesConfig | null> {
   try {
-    const doc = await databases.getDocument(DB, COLLECTION, DOCUMENT_ID());
-    return parseRules((doc as unknown as Record<string, unknown>).data);
-  } catch (error) {
-    if (error instanceof AppwriteException && error.code >= 500) throw error;
+    const doc = await getDocument(COLLECTION, DOCUMENT_ID());
+    return doc ? parseRules(doc.data) : null;
+  } catch {
     return null;
   }
 }
@@ -54,12 +47,5 @@ export async function pushPayrollRules(config: PayrollRulesConfig): Promise<void
     originDevice: getDeviceId(),
     deletedAt: null,
   };
-  const permissions = await buildDocumentPermissions();
-
-  try {
-    await databases.updateDocument(DB, COLLECTION, DOCUMENT_ID(), data, permissions);
-  } catch (error) {
-    if (!isNotFound(error)) throw error;
-    await databases.createDocument(DB, COLLECTION, DOCUMENT_ID(), data, permissions);
-  }
+  await upsertDocument(COLLECTION, DOCUMENT_ID(), data);
 }

@@ -21,7 +21,7 @@ import { HrProvider } from './store/hr';
 import { NotificationProvider } from './lib/notifications';
 import { useHashTab } from './lib/router';
 import { clearActiveTenant, migrateSnapshotTenant, setActiveTenant } from './lib/tenant';
-import { setRemoteTenant } from './lib/appwrite/tenantContext';
+import { setRemoteTenant } from './lib/supabase/tenantContext';
 import {
   checkForUpdate,
   installUpdate,
@@ -90,7 +90,7 @@ function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authNotice, setAuthNotice] = useState<string | undefined>(undefined);
 
-  // Recupera a sessão ativa (Appwrite quando configurado, ou local).
+  // Recupera a sessão ativa (Supabase quando configurado, ou local).
   useEffect(() => {
     let cancelled = false;
 

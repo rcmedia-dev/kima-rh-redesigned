@@ -6,8 +6,8 @@ import {
   pushEmployee,
   pushPayrollEntry,
   softDeleteRemote,
-} from '../lib/appwrite/hrRepository';
-import { isOwnOrigin, subscribeToCollection } from '../lib/appwrite/realtime';
+} from '../lib/supabase/hrRepository';
+import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 
 type EmployeeKey = 'employees' | 'payroll';
 
@@ -19,8 +19,7 @@ const COLLECTION: Record<EmployeeKey, 'employees' | 'payroll_entries'> = {
 };
 
 const remoteEnabled = Boolean(
-  import.meta.env.VITE_APPWRITE_ENDPOINT?.trim() &&
-    import.meta.env.VITE_APPWRITE_PROJECT_ID?.trim()
+  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
 );
 
 type EmployeeIndex = Record<EmployeeKey, Map<string, string>>;
@@ -104,7 +103,7 @@ interface RemoteEmployeesOptions {
 }
 
 /**
- * Sincroniza funcionários e folha com o Appwrite.
+ * Sincroniza funcionários e folha com o Supabase.
  *
  * Sem isto, cada dispositivo arrancava apenas com o snapshot local (ou vazio)
  * e os dados criados noutro dispositivo nunca apareciam. O pull é aplicado no
@@ -127,7 +126,7 @@ export function useRemoteEmployees({ ready, snapshot, setSnapshot }: RemoteEmplo
     if (loggedErrorRef.current) return;
     loggedErrorRef.current = true;
     console.warn(
-      '[Kima RH] sincronização de funcionários/folha falhou. Verifique a sessão Appwrite e as permissões da conta na equipa.',
+      '[Kima RH] sincronização de funcionários/folha falhou. Verifique a sessão Supabase e as permissões da conta na equipa.',
       error
     );
   };

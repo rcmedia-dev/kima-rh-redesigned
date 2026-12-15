@@ -36,6 +36,7 @@ import type {
   PayrollRulesVersion,
   PayrollRuleValues,
 } from '../lib/payroll';
+import { maskMoneyInput } from '../lib/money';
 import { useHr } from '../store/hr';
 import './payroll-settings-redesign.css';
 
@@ -50,14 +51,14 @@ interface MetaValues {
 }
 
 interface SimulatorValues {
-  base: number;
-  meal: number;
-  transport: number;
-  overtime: number;
-  absenceHours: number;
-  lateMinutes: number;
-  otherDeductions: number;
-  weeklyHours: number;
+  base: string;
+  meal: string;
+  transport: string;
+  overtime: string;
+  absenceHours: string;
+  lateMinutes: string;
+  otherDeductions: string;
+  weeklyHours: string;
 }
 
 interface OverrideFormValues {
@@ -148,14 +149,14 @@ const OVERRIDE_PARAMS: Record<
 };
 
 const DEFAULT_SIM: SimulatorValues = {
-  base: 300000,
-  meal: 0,
-  transport: 0,
-  overtime: 0,
-  absenceHours: 0,
-  lateMinutes: 0,
-  otherDeductions: 0,
-  weeklyHours: 40,
+  base: '300.000',
+  meal: '',
+  transport: '',
+  overtime: '',
+  absenceHours: '',
+  lateMinutes: '',
+  otherDeductions: '',
+  weeklyHours: '40',
 };
 
 const MONTH_NAMES = [
@@ -177,6 +178,10 @@ const numberValue = (value: string): number => {
   const parsed = Number(value.replace(',', '.'));
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+const maskInt = (value: string): string => maskMoneyInput(value);
+
+const intText = (value: number): string => (value > 0 ? maskMoneyInput(String(value)) : '');
 
 const round2 = (value: number): number =>
   Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -699,23 +704,26 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
   };
 
   const calculate = (rules: PayrollRuleValues, values: SimulatorValues) => {
-    const baseSalary = Math.max(0, values.base);
+    const baseSalary = Math.max(0, numberValue(values.base.replace(/\D/g, '')));
+    const meal = Math.max(0, numberValue(values.meal.replace(/\D/g, '')));
+    const transport = Math.max(0, numberValue(values.transport.replace(/\D/g, '')));
+    const overtime = Math.max(0, numberValue(values.overtime.replace(/\D/g, '')));
+    const lateMinutesTotal = Math.max(0, numberValue(values.lateMinutes.replace(/\D/g, '')));
+    const absenceHours = Math.max(0, numberValue(values.absenceHours.replace(/\D/g, '')));
+    const otherDeductions = Math.max(0, numberValue(values.otherDeductions.replace(/\D/g, '')));
+    const weeklyHours = Math.max(0, numberValue(values.weeklyHours.replace(/\D/g, ''))) || 40;
     const earnings: EarningLine[] = [{ code: 'baseSalary', amount: baseSalary }];
-    if (values.meal > 0) earnings.push({ code: 'mealAllowance', amount: Math.max(0, values.meal) });
-    if (values.transport > 0) {
-      earnings.push({ code: 'transportAllowance', amount: Math.max(0, values.transport) });
-    }
-    if (values.overtime > 0) earnings.push({ code: 'overtime', amount: Math.max(0, values.overtime) });
+    if (meal > 0) earnings.push({ code: 'mealAllowance', amount: meal });
+    if (transport > 0) earnings.push({ code: 'transportAllowance', amount: transport });
+    if (overtime > 0) earnings.push({ code: 'overtime', amount: overtime });
 
     const tolerance = Math.max(0, Math.round(Number(rules.lateness.toleranceMinutes) || 0));
-    const effectiveLateMinutes = Math.max(0, Math.round(values.lateMinutes) - tolerance);
-    const absenceHours = Math.max(0, values.absenceHours);
-    const otherDeductions = Math.max(0, values.otherDeductions);
+    const effectiveLateMinutes = Math.max(0, Math.round(lateMinutesTotal) - tolerance);
 
     const result = simulatePayroll({
       employeeId: 'simulation',
       period: currentPeriod(),
-      weeklyHours: values.weeklyHours,
+      weeklyHours,
       dailyHours: 8,
       earnings,
       lateness: effectiveLateMinutes > 0 ? [{ minutes: effectiveLateMinutes }] : [],
@@ -740,7 +748,7 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
     [latest, baselineRules, sim]
   );
   const exampleTax = useMemo(
-    () => calculate(draft, { ...DEFAULT_SIM, base: 300000 }),
+    () => calculate(draft, { ...DEFAULT_SIM, base: '300.000' }),
     [draft]
   );
 
@@ -1208,7 +1216,7 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                               ...current,
                               inss: {
                                 ...current.inss,
-                                employeeRate: numberValue(event.target.value),
+                                employeeRate: numberValue(event.target.value.replace(/\D/g, '')),
                               },
                             }))
                           }
@@ -1293,19 +1301,15 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                         <input
                           className="input"
                           id="late-tolerance"
-                          type="number"
-                          min="0"
-                          step="1"
-                          value={draft.lateness.toleranceMinutes}
+                          type="text"
+                          inputMode="numeric"
+                          value={intText(draft.lateness.toleranceMinutes)}
                           onChange={(event) =>
                             updateDraft((current) => ({
                               ...current,
                               lateness: {
                                 ...current.lateness,
-                                toleranceMinutes: Math.max(
-                                  0,
-                                  Math.round(numberValue(event.target.value))
-                                ),
+                                toleranceMinutes: Math.max(0, Math.round(numberValue(event.target.value.replace(/\D/g, '')))),
                               },
                             }))
                           }
@@ -1575,15 +1579,15 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                         <input
                           className="input"
                           id="irt-exemption"
-                          type="number"
-                          min="0"
-                          value={draft.irt.exemptionLimit}
+                          type="text"
+                          inputMode="numeric"
+                          value={intText(draft.irt.exemptionLimit)}
                           onChange={(event) =>
                             updateDraft((current) => ({
                               ...current,
                               irt: {
                                 ...current.irt,
-                                exemptionLimit: numberValue(event.target.value),
+                                exemptionLimit: numberValue(event.target.value.replace(/\D/g, '')),
                               },
                             }))
                           }
@@ -1627,9 +1631,9 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                             <td>
                               <input
                                 className="input cell-input num"
-                                type="number"
-                                min="0"
-                                value={bracket.upTo ?? ''}
+                                type="text"
+                                inputMode="numeric"
+                                value={bracket.upTo === null ? '' : intText(bracket.upTo)}
                                 placeholder="Sem limite"
                                 aria-label={`Limite superior do escalão ${index + 1}`}
                                 onChange={(event) =>
@@ -1645,13 +1649,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                             <td>
                               <input
                                 className="input cell-input num"
-                                type="number"
-                                min="0"
-                                value={bracket.lowerLimit}
+                                type="text"
+                                inputMode="numeric"
+                                value={intText(bracket.lowerLimit)}
                                 aria-label={`Limite inferior do escalão ${index + 1}`}
                                 onChange={(event) =>
                                   updateBracket(index, {
-                                    lowerLimit: numberValue(event.target.value),
+                                    lowerLimit: numberValue(event.target.value.replace(/\D/g, '')),
                                   })
                                 }
                               />
@@ -1659,12 +1663,12 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                             <td>
                               <input
                                 className="input cell-input num"
-                                type="number"
-                                min="0"
-                                value={bracket.fixed}
+                                type="text"
+                                inputMode="numeric"
+                                value={intText(bracket.fixed)}
                                 aria-label={`Parcela fixa do escalão ${index + 1}`}
                                 onChange={(event) =>
-                                  updateBracket(index, { fixed: numberValue(event.target.value) })
+                                  updateBracket(index, { fixed: numberValue(event.target.value.replace(/\D/g, '')) })
                                 }
                               />
                             </td>
@@ -1931,14 +1935,14 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                                     <div className="limit-row">
                                       <input
                                         className="input"
-                                        type="number"
-                                        min="0"
-                                        value={limit?.type === 'fixed' ? limit.amount : 0}
+                                        type="text"
+                                        inputMode="numeric"
+                                        value={limit?.type === 'fixed' ? intText(limit.amount) : ''}
                                         aria-label={`Limite fixo de ${component.label}`}
                                         onChange={(event) =>
                                           updateComponentLimit(component.code, {
                                             type: 'fixed',
-                                            amount: numberValue(event.target.value),
+                                            amount: numberValue(event.target.value.replace(/\D/g, '')),
                                             period: 'month',
                                           })
                                         }
@@ -2289,12 +2293,11 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                 <input
                   className="input"
                   id="sim-base"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="numeric"
                   value={sim.base}
                   onChange={(event) =>
-                    setSim((current) => ({ ...current, base: numberValue(event.target.value) }))
+                    setSim((current) => ({ ...current, base: maskInt(event.target.value) }))
                   }
                 />
                 <span className="suffix">Kz</span>
@@ -2308,12 +2311,11 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                 <input
                   className="input"
                   id="sim-meal"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="numeric"
                   value={sim.meal}
                   onChange={(event) =>
-                    setSim((current) => ({ ...current, meal: numberValue(event.target.value) }))
+                    setSim((current) => ({ ...current, meal: maskInt(event.target.value) }))
                   }
                 />
                 <span className="suffix">Kz</span>
@@ -2327,14 +2329,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                 <input
                   className="input"
                   id="sim-transport"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="numeric"
                   value={sim.transport}
                   onChange={(event) =>
                     setSim((current) => ({
                       ...current,
-                      transport: numberValue(event.target.value),
+                      transport: maskInt(event.target.value),
                     }))
                   }
                 />
@@ -2349,14 +2350,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                 <input
                   className="input"
                   id="sim-overtime"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="numeric"
                   value={sim.overtime}
                   onChange={(event) =>
                     setSim((current) => ({
                       ...current,
-                      overtime: numberValue(event.target.value),
+                      overtime: maskInt(event.target.value),
                     }))
                   }
                 />
@@ -2371,14 +2371,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                 <input
                   className="input"
                   id="sim-absence"
-                  type="number"
-                  min="0"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
                   value={sim.absenceHours}
                   onChange={(event) =>
                     setSim((current) => ({
                       ...current,
-                      absenceHours: numberValue(event.target.value),
+                      absenceHours: maskInt(event.target.value),
                     }))
                   }
                 />
@@ -2393,14 +2392,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                 <input
                   className="input"
                   id="sim-late"
-                  type="number"
-                  min="0"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
                   value={sim.lateMinutes}
                   onChange={(event) =>
                     setSim((current) => ({
                       ...current,
-                      lateMinutes: numberValue(event.target.value),
+                      lateMinutes: maskInt(event.target.value),
                     }))
                   }
                 />
@@ -2420,15 +2418,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                     <input
                       className="input"
                       id="sim-weekly"
-                      type="number"
-                      min="1"
-                      max="60"
-                      step="1"
+                      type="text"
+                  inputMode="numeric"
                       value={sim.weeklyHours}
                       onChange={(event) =>
                         setSim((current) => ({
                           ...current,
-                          weeklyHours: numberValue(event.target.value),
+                          weeklyHours: maskInt(event.target.value),
                         }))
                       }
                     />
@@ -2443,14 +2439,13 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                     <input
                       className="input"
                       id="sim-other"
-                      type="number"
-                      min="0"
-                      step="100"
+                      type="text"
+                  inputMode="numeric"
                       value={sim.otherDeductions}
                       onChange={(event) =>
                         setSim((current) => ({
                           ...current,
-                          otherDeductions: numberValue(event.target.value),
+                          otherDeductions: maskInt(event.target.value),
                         }))
                       }
                     />

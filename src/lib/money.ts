@@ -16,3 +16,14 @@ export const parseMoney = (value: string) => {
   const digits = digitsOnly(value);
   return digits === '' ? 0 : Number(digits);
 };
+
+/**
+ * Máscara de digitação: mantém os dígitos, tira os zeros à frente
+ * e mete os pontos de milhar. Campo vazio devolvem string vazia.
+ * Ex.: "0150000" → "150.000"; "" → ""; "0" → "".
+ */
+export const maskMoneyInput = (value: string) => {
+  const digits = digitsOnly(value).replace(/^0+/, '');
+  if (digits === '') return '';
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+};

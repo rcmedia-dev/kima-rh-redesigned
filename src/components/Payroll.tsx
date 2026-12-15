@@ -27,7 +27,7 @@ import {
 import type { Employee, PayrollEntry, PayrollStatus, CompanySettings, AttendanceRecord, Shift, ShiftAssignment } from '../mockData';
 import { exportExcel } from '../lib/excel';
 import { formatPeriod } from '../lib/dates';
-import { formatMoney, parseMoney } from '../lib/money';
+import { formatMoney, maskMoneyInput, parseMoney } from '../lib/money';
 import { mediaSrc } from '../lib/media';
 import { cn } from '../lib/utils';
 import { buildDeductionBreakdown } from '../lib/payroll/entryDetail';
@@ -353,7 +353,7 @@ function PayrollForm({
                   type="text"
                   inputMode="numeric"
                   value={values.salary}
-                  onChange={(event) => update('salary', formatMoney(parseMoney(event.target.value)))}
+                  onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
                   invalid={Boolean(errors.salary)}
                   placeholder="Ex.: 480.000"
                 />
@@ -365,7 +365,7 @@ function PayrollForm({
                   type="text"
                   inputMode="numeric"
                   value={values.allowances}
-                  onChange={(event) => update('allowances', formatMoney(parseMoney(event.target.value)))}
+                  onChange={(event) => update('allowances', maskMoneyInput(event.target.value))}
                   placeholder="Ex.: 50.000"
                 />
               </DsField>
@@ -376,7 +376,7 @@ function PayrollForm({
                   type="text"
                   inputMode="numeric"
                   value={values.overtime}
-                  onChange={(event) => update('overtime', formatMoney(parseMoney(event.target.value)))}
+                  onChange={(event) => update('overtime', maskMoneyInput(event.target.value))}
                   placeholder="Ex.: 12.000"
                 />
               </DsField>
@@ -394,7 +394,7 @@ function PayrollForm({
                   inputMode="numeric"
                   value={values.otherDeduction}
                   onChange={(event) =>
-                    update('otherDeduction', formatMoney(parseMoney(event.target.value)))
+                    update('otherDeduction', maskMoneyInput(event.target.value))
                   }
                   placeholder="Ex.: 20.000"
                 />

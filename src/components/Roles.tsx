@@ -5,6 +5,7 @@ import { Check, Download, Pencil, Plus, Search, Shield, Trash2, Users } from 'lu
 import { ROLE_LEVELS } from '../mockData';
 import type { Role } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
+import { maskMoneyInput } from '../lib/money';
 import { useHr } from '../store/hr';
 import {
   DsBadge,
@@ -151,7 +152,7 @@ function RoleForm({ role, onSubmit, onCancel }: RoleFormProps) {
                   type="text"
                   inputMode="numeric"
                   value={values.salary}
-                  onChange={(event) => update('salary', formatMoney(Number(digitsOnly(event.target.value))))}
+                  onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
                   invalid={Boolean(errors.salary)}
                   placeholder="Ex.: 450.000"
                 />

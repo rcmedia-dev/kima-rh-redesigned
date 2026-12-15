@@ -41,7 +41,7 @@ import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
 import { exportExcel } from '../lib/excel';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { formatDateHuman, formatDateRange, formatDateShort, formatTenure } from '../lib/dates';
-import { formatMoney, parseMoney } from '../lib/money';
+import { formatMoney, maskMoneyInput, parseMoney } from '../lib/money';
 import { cn } from '../lib/utils';
 import { useHr } from '../store/hr';
 import type { EmployeeDraft } from '../store/hr';
@@ -702,7 +702,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                     type="text"
                     inputMode="numeric"
                     value={values.salary}
-                    onChange={(event) => update('salary', formatMoney(parseMoney(event.target.value)))}
+                    onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
                     invalid={Boolean(errors.salary)}
                     placeholder="Ex.: 480.000"
                     className="pr-14"
@@ -726,7 +726,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                     type="text"
                     inputMode="numeric"
                     value={values.allowance}
-                    onChange={(event) => update('allowance', formatMoney(parseMoney(event.target.value)))}
+                    onChange={(event) => update('allowance', maskMoneyInput(event.target.value))}
                     invalid={Boolean(errors.allowance)}
                     placeholder="Ex.: 50.000"
                     className="pr-14"
@@ -748,7 +748,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                     type="text"
                     inputMode="numeric"
                     value={values.bonus}
-                    onChange={(event) => update('bonus', formatMoney(parseMoney(event.target.value)))}
+                    onChange={(event) => update('bonus', maskMoneyInput(event.target.value))}
                     invalid={Boolean(errors.bonus)}
                     placeholder="Ex.: 25.000"
                     className="pr-14"
@@ -781,7 +781,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                         value={item.amount}
                         onChange={(event) => {
                           const next = [...values.extraAllowances];
-                          next[index] = { ...item, amount: formatMoney(parseMoney(event.target.value)) };
+                          next[index] = { ...item, amount: maskMoneyInput(event.target.value) };
                           update('extraAllowances', next);
                         }}
                         invalid={Boolean(errors[`extra-${index}` as keyof FormValues])}

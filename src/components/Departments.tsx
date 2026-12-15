@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { Building2, Check, Download, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import type { Department } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
+import { maskMoneyInput } from '../lib/money';
 import { useHr } from '../store/hr';
 import {
   DsAvatar,
@@ -132,7 +133,7 @@ function DepartmentForm({ department, onSubmit, onCancel }: DepartmentFormProps)
                   type="text"
                   inputMode="numeric"
                   value={values.budget}
-                  onChange={(event) => update('budget', formatMoney(Number(digitsOnly(event.target.value))))}
+                  onChange={(event) => update('budget', maskMoneyInput(event.target.value))}
                   invalid={Boolean(errors.budget)}
                   placeholder="Ex.: 1.200.000"
                 />

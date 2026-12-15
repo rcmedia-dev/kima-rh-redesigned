@@ -6,3 +6,4 @@ export * from './rulesEngine';
 export * from './angolaTaxEngine';
 export * from './payrollCalculationEngine';
 export * from './calculateEntry';
+export * from './normalizePayrollRules';

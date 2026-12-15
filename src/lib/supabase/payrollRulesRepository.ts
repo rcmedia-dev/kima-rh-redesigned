@@ -1,4 +1,5 @@
 import type { PayrollRulesConfig } from '../payroll/types';
+import { normalizePayrollRules } from '../payroll/normalizePayrollRules';
 import { getDeviceId } from '../device';
 import { getDocument, upsertDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
@@ -21,7 +22,7 @@ function parseRules(raw: unknown): PayrollRulesConfig | null {
     // Sem nenhuma versão global o motor não consegue calcular a folha.
     if (value.versions.length === 0) return null;
 
-    return value as unknown as PayrollRulesConfig;
+    return normalizePayrollRules(value as unknown as PayrollRulesConfig);
   } catch {
     return null;
   }

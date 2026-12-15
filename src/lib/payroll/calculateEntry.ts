@@ -14,7 +14,18 @@ export interface CalculateEntryInput {
   employee: Pick<Employee, 'id' | 'name' | 'professionalCategory' | 'weeklyHours' | 'dailyHours'>;
   period: string;
   salary: number;
+  /** Total de subsídios (campo editável da folha). Entra como rubrica genérica. */
   allowances?: number;
+  /**
+   * Detalhe dos subsídios por natureza, quando vem da ficha do funcionário.
+   * Alimentação e transporte têm isenção de IRT até 30.000 Kz/mês cada
+   * (só o excedente entra na base de IRT); sobrepõe-se ao total `allowances`.
+   */
+  allowanceLines?: Array<{
+    code: 'mealAllowance' | 'transportAllowance' | 'other';
+    label?: string;
+    amount: number;
+  }>;
   overtime?: number;
   /** Ajuste avulso. Exigir junto o motivo em `otherDeductionReason`. */
   otherDeductionAmount?: number;
@@ -40,6 +51,44 @@ export interface CalculateEntryResult {
 }
 
 const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/** Normaliza um rotulo de subsidio para comparar sem acentos nem maiusculas. */
+export const normalizeAllowanceLabel = (label: string): string =>
+  label
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+/**
+ * Converte os subsidios nomeados da ficha em linhas de calculo:
+ * alimentacao e transporte usam os codigos proprios (isencao de IRT ate
+ * 30.000 Kz/mes e fora do INSS); os restantes entram como rubrica generica.
+ */
+export function employeeAllowanceLines(
+  employee: Pick<Employee, 'allowance' | 'bonus' | 'extraAllowances'>
+): NonNullable<CalculateEntryInput['allowanceLines']> {
+  const lines: NonNullable<CalculateEntryInput['allowanceLines']> = [];
+  if ((employee.allowance ?? 0) > 0) {
+    lines.push({ code: 'other', label: 'Subsídio', amount: employee.allowance ?? 0 });
+  }
+  if ((employee.bonus ?? 0) > 0) {
+    lines.push({ code: 'other', label: 'Bónus', amount: employee.bonus ?? 0 });
+  }
+  for (const item of employee.extraAllowances ?? []) {
+    const amount = Number.isFinite(item.amount) ? item.amount : 0;
+    const label = item.label?.trim() ?? '';
+    if (amount <= 0 || !label) continue;
+    const normalized = normalizeAllowanceLabel(label);
+    const code = normalized.includes('transporte')
+      ? 'transportAllowance'
+      : normalized.includes('aliment')
+        ? 'mealAllowance'
+        : 'other';
+    lines.push({ code, label, amount });
+  }
+  return lines;
+}
 
 /**
  * Calcula um lançamento a partir do salário base, dos subsídios e das horas
@@ -150,9 +199,16 @@ export function calculateEntry(input: CalculateEntryInput): CalculateEntryResult
 
   const earnings = [
     { code: 'baseSalary', amount: Math.max(0, input.salary) },
-    ...(input.allowances && input.allowances > 0
-      ? [{ code: 'other', amount: input.allowances }]
-      : []),
+    ...((input.allowanceLines && input.allowanceLines.length > 0
+      ? input.allowanceLines.map((line) => ({
+          code: line.code,
+          amount: Math.max(0, line.amount),
+          ...(line.label ? { label: line.label } : {}),
+        }))
+      : input.allowances && input.allowances > 0
+        ? [{ code: 'other', amount: input.allowances }]
+        : []
+    ).filter((line) => line.amount > 0)),
     ...(input.overtime && input.overtime > 0
       ? [{ code: 'overtime', amount: input.overtime }]
       : []),

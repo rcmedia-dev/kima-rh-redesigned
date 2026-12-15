@@ -44,6 +44,7 @@ import { emptySnapshot, readSnapshot, seedSnapshot, writeSnapshot } from '../lib
 import type { DomainSnapshot, SnapshotCompany } from '../lib/db/snapshot';
 import {
   calculateEntry,
+  employeeAllowanceLines,
   calculatePayroll,
   deepClone,
   mergeRuleValues,
@@ -524,6 +525,7 @@ export function HrProvider({
       period,
       salary: base.salary,
       allowances: base.allowances,
+      allowanceLines: employeeAllowanceLines(employee),
       overtime: 0,
       rules: resolved.rules,
       ruleSetId: resolved.globalVersion.id,
@@ -977,6 +979,7 @@ export function HrProvider({
       period: draft.period || CURRENT_PERIOD,
       salary: draft.salary,
       allowances: draft.allowances,
+      allowanceLines: employeeAllowanceLines(employee),
       overtime: draft.overtime,
       rules: resolved.rules,
       ruleSetId: resolved.globalVersion.id,
@@ -1209,7 +1212,7 @@ export function HrProvider({
             ? scheduleHours.weeklyHours
             : employee.weeklyHours,
         dailyHours,
-        earnings: [{ code: 'baseSalary', amount: employee.salary }, ...( (employee.allowance ?? 0) > 0 ? [{ code: 'other', label: 'Subsídio', amount: employee.allowance ?? 0 }] : []), ...( (employee.bonus ?? 0) > 0 ? [{ code: 'bonuses', label: 'Bónus', amount: employee.bonus ?? 0 }] : []), ...(employee.extraAllowances ?? []).filter((item) => item.amount > 0 && item.label.trim()).map((item) => ({ code: 'other' as const, label: item.label.trim(), amount: item.amount }))],
+        earnings: [{ code: 'baseSalary', amount: employee.salary }, ...employeeAllowanceLines(employee).map((line) => ({ code: line.code, ...(line.label ? { label: line.label } : {}), amount: line.amount }))],
         lateness: autoDeductions ? lateness : [],
         absences: autoDeductions ? absences : [],
         rules: resolved.rules,
@@ -1308,6 +1311,7 @@ export function HrProvider({
               period: current.period,
               salary: current.salary,
               allowances: current.allowances,
+              allowanceLines: employeeAllowanceLines(employee),
               overtime: current.overtime,
               rules: resolved.rules,
               ruleSetId: resolved.globalVersion.id,

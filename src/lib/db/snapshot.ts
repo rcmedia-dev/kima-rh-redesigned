@@ -30,6 +30,7 @@ import type {
 } from '../../mockData';
 import { countDays, workingDaysBetween } from '../dates';
 import { createDefaultPayrollRulesConfig } from '../payroll/defaults';
+import { normalizePayrollRules } from '../payroll/normalizePayrollRules';
 import type { PayrollRulesConfig } from '../payroll/types';
 import { getActiveTenant, LEGACY_SNAPSHOT_KEY, snapshotKeyFor } from '../tenant';
 
@@ -197,30 +198,6 @@ const normalizePayrollStatus = (value: unknown): PayrollStatus => {
     default:
       return 'Rascunho';
   }
-};
-
-const normalizePayrollRules = (value: unknown): PayrollRulesConfig => {
-  if (!isRecord(value) || !Array.isArray(value.versions) || !Array.isArray(value.overrides)) {
-    return createDefaultPayrollRulesConfig();
-  }
-  const config = value as unknown as PayrollRulesConfig;
-  // Acrescenta a tabela de 2027 às contas criadas antes dela existir,
-  // sem alterar versões já guardadas (folhas antigas ficam intactas).
-  const has2027 = config.versions.some(
-    (version) => version.effectiveFrom >= '2027-01' && version.id.includes('2027')
-  );
-  if (!has2027) {
-    const defaults = createDefaultPayrollRulesConfig();
-    const version2027 = defaults.versions.find((version) => version.effectiveFrom === '2027-01');
-    if (version2027) {
-      const maxVersion = Math.max(0, ...config.versions.map((v) => Number(v.version) || 0));
-      if (version2027.version <= maxVersion) {
-        version2027.version = maxVersion + 1;
-      }
-      config.versions = [...config.versions, version2027];
-    }
-  }
-  return config;
 };
 
 /**

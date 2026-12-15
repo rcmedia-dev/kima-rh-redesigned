@@ -190,6 +190,7 @@ export function calculateAngolaTaxes(
     rules.rounding
   );
 
+  // Matéria colectável = base de IRT menos o INSS do trabalhador.
   const taxableIncome = maxZero(irtTaxableBase.minus(inssEmployee));
   const irt = calculateIrt(taxableIncome, rules.irt, rules.rounding);
 

@@ -9,6 +9,7 @@ import type {
 import { payrollNet } from '../../mockData';
 import { findShiftForEmployee, primaryShiftForEmployee, shiftHours } from '../shifts';
 import { calculateAngolaTaxes } from './angolaTaxEngine';
+import { employeeAllowanceLines } from './calculateEntry';
 import { computeDailyRate, computeHourlyRate, parseTimeToMinutes } from './payrollCalculationEngine';
 import { resolveRules } from './rulesEngine';
 import type {
@@ -99,6 +100,8 @@ export interface DeductionBreakdownPrecision {
 export interface DeductionBreakdownInput {
   salary: number;
   allowances?: number;
+  /** Linhas da ficha (alimentacao/transporte/outros); sobrepoe o total. */
+  allowanceLines?: Array<{ code: 'mealAllowance' | 'transportAllowance' | 'other'; label?: string; amount: number }>;
   overtime?: number;
   /** Total dos descontos registado no lançamento (INSS, IRT, atrasos e outros). */
   deductions?: number;
@@ -135,6 +138,34 @@ export const formatExactMoney = (value: number): string => {
   return decPart === '00' ? formattedInt : `${formattedInt},${decPart}`;
 };
 
+/**
+ * Divide o total de subsidios pelas rubricas certas. Se o detalhe da ficha
+ * nao bater com o total do lancamento, ajusta a ultima linha generica para
+ * o total fechar; sem detalhe, o total entra como rubrica generica.
+ */
+const splitAllowances = (
+  total: number,
+  lines: DeductionBreakdownInput['allowanceLines']
+): Array<{ code: string; label?: string; amount: number }> => {
+  if (!lines || lines.length === 0) {
+    return total > 0 ? [{ code: 'other', amount: total }] : [];
+  }
+  const mapped = lines
+    .filter((line) => line.amount > 0)
+    .map((line) => ({ code: line.code, ...(line.label ? { label: line.label } : {}), amount: line.amount }));
+  const sum = mapped.reduce((acc, line) => acc + line.amount, 0);
+  const diff = Math.round((total - sum) * 100) / 100;
+  if (diff !== 0) {
+    const generic = [...mapped].reverse().find((line) => line.code === 'other');
+    if (generic) {
+      generic.amount = Math.max(0, Math.round((generic.amount + diff) * 100) / 100);
+    } else if (diff > 0) {
+      mapped.push({ code: 'other', amount: diff });
+    }
+  }
+  return mapped.filter((line) => line.amount > 0);
+};
+
 const formatHoursInline = (hours: number) => {
   const clean = Number.isInteger(hours) ? String(hours) : hours.toFixed(1).replace('.', ',');
   return `${clean} h`;
@@ -158,6 +189,7 @@ const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 
 export function buildDeductionBreakdown({
   salary,
   allowances = 0,
+  allowanceLines,
   overtime = 0,
   deductions = 0,
   absenceDeductions = 0,
@@ -180,7 +212,7 @@ export function buildDeductionBreakdown({
 
   const earnings = [
     { code: 'baseSalary', amount: salarySafe },
-    ...(allowancesSafe > 0 ? [{ code: 'other', amount: allowancesSafe }] : []),
+    ...splitAllowances(allowancesSafe, allowanceLines),
     ...(overtimeSafe > 0 ? [{ code: 'overtime', amount: overtimeSafe }] : []),
   ];
   const taxes = calculateAngolaTaxes(earnings, rules);
@@ -532,6 +564,7 @@ export function buildPayrollEntryDetail({
     ? buildDeductionBreakdown({
         salary: entry.salary,
         allowances: entry.allowances,
+        allowanceLines: employee ? employeeAllowanceLines(employee) : undefined,
         overtime: entry.overtime,
         deductions: calculation ? entry.deductions : entry.deductions,
         absenceDeductions: entry.absenceDeductions,

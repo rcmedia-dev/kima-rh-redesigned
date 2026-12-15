@@ -31,7 +31,7 @@ import { formatMoney, maskMoneyInput, parseMoney } from '../lib/money';
 import { mediaSrc } from '../lib/media';
 import { cn } from '../lib/utils';
 import { buildDeductionBreakdown } from '../lib/payroll/entryDetail';
-import { calculateEntry } from '../lib/payroll/calculateEntry';
+import { calculateEntry, employeeAllowanceLines } from '../lib/payroll/calculateEntry';
 import type { PayrollCalculationResult } from '../lib/payroll/types';
 import { resolveRules } from '../lib/payroll/rulesEngine';
 import {
@@ -194,6 +194,7 @@ function PayrollForm({
       period: values.period,
       salary,
       allowances,
+      allowanceLines: selectedEmployee ? employeeAllowanceLines(selectedEmployee) : undefined,
       overtime,
       otherDeductionAmount,
       otherDeductionReason: values.otherDeductionReason,
@@ -264,6 +265,7 @@ function PayrollForm({
     ? buildDeductionBreakdown({
         salary,
         allowances,
+        allowanceLines: selectedEmployee ? employeeAllowanceLines(selectedEmployee) : undefined,
         overtime,
         deductions,
         absenceDeductions,

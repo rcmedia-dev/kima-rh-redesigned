@@ -30,7 +30,7 @@ export const EARNING_COMPONENTS: EarningComponentDefinition[] = [
       inss: 'subject',
       irt: 'exemptUpTo',
       irtExemptLimit: { type: 'fixed', amount: 30000, period: 'month' },
-      notes: 'Isento de IRT até 30.000 Kz/mês. Sujeito a INSS.',
+      notes: 'Sujeito a INSS. Isento de IRT até 30.000 Kz/mês; só o excedente entra na base de IRT.',
     },
   },
   {
@@ -41,7 +41,7 @@ export const EARNING_COMPONENTS: EarningComponentDefinition[] = [
       inss: 'subject',
       irt: 'exemptUpTo',
       irtExemptLimit: { type: 'fixed', amount: 30000, period: 'month' },
-      notes: 'Isento de IRT até 30.000 Kz/mês. Sujeito a INSS.',
+      notes: 'Sujeito a INSS. Isento de IRT até 30.000 Kz/mês; só o excedente entra na base de IRT.',
     },
   },
   {

@@ -54,6 +54,7 @@ describe('AngolaTaxEngine — IRT 2026', () => {
     expect(result.inssEmployee).toBe(9000);
     expect(result.inssEmployer).toBe(24000);
     expect(result.irtTaxableBase).toBe(300000);
+    // Matéria colectável = base de IRT menos o INSS do trabalhador.
     expect(result.taxableIncome).toBe(291000);
     expect(result.irt).toBe(47630);
     expect(result.irtBracketId).toBe('irt-2026-03');
@@ -103,6 +104,7 @@ describe('AngolaTaxEngine — matriz de componentes', () => {
     expect(result.inssBase).toBe(330000);
     expect(result.irtTaxableBase).toBe(300000);
     expect(component(result, 'transportAllowance').irtExempt).toBe(30000);
+    expect(component(result, 'transportAllowance').inssBase).toBe(30000);
   });
 
   it('subsídio de férias: excluído do INSS, incluído no IRT', () => {

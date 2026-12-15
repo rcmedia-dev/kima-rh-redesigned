@@ -1507,7 +1507,7 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                       <strong className="neg">− {money(exampleTax.inssEmployee)}</strong>
                     </div>
                     <div className="calc-line">
-                      <span>Rendimento colectável</span>
+                      <span>Rendimento colectável (após INSS)</span>
                       <strong>{money(exampleTax.taxableIncome)}</strong>
                     </div>
                     <div className="calc-line">

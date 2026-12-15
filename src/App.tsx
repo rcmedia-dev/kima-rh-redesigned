@@ -38,6 +38,7 @@ import {
   signOut,
   signUp,
 } from './lib/auth';
+import { isRemoteAuth } from './lib/auth';
 import type { AuthSession, ResetPasswordInput, SignUpInput } from './lib/auth';
 
 const TAB_LABELS: Record<string, string> = {
@@ -91,31 +92,65 @@ function App() {
   const [authNotice, setAuthNotice] = useState<string | undefined>(undefined);
 
   // Recupera a sessão ativa (Supabase quando configurado, ou local).
+  // Falha de rede não desloga: a sessão guardada é mantida e a app avisa.
   useEffect(() => {
     let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+
+    const applySession = (session: AuthSession | null) => {
+      if (cancelled) return;
+      if (session) {
+        migrateSnapshotTenant(session.email, session.tenantId);
+        setRemoteTenant(session.tenantId);
+        setActiveTenant(session.tenantId);
+      } else {
+        setRemoteTenant(null);
+        clearActiveTenant();
+      }
+      setUser(session);
+    };
 
     restoreSession()
-      .then((session) => {
+      .then((session) => applySession(session))
+      .catch((error: unknown) => {
         if (cancelled) return;
-        if (session) {
-          migrateSnapshotTenant(session.email, session.tenantId);
-          setRemoteTenant(session.tenantId);
-          setActiveTenant(session.tenantId);
-        } else {
-          setRemoteTenant(null);
-          clearActiveTenant();
-        }
-        setUser(session);
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
+        setUser(null);
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível confirmar a sessão. Verifique a ligação e tente outra vez.'
+        );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
 
+    // Mantém a sessão sincronizada com token renovado, login ou logout
+    // noutra aba/dispositivo (modo Supabase).
+    if (isRemoteAuth()) {
+      void import('./lib/supabase/auth')
+        .then(async ({ onSupabaseAuthChange }) => {
+          if (cancelled) return;
+          unsubscribe = await onSupabaseAuthChange(async (supabaseUser) => {
+            if (cancelled) return;
+            if (!supabaseUser) {
+              applySession(null);
+              return;
+            }
+            try {
+              const { restoreSession: restore } = await import('./lib/auth');
+              void restore().then((session) => applySession(session));
+            } catch {
+              // Falha transitória: mantém a sessão atual.
+            }
+          });
+        })
+        .catch(() => {});
+    }
+
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
   }, []);
 

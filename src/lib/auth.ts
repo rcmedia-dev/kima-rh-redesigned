@@ -302,12 +302,24 @@ function clearLocalSession() {
 /**
  * Restaura a sessão ativa: consulta o Supabase quando configurado,
  * ou lê a sessão guardada localmente.
+ *
+ * Em modo remoto, uma falha de rede/renovação não limpa a sessão: se o
+ * Supabase não confirmar nada, cai para a sessão guardada localmente.
  */
 export async function restoreSession(): Promise<AuthSession | null> {
   if (remoteEnabled) {
-    const { getSessionUser } = await supabaseAuth();
-    const user = await getSessionUser();
-    return user ? await sessionFromSupabaseUser(user) : null;
+    try {
+      const { getSessionUser } = await supabaseAuth();
+      const user = await getSessionUser();
+      if (user) return await sessionFromSupabaseUser(user);
+    } catch {
+      // Sem confirmação do Supabase: usar a sessão guardada, se existir.
+      const local = getLocalSession();
+      if (local) return local;
+      throw new Error('Não foi possível confirmar a sessão. Verifique a ligação e tente outra vez.');
+    }
+    // Sem utilizador confirmado nem guardado: não há sessão.
+    return null;
   }
   return getLocalSession();
 }
@@ -318,8 +330,9 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
     const { loginWithSupabase, describeAuthError } = await supabaseAuth();
     try {
       const user = await loginWithSupabase(email.trim(), password);
-      clearLocalSession();
-      return await sessionFromSupabaseUser(user);
+      const session = await sessionFromSupabaseUser(user);
+      saveLocalSession(session);
+      return session;
     } catch (error) {
       throw new Error(describeAuthError(error));
     }
@@ -397,8 +410,9 @@ export async function signUp({
     const { signUpWithSupabase, describeAuthError } = await supabaseAuth();
     try {
       const user = await signUpWithSupabase(company, password);
-      clearLocalSession();
-      return await sessionFromSupabaseUser(user);
+      const session = await sessionFromSupabaseUser(user);
+      saveLocalSession(session);
+      return session;
     } catch (error) {
       throw new Error(describeAuthError(error));
     }

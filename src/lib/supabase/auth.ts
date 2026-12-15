@@ -27,13 +27,71 @@ const toUser = (u: { id: string; email?: string; user_metadata?: Record<string, 
 /** Utilizador da sessão Supabase ativa, ou null. */
 export async function getSessionUser(): Promise<SupabaseUser | null> {
   if (!SUPABASE_CONFIGURED) return null;
-  try {
-    const supabase = requireSupabase();
-    const { data } = await supabase.auth.getSession();
-    return data.session?.user ? toUser(data.session.user) : null;
-  } catch {
-    return null;
+  const supabase = requireSupabase();
+  // getSession devolve a sessão guardada, mesmo sem rede. Só um erro com
+  // sessão presente indica falha de rede/renovação: tentamos de novo antes
+  // de declarar "sem sessão", para um refresh nunca deslogar por engano.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+          continue;
+        }
+        // Falha persistente: não apagar a sessão guardada.
+        return storedSessionUser();
+      }
+      if (data.session?.user) return toUser(data.session.user);
+      // Sem sessão em memória: pode estar só guardada (refresh/renovação).
+      const stored = storedSessionUser();
+      if (!stored) return null;
+      // Confirma no servidor; em falha de rede mantém o utilizador guardado.
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) return stored;
+      return userData.user ? toUser(userData.user) : stored;
+    } catch {
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
+      return storedSessionUser();
+    }
   }
+  return storedSessionUser();
+}
+
+/** Utilizador guardado no localStorage pelo Supabase (último recurso). */
+function storedSessionUser(): SupabaseUser | null {
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key || !/^sb-.*-auth-token$/.test(key)) continue;
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as { currentSession?: { user?: { id: string; email?: string; user_metadata?: Record<string, unknown> } }; user?: { id: string; email?: string; user_metadata?: Record<string, unknown> } };
+      const user = parsed.currentSession?.user ?? parsed.user;
+      if (user?.id) return toUser(user);
+    }
+  } catch {
+    // Sem acesso ao armazenamento: sem utilizador guardado.
+  }
+  return null;
+}
+
+/**
+ * Ouve mudanças de sessão (login, refresh, expiração, logout noutra aba).
+ * Devolve a função de cancelamento da subscrição.
+ */
+export async function onSupabaseAuthChange(
+  callback: (user: SupabaseUser | null) => void
+): Promise<() => void> {
+  if (!SUPABASE_CONFIGURED) return () => {};
+  const supabase = requireSupabase();
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    callback(session?.user ? toUser(session.user) : null);
+  });
+  return () => data.subscription.unsubscribe();
 }
 
 export async function loginWithSupabase(email: string, password: string): Promise<SupabaseUser> {

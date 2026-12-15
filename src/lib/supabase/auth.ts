@@ -132,13 +132,12 @@ export async function signUpWithSupabase(
   });
   if (error) throw error;
 
-  // Se não houver sessão (confirmação pendente), tenta iniciar com as credenciais.
+  // Sem sessão após o registo: a confirmação por e-mail está ativa.
+  // A conta já foi criada e o e-mail de confirmação já foi enviado.
   if (!data.session) {
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: company.email,
-      password,
-    });
-    if (signInError) throw signInError;
+    throw new Error(
+      'Conta criada, mas falta confirmar o e-mail. Verifique a sua caixa de entrada (e a pasta de spam) e clique no link de confirmação. Depois faça login.'
+    );
   }
 
   await provisionCompany({
@@ -186,6 +185,18 @@ export async function completeRecoveryOTP(
   if (updateError) throw updateError;
 }
 
+/** Reenvia o e-mail de confirmação de conta ainda não confirmada. */
+export async function resendConfirmationEmail(email: string): Promise<void> {
+  assertConfigured();
+  const supabase = requireSupabase();
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim().toLowerCase(),
+    options: { emailRedirectTo: window.location.origin },
+  });
+  if (error) throw error;
+}
+
 export async function logoutSupabase(): Promise<void> {
   if (!SUPABASE_CONFIGURED) return;
   try {
@@ -225,10 +236,17 @@ export function describeAuthError(error: unknown): string {
   const msg = errorMessage(error);
   const lower = msg.toLowerCase();
 
+  // E-mail por confirmar: o Supabase responde 400 "Email not confirmed".
+  if (/email not confirmed/.test(lower))
+    return 'O e-mail ainda não foi confirmado. Verifique a sua caixa de entrada (e a pasta de spam) e clique no link de confirmação. Depois faça login.';
   if (status === 400 && /invalid login|invalid credentials/.test(lower))
     return 'E-mail ou palavra-passe inválidos.';
+  if (status === 400 && /confirm|verification/.test(lower))
+    return 'Confirme o seu e-mail antes de entrar. Verifique a caixa de entrada e a pasta de spam.';
+  if (status === 403 && /confirm/.test(lower))
+    return 'O e-mail ainda não foi confirmado. Verifique a caixa de entrada.';
   if (status === 401) return 'E-mail ou palavra-passe inválidos.';
-  if (status === 403) return 'Acesso recusado. Confirme o seu acesso à equipa.';
+  if (status === 403) return 'Acesso recusado. Confirme o seu e-mail ou o seu acesso à equipa.';
   if (status === 409 || /already registered|already exists|user already/.test(lower))
     return 'Já existe uma conta com este e-mail.';
   if (status === 429 || /rate limit|too many/.test(lower))

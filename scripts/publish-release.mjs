@@ -18,7 +18,6 @@
  */
 import { execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
-import { censor } from 'node:util';
 
 const REPO = 'rcmedia-dev/kima-rh-redesigned';
 const API = 'https://api.github.com';

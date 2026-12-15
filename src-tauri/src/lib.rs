@@ -335,7 +335,12 @@ pub fn run() {
       sql: include_str!("../migrations/0005_employee_fields.sql"),
       kind: MigrationKind::Up,
     },
-  ];
+    Migration {
+      version: 6,
+      description: "add_employee_extra_allowances",
+      sql: include_str!("../migrations/0006_employee_extra_allowances.sql"),
+      kind: MigrationKind::Up,
+    },
 
   let builder = tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())

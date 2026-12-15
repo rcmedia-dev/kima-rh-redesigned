@@ -60,7 +60,26 @@ export interface Employee {
   allowance?: number;
   /** Bónus mensal fixo (AOA) da ficha; entra automaticamente na folha. */
   bonus?: number;
+  /** Subsídios extras com nome livre (ex.: Transporte 150.000). Entram na folha. */
+  extraAllowances?: NamedAmount[];
 }
+
+/** Valor mensal com nome livre, definido na ficha do funcionário. */
+export interface NamedAmount {
+  id: string;
+  label: string;
+  amount: number;
+}
+
+/** Soma dos subsídios extras da ficha (AOA). */
+export const extraAllowancesTotal = (employee: Pick<Employee, 'extraAllowances'>): number =>
+  (employee.extraAllowances ?? []).reduce((sum, item) => sum + (item.amount || 0), 0);
+
+/** Total que a ficha entrega à folha: subsídio + bónus + extras. */
+export const employeeAllowancesTotal = (
+  employee: Pick<Employee, 'allowance' | 'bonus' | 'extraAllowances'>
+): number =>
+  (employee.allowance ?? 0) + (employee.bonus ?? 0) + extraAllowancesTotal(employee);
 
 export const GENDERS = ['Masculino', 'Feminino', 'Outro'] as const;
 export type Gender = (typeof GENDERS)[number];

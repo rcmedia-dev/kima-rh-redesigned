@@ -1,4 +1,4 @@
-import type { Employee, PayrollEntry } from '../../mockData';
+import type { Employee, NamedAmount, PayrollEntry } from '../../mockData';
 import { CURRENT_PERIOD } from '../../mockData';
 import type { PayrollCalculationResult } from '../payroll/types';
 import { newId } from '../id';
@@ -21,6 +21,7 @@ interface EmployeeRow {
   phone: string;
   allowance: number | null;
   bonus: number | null;
+  extra_allowances: string | null;
   department: string;
   role: string;
   salary: number;
@@ -50,6 +51,18 @@ interface PayrollRow {
   calculation_json: string | null;
 }
 
+const parseNamedAmounts = (raw: string | null): NamedAmount[] | undefined => {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as NamedAmount[];
+    if (!Array.isArray(parsed)) return undefined;
+    const items = parsed.filter((item) => item && typeof item.label === 'string' && item.label.trim());
+    return items.length ? items : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const toEmployee = (row: EmployeeRow): Employee => ({
   id: row.id,
   employeeNumber: row.employee_number ?? '',
@@ -59,6 +72,7 @@ const toEmployee = (row: EmployeeRow): Employee => ({
   phone: row.phone,
   allowance: row.allowance ?? undefined,
   bonus: row.bonus ?? undefined,
+  extraAllowances: parseNamedAmounts(row.extra_allowances),
   department: row.department,
   role: row.role,
   salary: row.salary,
@@ -158,8 +172,8 @@ export async function upsertEmployee(employee: Employee, { queue = true }: Write
 
   await db.execute(
     `INSERT INTO employees
-       (id, tenant_id, employee_number, nif, name, email, phone, allowance, bonus, department, role, salary, status, join_date, contract, notes, created_at, updated_at, version)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 1)
+       (id, tenant_id, employee_number, nif, name, email, phone, allowance, bonus, extra_allowances, department, role, salary, status, join_date, contract, notes, created_at, updated_at, version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 1)
      ON CONFLICT (id) DO UPDATE SET
        employee_number = excluded.employee_number,
        nif = excluded.nif,
@@ -168,6 +182,7 @@ export async function upsertEmployee(employee: Employee, { queue = true }: Write
        phone = excluded.phone,
        allowance = excluded.allowance,
        bonus = excluded.bonus,
+       extra_allowances = excluded.extra_allowances,
        department = excluded.department,
        role = excluded.role,
        salary = excluded.salary,
@@ -188,6 +203,7 @@ export async function upsertEmployee(employee: Employee, { queue = true }: Write
       employee.phone,
       employee.allowance ?? null,
       employee.bonus ?? null,
+      employee.extraAllowances?.length ? JSON.stringify(employee.extraAllowances) : null,
       employee.department,
       employee.role,
       employee.salary,

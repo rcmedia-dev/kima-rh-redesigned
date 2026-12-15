@@ -44,6 +44,20 @@ const optionalString = (value: unknown): string | undefined =>
 const optionalNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
+/** Subsídios extras guardados como JSON na ficha. */
+const optionalNamedAmounts = (value: unknown): import('../../mockData').NamedAmount[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const items = value
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => ({
+      id: typeof item.id === 'string' ? item.id : '',
+      label: typeof item.label === 'string' ? item.label : '',
+      amount: typeof item.amount === 'number' && Number.isFinite(item.amount) ? item.amount : 0,
+    }))
+    .filter((item) => item.label.trim());
+  return items.length ? items : undefined;
+};
+
 const optionalDate = (value: unknown): string | undefined => {
   const date = dateOnly(typeof value === 'string' ? value : undefined);
   return date || undefined;
@@ -105,6 +119,7 @@ const toEmployee = (doc: RemoteDocument): Employee => ({
   iban: optionalString(doc.iban),
   allowance: optionalNumber(doc.allowance),
   bonus: optionalNumber(doc.bonus),
+  extraAllowances: optionalNamedAmounts(doc.extraAllowances),
 });
 
 const toPayroll = (doc: RemoteDocument): PayrollEntry => ({
@@ -151,6 +166,7 @@ const employeeData = (employee: Employee) => ({
   salary: employee.salary,
     allowance: employee.allowance ?? null,
     bonus: employee.bonus ?? null,
+    extraAllowances: employee.extraAllowances ?? null,
   status: employee.status,
   joinDate: fullDate(employee.joinDate),
   contract: employee.contract,

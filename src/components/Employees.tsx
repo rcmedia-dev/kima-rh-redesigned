@@ -98,6 +98,7 @@ interface FormValues {
   salary: string;
   allowance: string;
   bonus: string;
+  extraAllowances: { id: string; label: string; amount: string }[];
   emergencyContactRelation: string;
   emergencyContactPhone: string;
   iban: string;
@@ -138,6 +139,11 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   salary: employee ? formatMoney(employee.salary) : '',
   allowance: employee?.allowance ? formatMoney(employee.allowance) : '',
   bonus: employee?.bonus ? formatMoney(employee.bonus) : '',
+  extraAllowances: (employee?.extraAllowances ?? []).map((item) => ({
+    id: item.id,
+    label: item.label,
+    amount: item.amount ? formatMoney(item.amount) : '',
+  })),
   emergencyContactRelation: employee?.emergencyContactRelation ?? '',
   emergencyContactPhone: employee?.emergencyContactPhone ?? '',
   iban: employee?.iban ?? '',
@@ -263,9 +269,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
       next.professionalSituation = 'Selecione a situação profissional.';
     }
     if (!values.joinDate) next.joinDate = 'Indique a data de admissão.';
-    if (values.contract !== 'Efetivo' && !values.contractEndDate) {
-      next.contractEndDate = 'Indique o fim do contrato.';
-    }
     const dailyHours = Number(values.dailyHours.replace(',', '.'));
     if (!Number.isFinite(dailyHours) || dailyHours <= 0 || dailyHours > 24) {
       next.dailyHours = 'Indique entre 1 e 24 horas diárias.';
@@ -277,6 +280,14 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     if (parseMoney(values.salary) <= 0) next.salary = 'Indique o salário base mensal.';
     if (parseMoney(values.allowance) < 0) next.allowance = 'Indique um subsídio válido (0 ou mais).';
     if (parseMoney(values.bonus) < 0) next.bonus = 'Indique um bónus válido (0 ou mais).';
+    values.extraAllowances.forEach((item, index) => {
+      if (item.label.trim() && parseMoney(item.amount) <= 0) {
+        next[`extra-${index}` as keyof FormValues] = 'Indique o valor (maior que 0).';
+      }
+      if (item.amount.trim() && !item.label.trim()) {
+        next[`extra-${index}` as keyof FormValues] = 'Indique o nome (ex.: Transporte).';
+      }
+    });
     if (
       values.emergencyContactPhone.trim() &&
       !/^\d{9,15}$/.test(phoneDigits(values.emergencyContactPhone))
@@ -304,7 +315,11 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     onSubmit(values);
   };
 
-  const salary = parseMoney(values.salary) + parseMoney(values.allowance) + parseMoney(values.bonus);
+  const salary =
+    parseMoney(values.salary) +
+    parseMoney(values.allowance) +
+    parseMoney(values.bonus) +
+    values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0);
 
   return (
     <DsCard>
@@ -621,7 +636,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Fim do contrato" htmlFor="employee-contractEndDate" error={errors.contractEndDate} hint="Obrigatório para contratos e estágios.">
+              <DsField label="Fim do contrato" htmlFor="employee-contractEndDate" error={errors.contractEndDate} hint="Deixe vazio se não houver data de fim.">
                 <DsInput
                   id="employee-contractEndDate"
                   type="date"
@@ -741,6 +756,55 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
                 </div>
               </DsField>
+
+              <div className="md:col-span-2">
+                <p className="mb-1 text-ds-label font-semibold text-ds-ink">Outros subsídios mensais</p>
+                <p className="mb-2 text-ds-xs text-ds-muted">Ex.: Transporte — 150.000 AOA. Todos entram na folha.</p>
+                {values.extraAllowances.map((item, index) => (
+                  <div key={item.id} className="mb-2 flex items-start gap-2">
+                    <DsInput
+                      id={`employee-extra-${index}-label`}
+                      value={item.label}
+                      onChange={(event) => {
+                        const next = [...values.extraAllowances];
+                        next[index] = { ...item, label: event.target.value };
+                        update('extraAllowances', next);
+                      }}
+                      placeholder="Nome (ex.: Transporte)"
+                      invalid={Boolean(errors[`extra-${index}` as keyof FormValues])}
+                    />
+                    <div className="relative w-36 shrink-0">
+                      <DsInput
+                        id={`employee-extra-${index}-amount`}
+                        type="text"
+                        inputMode="numeric"
+                        value={item.amount}
+                        onChange={(event) => {
+                          const next = [...values.extraAllowances];
+                          next[index] = { ...item, amount: formatMoney(parseMoney(event.target.value)) };
+                          update('extraAllowances', next);
+                        }}
+                        invalid={Boolean(errors[`extra-${index}` as keyof FormValues])}
+                        placeholder="150.000"
+                        className="pr-14"
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
+                    </div>
+                    <DsButton variant="ghost" size="sm" type="button" onClick={() => update('extraAllowances', values.extraAllowances.filter((_, i) => i !== index))} aria-label="Remover subsídio">
+                      <Trash2 className="h-4 w-4" />
+                    </DsButton>
+                  </div>
+                ))}
+                {values.extraAllowances.length > 0 && (
+                  <p className="mb-2 text-ds-xs text-ds-muted">
+                    Subtotal dos outros subsídios: {formatMoney(values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0))} AOA
+                  </p>
+                )}
+                <DsButton variant="secondary" size="sm" type="button" onClick={() => update('extraAllowances', [...values.extraAllowances, { id: crypto.randomUUID(), label: '', amount: '' }])}>
+                  <Plus className="h-4 w-4" />
+                  Adicionar subsídio
+                </DsButton>
+              </div>
 
               <div className="flex items-end">
                 <div className="w-full rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-2.5">
@@ -1017,6 +1081,7 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
     { icon: Wallet, label: 'IBAN', value: show(employee.iban) },
     { icon: Wallet, label: 'Subsídio mensal', value: employee.allowance ? `${formatMoney(employee.allowance)} AOA` : show(undefined) },
     { icon: Wallet, label: 'Bónus mensal', value: employee.bonus ? `${formatMoney(employee.bonus)} AOA` : show(undefined) },
+    ...(employee.extraAllowances ?? []).filter((item) => item.amount > 0).map((item) => ({ icon: Wallet, label: item.label, value: `${formatMoney(item.amount)} AOA` })),
   ];
 
   return (
@@ -1506,13 +1571,15 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       professionalCategory: values.professionalCategory.trim() || undefined,
       workCenter: values.workCenter.trim() || undefined,
       professionalSituation: values.professionalSituation || undefined,
-      contractEndDate:
-        values.contract === 'Efetivo' ? undefined : values.contractEndDate || undefined,
+      contractEndDate: values.contractEndDate || undefined,
       dailyHours: Number(values.dailyHours) || undefined,
       weeklyHours: Number(values.weeklyHours) || undefined,
       salary: parseMoney(values.salary),
       allowance: parseMoney(values.allowance) || undefined,
       bonus: parseMoney(values.bonus) || undefined,
+      extraAllowances: values.extraAllowances
+        .filter((item) => item.label.trim() && parseMoney(item.amount) > 0)
+        .map((item) => ({ id: item.id, label: item.label.trim(), amount: parseMoney(item.amount) })),
       emergencyContactRelation: values.emergencyContactRelation.trim() || undefined,
       emergencyContactPhone: values.emergencyContactPhone.trim() || undefined,
       iban: values.iban.trim() || undefined,

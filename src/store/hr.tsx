@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import {
   CURRENT_PERIOD,
+  employeeAllowancesTotal,
   isPayrollEditable,
   nextPayrollStatus,
   shiftDefaults,
@@ -486,6 +487,61 @@ export function HrProvider({
     []
   );
 
+  /**
+   * Cria um lançamento já com os descontos calculados: INSS e IRT pelas
+   * regras em vigor, faltas e atrasos pela Frequência. Usado na admissão,
+   * na importação e em qualquer lançamento criado pelo sistema.
+   */
+  const calculatedDraftFor = (
+    employee: Employee,
+    period: string,
+    status: PayrollEntry['status'],
+    notes: string
+  ): Omit<PayrollEntry, 'id'> => {
+    const base: Omit<PayrollEntry, 'id'> = {
+      employeeId: employee.id,
+      period,
+      employee: employee.name,
+      role: employee.role,
+      department: employee.department,
+      salary: employee.salary,
+      allowances: employeeAllowancesTotal(employee),
+      deductions: 0,
+      overtime: 0,
+      absenceDeductions: 0,
+      status,
+      notes,
+    };
+    const resolved = resolveRules({
+      config: snapshotRef.current.payrollRules,
+      period,
+      category: employee.professionalCategory,
+      employeeId: employee.id,
+    });
+    if (!resolved) return base;
+    const result = calculateEntry({
+      employee,
+      period,
+      salary: base.salary,
+      allowances: base.allowances,
+      overtime: 0,
+      rules: resolved.rules,
+      ruleSetId: resolved.globalVersion.id,
+      ruleVersion: resolved.globalVersion.version,
+      attendance: snapshotRef.current.attendance,
+      shifts: snapshotRef.current.shifts,
+      shiftAssignments: snapshotRef.current.shiftAssignments,
+      attendanceAutoDeductions: snapshotRef.current.settings.attendanceAutoDeductions !== false,
+    });
+    if (!result) return base;
+    return {
+      ...base,
+      deductions: result.deductions,
+      absenceDeductions: result.absenceDeductions,
+      calculation: result.calculation,
+    };
+  };
+
   // ── Funcionários ────────────────────────────────────────────────────────────
   const addEmployee = useCallback((draft: EmployeeDraft): ActionResult => {
     const email = draft.email.trim().toLowerCase();
@@ -511,18 +567,7 @@ export function HrProvider({
 
     const entry: PayrollEntry = {
       id: newId(),
-      employeeId: employee.id,
-      period: CURRENT_PERIOD,
-      employee: employee.name,
-      role: employee.role,
-      department: employee.department,
-      salary: employee.salary,
-      allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0),
-      deductions: 0,
-      overtime: 0,
-      absenceDeductions: 0,
-      status: 'Rascunho',
-      notes: 'Gerado automaticamente na admissão.',
+      ...calculatedDraftFor(employee, CURRENT_PERIOD, 'Rascunho', 'Gerado automaticamente na admissão.'),
     };
 
     setSnapshot((prev) => ({
@@ -619,18 +664,7 @@ export function HrProvider({
 
       const entry: PayrollEntry = {
         id: newId(),
-        employeeId: employee.id,
-        period: CURRENT_PERIOD,
-        employee: employee.name,
-        role: employee.role,
-        department: employee.department,
-        salary: employee.salary,
-        allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0),
-        deductions: 0,
-        overtime: 0,
-        absenceDeductions: 0,
-        status: 'Rascunho',
-        notes: 'Gerado na importação de funcionários.',
+        ...calculatedDraftFor(employee, CURRENT_PERIOD, 'Rascunho', 'Gerado na importação de funcionários.'),
       };
 
       employees.push(employee);
@@ -742,7 +776,7 @@ export function HrProvider({
             department: employee.department,
           };
           return isPayrollEditable(entry.status)
-            ? { ...base, salary: employee.salary, allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0) }
+            ? { ...base, salary: employee.salary, allowances: employeeAllowancesTotal(employee) }
             : base;
         }),
         activity: [
@@ -805,7 +839,7 @@ export function HrProvider({
           role: updated.role,
           department: updated.department,
         };
-        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: (updated.allowance ?? 0) + (updated.bonus ?? 0) } : base;
+        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: employeeAllowancesTotal(updated) } : base;
       });
 
     setSnapshot((prev) => {
@@ -817,7 +851,7 @@ export function HrProvider({
           role: updated.role,
           department: updated.department,
         };
-        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: (updated.allowance ?? 0) + (updated.bonus ?? 0) } : base;
+        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: employeeAllowancesTotal(updated) } : base;
       });
 
       return {
@@ -929,7 +963,6 @@ export function HrProvider({
   // ── Folha de pagamento ──────────────────────────────────────────────────────
   /** Recalcula INSS, IRT, faltas e atrasos pelas regras. Totais digitados à mão são ignorados. */
   const withAutoCalculation = (draft: PayrollDraft): PayrollDraft => {
-    if (draft.calculation) return draft;
     const employee = snapshotRef.current.employees.find((item) => item.id === draft.employeeId);
     if (!employee) return draft;
     const resolved = resolveRules({
@@ -1176,7 +1209,7 @@ export function HrProvider({
             ? scheduleHours.weeklyHours
             : employee.weeklyHours,
         dailyHours,
-        earnings: [{ code: 'baseSalary', amount: employee.salary }, ...( (employee.allowance ?? 0) > 0 ? [{ code: 'other', label: 'Subsídio', amount: employee.allowance ?? 0 }] : []), ...( (employee.bonus ?? 0) > 0 ? [{ code: 'bonuses', label: 'Bónus', amount: employee.bonus ?? 0 }] : [])],
+        earnings: [{ code: 'baseSalary', amount: employee.salary }, ...( (employee.allowance ?? 0) > 0 ? [{ code: 'other', label: 'Subsídio', amount: employee.allowance ?? 0 }] : []), ...( (employee.bonus ?? 0) > 0 ? [{ code: 'bonuses', label: 'Bónus', amount: employee.bonus ?? 0 }] : []), ...(employee.extraAllowances ?? []).filter((item) => item.amount > 0 && item.label.trim()).map((item) => ({ code: 'other' as const, label: item.label.trim(), amount: item.amount }))],
         lateness: autoDeductions ? lateness : [],
         absences: autoDeductions ? absences : [],
         rules: resolved.rules,
@@ -1202,7 +1235,7 @@ export function HrProvider({
         role: employee.role,
         department: employee.department,
         salary: employee.salary,
-        allowances: (employee.allowance ?? 0) + (employee.bonus ?? 0),
+        allowances: employeeAllowancesTotal(employee),
         deductions:
           calculation.inssEmployee +
           calculation.irt +
@@ -1254,8 +1287,49 @@ export function HrProvider({
     }
 
     const now = new Date().toISOString();
+    // Ao aprovar/pagar, garante o cálculo guardado (INSS, IRT, faltas) para
+    // o recibo mostrar o detalhe mesmo em lançamentos antigos.
+    const recalculated: PayrollEntry =
+      (status === 'Aprovado' || status === 'Pago') && !current.calculation
+        ? (() => {
+            const employee = snapshotRef.current.employees.find(
+              (item) => item.id === current.employeeId
+            );
+            if (!employee) return current;
+            const resolved = resolveRules({
+              config: snapshotRef.current.payrollRules,
+              period: current.period,
+              category: employee.professionalCategory,
+              employeeId: employee.id,
+            });
+            if (!resolved) return current;
+            const result = calculateEntry({
+              employee,
+              period: current.period,
+              salary: current.salary,
+              allowances: current.allowances,
+              overtime: current.overtime,
+              rules: resolved.rules,
+              ruleSetId: resolved.globalVersion.id,
+              ruleVersion: resolved.globalVersion.version,
+              attendance: snapshotRef.current.attendance,
+              shifts: snapshotRef.current.shifts,
+              shiftAssignments: snapshotRef.current.shiftAssignments,
+              attendanceAutoDeductions:
+                snapshotRef.current.settings.attendanceAutoDeductions !== false,
+            });
+            if (!result) return current;
+            return {
+              ...current,
+              deductions: result.deductions,
+              absenceDeductions: result.absenceDeductions,
+              calculation: result.calculation,
+            };
+          })()
+        : current;
+
     const updated: PayrollEntry = {
-      ...current,
+      ...recalculated,
       status,
       approvedAt: status === 'Aprovado' ? now : current.approvedAt,
       paidAt: status === 'Pago' || status === 'Fechado' ? current.paidAt ?? now : undefined,

@@ -174,9 +174,108 @@ export function createDefaultPayrollRulesVersion(
   };
 }
 
+
+/**
+ * Nova tabela de IRT (IRPS) em vigor a partir de 1 de janeiro de 2027.
+ *
+ * A tabela publicada usa "Parcela a Abater" (PA): `IRT = RC × T − PA`.
+ * O motor usa a fórmula `IRT = PF + (RC − LE) × T`, por isso cada parcela
+ * fixa foi convertida com `PF = T × LE − PA`. A conversão é contínua:
+ * no limite de cada escalão, o imposto coincide com o do escalão anterior.
+ *
+ * Ex.: escalão 2: PF = 10% × 150.000 − 15.000 = 0.
+ *      escalão 3: PF = 15% × 500.000 − 40.000 = 35.000.
+ */
+export const ANGOLA_IRT_2027_VERSION = 'IRPS — em vigor a partir de 1 de janeiro de 2027';
+
+export const ANGOLA_IRT_2027_BRACKETS: IrtBracket[] = [
+  {
+    id: 'irt-2027-01',
+    label: 'Até 150.000 Kz',
+    upTo: 150000,
+    lowerLimit: 0,
+    fixed: 0,
+    rate: 0,
+  },
+  {
+    id: 'irt-2027-02',
+    label: '150.001 – 500.000 Kz',
+    upTo: 500000,
+    lowerLimit: 150000,
+    fixed: 0,
+    rate: 10,
+  },
+  {
+    id: 'irt-2027-03',
+    label: '500.001 – 1.000.000 Kz',
+    upTo: 1000000,
+    lowerLimit: 500000,
+    fixed: 35000,
+    rate: 15,
+  },
+  {
+    id: 'irt-2027-04',
+    label: '1.000.001 – 2.000.000 Kz',
+    upTo: 2000000,
+    lowerLimit: 1000000,
+    fixed: 110000,
+    rate: 20,
+  },
+  {
+    id: 'irt-2027-05',
+    label: '2.000.001 – 5.000.000 Kz',
+    upTo: 5000000,
+    lowerLimit: 2000000,
+    fixed: 310000,
+    rate: 25,
+  },
+  {
+    id: 'irt-2027-06',
+    label: 'Acima de 5.000.000 Kz',
+    upTo: null,
+    lowerLimit: 5000000,
+    fixed: 1060000,
+    rate: 30,
+  },
+];
+
+export const ANGOLA_IRT_2027_RULE: IrtRule = {
+  group: 'A',
+  exemptionLimit: 150000,
+  tableVersion: ANGOLA_IRT_2027_VERSION,
+  brackets: ANGOLA_IRT_2027_BRACKETS.map((bracket) => ({ ...bracket })),
+};
+
+/** Regras completas com a tabela de 2027 (mesmo INSS, atrasos e faltas). */
+export function createPayrollRules2027(): PayrollRuleValues {
+  return {
+    ...createDefaultPayrollRules(),
+    irt: {
+      ...ANGOLA_IRT_2027_RULE,
+      brackets: ANGOLA_IRT_2027_RULE.brackets.map((bracket) => ({ ...bracket })),
+    },
+  };
+}
+
+export function createPayrollRulesVersion2027(
+  createdBy = 'Sistema'
+): PayrollRulesVersion {
+  return {
+    id: 'payroll-rules-2027-v1',
+    version: 2,
+    name: 'IRPS 2027 — em vigor a partir de janeiro de 2027',
+    effectiveFrom: '2027-01',
+    active: true,
+    rules: createPayrollRules2027(),
+    createdAt: '2027-01-01T00:00:00.000Z',
+    createdBy,
+    justification: 'Nova tabela de escalões do IRPS, em vigor a partir de 1 de janeiro de 2027.',
+  };
+}
+
 export function createDefaultPayrollRulesConfig(): PayrollRulesConfig {
   return {
-    versions: [createDefaultPayrollRulesVersion()],
+    versions: [createDefaultPayrollRulesVersion(), createPayrollRulesVersion2027()],
     overrides: [],
   };
 }

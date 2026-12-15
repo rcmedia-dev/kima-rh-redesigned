@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { parseCsv, readImportFile, repairEmptyInlineStrings } from '../importFile';
+import {
+  parseCsv,
+  parseImportText,
+  readImportFile,
+  repairEmptyInlineStrings,
+} from '../importFile';
+
+/** Bytes como o Excel em Windows grava um CSV «ANSI» (Windows-1252). */
+const ansi = (text: string) =>
+  Uint8Array.from([...text].map((char) => char.charCodeAt(0)));
 
 const toBuffer = (bytes: Uint8Array): ArrayBuffer =>
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -67,6 +76,32 @@ describe('readImportFile', () => {
 
     expect(sheet.headers).toEqual(['Nome', 'E-mail']);
     expect(sheet.rows[0].values[0]).toBe('Ana');
+  });
+
+  it('lê CSV «ANSI» do Excel sem estragar acentos', async () => {
+    const file = new File(
+      [ansi('Nome;E-mail\nJoão;joao@empresa.com\n')],
+      'folha-ansi.csv'
+    );
+    const sheet = await readImportFile(file);
+
+    expect(sheet.rows[0].values[0]).toBe('João');
+  });
+
+  it('aceita células coladas do Excel separadas por tabulação', () => {
+    const sheet = parseImportText(
+      'Nome completo\tE-mail\nAna Manuel\tana@empresa.com\n'
+    );
+
+    expect(sheet.headers).toEqual(['Nome completo', 'E-mail']);
+    expect(sheet.rows[0].values).toEqual(['Ana Manuel', 'ana@empresa.com']);
+    expect(sheet.sheetName).toBe('Células coladas');
+  });
+
+  it('orienta a conversão de um .xls antigo', async () => {
+    const file = new File(['qualquer'], 'antigo.xls');
+
+    await expect(readImportFile(file)).rejects.toThrow(/Guardar como/);
   });
 
   it('explica que um .xlsx renomeado não é válido', async () => {

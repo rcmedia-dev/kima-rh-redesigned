@@ -7,9 +7,9 @@
  * `.xls` (formato antigo) não é suportado; pedimos ao utilizador que converta.
  */
 
-import readXlsxFile from 'read-excel-file';
+import readXlsxFile, { readSheetNames } from 'read-excel-file';
 import { zipSync, strFromU8, strToU8, unzipSync } from 'fflate';
-import { findHeaderRow, type ParsedSheet } from './importRows';
+import { findHeaderRow, headerMatchScore, type ParsedSheet } from './importRows';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 5000;
@@ -93,6 +93,28 @@ export function parseCsv(text: string): string[][] {
     .filter((cells) => cells.some((value) => value.trim() !== ''));
 }
 
+/**
+ * Decodifica texto de ficheiro.
+ *
+ * O Excel em Windows exporta CSV em ANSI (Windows-1252) sempre que o utilizador
+ * usa «CSV (separado por vírgulas)»; ler isso como UTF-8 transformava "João" em
+ * "JoÃ£o" e estragava também os cabeçalhos usados no mapeamento. Tentamos UTF-8
+ * estrito e só caímos para Windows-1252 quando o ficheiro não é UTF-8 válido.
+ */
+export function decodeTextFile(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder('windows-1252').decode(bytes);
+    } catch {
+      return new TextDecoder().decode(bytes);
+    }
+  }
+}
+
 const dateToIso = (date: Date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -169,18 +191,24 @@ export function repairEmptyInlineStrings(buffer: ArrayBuffer): ArrayBuffer | nul
   ) as ArrayBuffer;
 }
 
-async function parseSpreadsheet(file: File): Promise<string[][]> {
+interface ParsedGrid {
+  grid: string[][];
+  sheetName?: string;
+}
+
+async function parseSpreadsheet(file: File): Promise<ParsedGrid> {
   const name = file.name.toLowerCase();
   const extension = name.slice(name.lastIndexOf('.'));
 
   if (extension === '.xls' || extension === '.xlsm') {
     throw new ImportFileError(
-      'O formato .xls não é suportado. Abra o ficheiro no Excel e guarde como .xlsx ou .csv.'
+      'O formato .xls (Excel 97-2003) já não é suportado. No Excel, use «Ficheiro» → «Guardar como» → «Pasta de trabalho do Excel (.xlsx)» e volte a importar.'
     );
   }
 
   if (extension === '.csv' || extension === '.txt' || file.type.includes('text')) {
-    return parseCsv(await file.text());
+    const text = decodeTextFile(await readFileBytes(file));
+    return { grid: parseCsv(text) };
   }
 
   if (extension !== '.xlsx') {
@@ -218,25 +246,53 @@ async function parseSpreadsheet(file: File): Promise<string[][]> {
     );
   }
 
+  /** Lê uma folha e, se o leitor falhar, tenta reparar células inline vazias. */
+  const readSheet = async (sheet?: string): Promise<string[][]> => {
+    const options = sheet ? { sheet } : undefined;
+    try {
+      const rows = await readXlsxFile(buffer, options);
+      return rows.map((row) => row.map(cellToString));
+    } catch (error) {
+      const repaired = repairEmptyInlineStrings(buffer);
+      if (!repaired) throw error;
+      const rows = await readXlsxFile(repaired, options);
+      return rows.map((row) => row.map(cellToString));
+    }
+  };
+
+  // Um livro do RH tem muitas vezes capa, resumo ou histórico antes da aba com
+  // os colaboradores. Escolhemos a aba com mais cabeçalhos reconhecidos em vez
+  // de assumir a primeira.
+  let sheetNames: string[] = [];
   try {
-    const rows = await readXlsxFile(buffer);
-    return rows.map((row) => row.map(cellToString));
-  } catch (error) {
-    // Antes de desistir, reparamos as células de texto vazio e tentamos de novo.
-    const repaired = repairEmptyInlineStrings(buffer);
-    if (repaired) {
+    sheetNames = await readSheetNames(buffer);
+  } catch {
+    sheetNames = [];
+  }
+
+  if (sheetNames.length > 1) {
+    let best: { grid: string[][]; sheetName: string; score: number; rows: number } | null = null;
+
+    for (const sheetName of sheetNames) {
       try {
-        const rows = await readXlsxFile(repaired);
-        return rows.map((row) => row.map(cellToString));
-      } catch (retryError) {
-        throw new ImportFileError(
-          `Não foi possível interpretar o .xlsx. Confirme que não está protegido por palavra-passe ou corrompido. (${shortDetail(
-            retryError
-          )})`
-        );
+        const grid = await readSheet(sheetName);
+        const score = headerMatchScore(grid);
+        if (!best || score > best.score || (score === best.score && grid.length > best.rows)) {
+          best = { grid, sheetName, score, rows: grid.length };
+        }
+      } catch {
+        // Folha protegida ou com formato inesperado: tenta as restantes.
       }
     }
 
+    // Só escolhe outra aba quando há indício claro; sem isso, mantém a primeira.
+    if (best && best.score >= 2) return { grid: best.grid, sheetName: best.sheetName };
+  }
+
+  try {
+    const grid = await readSheet();
+    return { grid, sheetName: sheetNames[0] };
+  } catch (error) {
     throw new ImportFileError(
       `Não foi possível interpretar o .xlsx. Confirme que não está protegido por palavra-passe ou corrompido. (${shortDetail(
         error
@@ -245,27 +301,8 @@ async function parseSpreadsheet(file: File): Promise<string[][]> {
   }
 }
 
-/**
- * Lê o ficheiro, encontra a linha de cabeçalho e devolve as linhas de dados
- * com o número de linha original (para mensagens de erro).
- */
-export async function readImportFile(file: File): Promise<ParsedSheet> {
-  if (file.size > MAX_FILE_BYTES) {
-    throw new ImportFileError('O ficheiro é demasiado grande (máximo 10 MB).');
-  }
-
-  let grid: string[][];
-  try {
-    grid = await parseSpreadsheet(file);
-  } catch (error) {
-    if (isImportFileError(error)) throw error;
-    throw new ImportFileError(
-      `Não foi possível ler o ficheiro. Confirme que é um .xlsx ou .csv válido. (${shortDetail(
-        error
-      )})`
-    );
-  }
-
+/** Índice original de cada linha e deteção do cabeçalho, comum a ficheiro e colagem. */
+function toParsedSheet(grid: string[][], sheetName?: string): ParsedSheet {
   // Guardamos o índice original de cada linha para que as mensagens de erro
   // apontem para a linha certa da folha, mesmo com linhas vazias pelo meio.
   const indexed = grid
@@ -287,5 +324,36 @@ export async function readImportFile(file: File): Promise<ParsedSheet> {
       line: entry.index + 1,
       values: entry.values,
     })),
+    sheetName,
   };
+}
+
+/** Converte texto colado do Excel (ou um CSV) em folha pronta a mapear. */
+export function parseImportText(text: string): ParsedSheet {
+  if (!text.trim()) throw new ImportFileError('Cole primeiro as células do Excel.');
+  return toParsedSheet(parseCsv(text), 'Células coladas');
+}
+
+/**
+ * Lê o ficheiro, encontra a linha de cabeçalho e devolve as linhas de dados
+ * com o número de linha original (para mensagens de erro).
+ */
+export async function readImportFile(file: File): Promise<ParsedSheet> {
+  if (file.size > MAX_FILE_BYTES) {
+    throw new ImportFileError('O ficheiro é demasiado grande (máximo 10 MB).');
+  }
+
+  let parsed: ParsedGrid;
+  try {
+    parsed = await parseSpreadsheet(file);
+  } catch (error) {
+    if (isImportFileError(error)) throw error;
+    throw new ImportFileError(
+      `Não foi possível ler o ficheiro. Confirme que é um .xlsx ou .csv válido. (${shortDetail(
+        error
+      )})`
+    );
+  }
+
+  return toParsedSheet(parsed.grid, parsed.sheetName);
 }

@@ -127,17 +127,12 @@ function App() {
       checkForUpdate()
         .then((info) => {
           if (!info) return;
-          toast(`Versão ${info.version} disponível`, {
-            description:
-              'Instale para obter as melhorias mais recentes. A aplicação vai reiniciar no fim.',
-            duration: 20000,
-            action: {
-              label: 'Instalar',
-              onClick: () => {
-                void installUpdateFromToast(info.version);
-              },
-            },
+          // Atualização automática: instala e reinicia sem exigir clique.
+          toast(`A atualizar para a versão ${info.version}…`, {
+            description: 'A aplicação vai reiniciar no fim.',
+            duration: 10000,
           });
+          void installUpdateFromToast(info.version);
         })
         .catch(() => {
           // Falhas de rede na verificação automática não interrompem o utilizador.

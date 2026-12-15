@@ -16,7 +16,7 @@ interface ExportExcelOptions<T> {
   columns: ExcelColumn<T>[];
 }
 
-async function saveBlob(filename: string, blob: Blob): Promise<boolean> {
+export async function saveBlob(filename: string, blob: Blob): Promise<boolean> {
   if (isDesktop()) {
     const [{ save }, { invoke }] = await Promise.all([
       import('@tauri-apps/plugin-dialog'),

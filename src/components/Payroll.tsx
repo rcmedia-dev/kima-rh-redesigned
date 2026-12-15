@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Landmark,
   Lock,
   Pencil,
   Plus,
+  Receipt,
   Search,
   Settings2,
   Trash2,
@@ -22,15 +24,23 @@ import {
   nextPayrollStatus,
   payrollNet,
 } from '../mockData';
-import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
+import type { Employee, PayrollEntry, PayrollStatus, CompanySettings, AttendanceRecord, Shift, ShiftAssignment } from '../mockData';
 import { exportExcel } from '../lib/excel';
 import { formatPeriod } from '../lib/dates';
 import { formatMoney, parseMoney } from '../lib/money';
 import { mediaSrc } from '../lib/media';
 import { cn } from '../lib/utils';
 import { buildDeductionBreakdown } from '../lib/payroll/entryDetail';
-import { computeHourlyRate } from '../lib/payroll/payrollCalculationEngine';
+import { calculateEntry } from '../lib/payroll/calculateEntry';
+import type { PayrollCalculationResult } from '../lib/payroll/types';
 import { resolveRules } from '../lib/payroll/rulesEngine';
+import {
+    bankAmountOf,
+  exportBankPayrollExcel,
+  openBankLetter,
+  openPayrollReceipt,
+  type BankLetterRow,
+} from '../lib/payroll/documents';
 import type { PayrollRulesConfig } from '../lib/payroll/types';
 import { useHr } from '../store/hr';
 import type { PayrollDraft } from '../store/hr';
@@ -74,13 +84,23 @@ interface FormValues {
   period: string;
   salary: string;
   allowances: string;
-  deductions: string;
+  /** Ajuste avulso, com motivo. INSS, IRT, faltas e atrasos são automáticos. */
+  otherDeduction: string;
+  otherDeductionReason: string;
   overtime: string;
-  absenceDeductions: string;
   notes: string;
 }
 
-type FormErrors = Partial<Record<'employee' | 'period' | 'salary', string>>;
+/** Valores automáticos que o formulário mostra e envia no lugar dos campos manuais. */
+interface AutoDeductions {
+  deductions: number;
+  absenceDeductions: number;
+  calculation?: PayrollCalculationResult;
+  absenceCount: number;
+  lateCount: number;
+}
+
+type FormErrors = Partial<Record<'employee' | 'period' | 'salary' | 'otherDeduction' | 'otherDeductionReason', string>>;
 
 const toFormValues = (entry: PayrollEntry | null, defaultPeriod: string): FormValues => ({
   employeeId: entry?.employeeId ?? '',
@@ -88,9 +108,9 @@ const toFormValues = (entry: PayrollEntry | null, defaultPeriod: string): FormVa
   period: entry?.period ?? defaultPeriod,
   salary: entry ? formatMoney(entry.salary) : '',
   allowances: entry ? formatMoney(entry.allowances) : '',
-  deductions: entry ? formatMoney(entry.deductions) : '',
+  otherDeduction: entry?.calculation ? formatMoney(entry.calculation.otherDeductions) : '',
+  otherDeductionReason: '',
   overtime: entry ? formatMoney(entry.overtime) : '',
-  absenceDeductions: entry ? formatMoney(entry.absenceDeductions) : '',
   notes: entry?.notes ?? '',
 });
 
@@ -99,7 +119,11 @@ interface PayrollFormProps {
   employees: Employee[];
   defaultPeriod: string;
   payrollRules: PayrollRulesConfig;
-  onSubmit: (values: FormValues) => void;
+  attendance: AttendanceRecord[];
+  shifts: Shift[];
+  shiftAssignments: ShiftAssignment[];
+  settings: CompanySettings;
+  onSubmit: (values: FormValues, auto: AutoDeductions) => void;
   onCancel: () => void;
 }
 
@@ -108,6 +132,10 @@ function PayrollForm({
   employees,
   defaultPeriod,
   payrollRules,
+  attendance,
+  shifts,
+  shiftAssignments,
+  settings,
   onSubmit,
   onCancel,
 }: PayrollFormProps) {
@@ -137,9 +165,76 @@ function PayrollForm({
     if (!values.employeeId) next.employee = 'Selecione um colaborador.';
     if (!values.period) next.period = 'Indique o período da folha.';
     if (parseMoney(values.salary) <= 0) next.salary = 'Indique um salário base válido.';
+    if (parseMoney(values.otherDeduction) > 0 && !values.otherDeductionReason.trim()) {
+      next.otherDeductionReason = 'Escreva o motivo do ajuste avulso.';
+    }
 
     return next;
   };
+
+  const salary = parseMoney(values.salary);
+  const allowances = parseMoney(values.allowances);
+  const overtime = parseMoney(values.overtime);
+  const otherDeductionAmount = parseMoney(values.otherDeduction);
+
+  const resolved = resolveRules({
+    config: payrollRules,
+    period: values.period,
+    category: selectedEmployee?.professionalCategory,
+    employeeId: values.employeeId,
+  });
+
+  // Descontos automáticos: INSS e IRT pelas regras; faltas e atrasos pela Frequência.
+  const auto = useMemo<AutoDeductions>(() => {
+    if (!selectedEmployee || !resolved) {
+      return { deductions: 0, absenceDeductions: 0, absenceCount: 0, lateCount: 0 };
+    }
+    const result = calculateEntry({
+      employee: selectedEmployee,
+      period: values.period,
+      salary,
+      allowances,
+      overtime,
+      otherDeductionAmount,
+      otherDeductionReason: values.otherDeductionReason,
+      rules: resolved.rules,
+      ruleSetId: resolved.globalVersion.id,
+      ruleVersion: resolved.globalVersion.version,
+      attendance,
+      shifts,
+      shiftAssignments,
+      attendanceAutoDeductions: settings.attendanceAutoDeductions !== false,
+    });
+    if (!result) {
+      return { deductions: 0, absenceDeductions: 0, absenceCount: 0, lateCount: 0 };
+    }
+    return {
+      deductions: result.deductions,
+      absenceDeductions: result.absenceDeductions,
+      calculation: result.calculation,
+      absenceCount: result.absenceCount,
+      lateCount: result.lateCount,
+    };
+  }, [
+    selectedEmployee,
+    resolved,
+    values.period,
+    values.otherDeductionReason,
+    salary,
+    allowances,
+    overtime,
+    otherDeductionAmount,
+    attendance,
+    shifts,
+    shiftAssignments,
+    settings.attendanceAutoDeductions,
+  ]);
+
+  const deductions = auto.deductions;
+  const absenceDeductions = auto.absenceDeductions;
+  const net = auto.calculation
+    ? auto.calculation.net
+    : Math.max(salary + allowances + overtime - deductions - absenceDeductions, 0);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -152,22 +247,9 @@ function PayrollForm({
       return;
     }
 
-    onSubmit(values);
+    onSubmit(values, auto);
   };
 
-  const salary = parseMoney(values.salary);
-  const allowances = parseMoney(values.allowances);
-  const deductions = parseMoney(values.deductions);
-  const overtime = parseMoney(values.overtime);
-  const absenceDeductions = parseMoney(values.absenceDeductions);
-  const net = Math.max(salary + allowances + overtime - deductions - absenceDeductions, 0);
-
-  const resolved = resolveRules({
-    config: payrollRules,
-    period: values.period,
-    category: selectedEmployee?.professionalCategory,
-    employeeId: values.employeeId,
-  });
   const weeklyHours =
     selectedEmployee?.weeklyHours && selectedEmployee.weeklyHours > 0
       ? selectedEmployee.weeklyHours
@@ -176,14 +258,8 @@ function PayrollForm({
     selectedEmployee?.dailyHours && selectedEmployee.dailyHours > 0
       ? selectedEmployee.dailyHours
       : 8;
-  const hourlyRate = computeHourlyRate(salary, weeklyHours).toNumber();
-  const absenceHours =
-    entry?.calculation?.absenceHours && entry.calculation.absenceHours > 0
-      ? entry.calculation.absenceHours
-      : hourlyRate > 0
-        ? absenceDeductions / hourlyRate
-        : 0;
-  const absenceDays = dailyHours > 0 ? Math.round(absenceHours / dailyHours) : 0;
+  const absenceHours = auto.calculation?.absenceHours ?? 0;
+  const absenceDays = auto.absenceCount;
   const deductionBreakdown = resolved
     ? buildDeductionBreakdown({
         salary,
@@ -196,6 +272,21 @@ function PayrollForm({
         dailyHours,
         absenceHours,
         absenceDays,
+        lateMinutes: auto.calculation?.lateMinutes ?? 0,
+        precision: auto.calculation
+          ? {
+              inssEmployee: auto.calculation.inssEmployee,
+              inssEmployer: auto.calculation.inssEmployer,
+              inssBase: auto.calculation.inssBase,
+              irt: auto.calculation.irt,
+              irtTaxableBase: auto.calculation.irtTaxableBase,
+              taxableIncome: auto.calculation.taxableIncome,
+              irtExemptTotal: auto.calculation.irtExemptTotal,
+              irtBracketLabel: auto.calculation.irtBracketLabel,
+              absenceDeductions: auto.calculation.absenceDeductions,
+              lateDeductions: auto.calculation.lateDeductions,
+            }
+          : undefined,
       })
     : null;
 
@@ -290,32 +381,38 @@ function PayrollForm({
                 />
               </DsField>
 
-              <DsField label="Descontos" htmlFor="payroll-deductions" optional hint="INSS, imposto e outros descontos.">
+              <DsField
+                label="Ajuste avulso (opcional)"
+                htmlFor="payroll-otherDeduction"
+                optional
+                error={errors.otherDeduction}
+                hint="Só para um desconto extra neste mês (ex.: adiantamento). INSS, IRT, faltas e atrasos são automáticos."
+              >
                 <DsInput
-                  id="payroll-deductions"
+                  id="payroll-otherDeduction"
                   type="text"
                   inputMode="numeric"
-                  value={values.deductions}
-                  onChange={(event) => update('deductions', formatMoney(parseMoney(event.target.value)))}
-                  placeholder="Ex.: 38.400"
+                  value={values.otherDeduction}
+                  onChange={(event) =>
+                    update('otherDeduction', formatMoney(parseMoney(event.target.value)))
+                  }
+                  placeholder="Ex.: 20.000"
                 />
               </DsField>
 
               <DsField
-                label="Desconto por faltas"
-                htmlFor="payroll-absenceDeductions"
+                label="Motivo do ajuste"
+                htmlFor="payroll-otherDeductionReason"
                 optional
-                hint="Calculado na geração da folha; pode ser ajustado enquanto estiver em rascunho ou revisão."
+                error={errors.otherDeductionReason}
+                hint="Obrigatório se houver ajuste avulso. Fica registado na folha."
               >
                 <DsInput
-                  id="payroll-absenceDeductions"
+                  id="payroll-otherDeductionReason"
                   type="text"
-                  inputMode="numeric"
-                  value={values.absenceDeductions}
-                  onChange={(event) =>
-                    update('absenceDeductions', formatMoney(parseMoney(event.target.value)))
-                  }
-                  placeholder="Ex.: 13.000"
+                  value={values.otherDeductionReason}
+                  onChange={(event) => update('otherDeductionReason', event.target.value)}
+                  placeholder="Ex.: Adiantamento de salário"
                 />
               </DsField>
 
@@ -430,6 +527,10 @@ export default function Payroll() {
     generatePayroll,
     setPayrollStatus,
     payrollRules,
+    attendance,
+    shifts,
+    shiftAssignments,
+    settings,
   } = useHr();
   const [view, setView] = useState<'list' | 'form' | 'settings' | 'detail'>('list');
   const [origin, setOrigin] = useState<'list' | 'detail'>('list');
@@ -520,7 +621,7 @@ export default function Payroll() {
     window.scrollTo({ top: 0 });
   };
 
-  const saveEntry = (values: FormValues) => {
+  const saveEntry = (values: FormValues, auto: AutoDeductions) => {
     const employee = employees.find((item) => item.id === values.employeeId);
 
     const draft: PayrollDraft = {
@@ -531,11 +632,13 @@ export default function Payroll() {
       department: employee?.department ?? editing?.department ?? '',
       salary: parseMoney(values.salary),
       allowances: parseMoney(values.allowances),
-      deductions: parseMoney(values.deductions),
+      // INSS, IRT, atrasos e ajuste avulso — sempre calculados pelas regras.
+      deductions: auto.deductions,
       overtime: parseMoney(values.overtime),
-      absenceDeductions: parseMoney(values.absenceDeductions),
+      absenceDeductions: auto.absenceDeductions,
       status: editing?.status ?? 'Rascunho',
       notes: values.notes.trim(),
+      calculation: auto.calculation,
     };
 
     const result = editing ? updatePayrollEntry(editing.id, draft) : addPayrollEntry(draft);
@@ -613,6 +716,63 @@ export default function Payroll() {
     }
   };
 
+  const openReceipt = (entry: PayrollEntry) => {
+    const opened = openPayrollReceipt(entry, {
+      company: settings,
+      logoUrl: mediaSrc(settings.logoUrl) ?? undefined,
+      employee: employeeById.get(entry.employeeId) ?? null,
+      attendance,
+      shifts,
+      shiftAssignments,
+      payrollRules,
+    });
+    if (!opened) {
+      toast('O navegador bloqueou a janela do recibo. Permita janelas emergentes para este site.');
+    }
+  };
+
+  const openBankDocuments = async () => {
+    const rows: BankLetterRow[] = periodEntries.map((entry) => ({
+      name: entry.employee,
+      iban: employeeById.get(entry.employeeId)?.iban ?? '',
+      amount: bankAmountOf(entry),
+    }));
+    if (rows.length === 0) {
+      toast('Não há pagamentos neste período para a carta ao banco.');
+      return;
+    }
+    const missing = rows.filter((row) => !row.iban.trim()).length;
+    const input = {
+      period: periodFilter,
+      valueDate: new Date().toISOString().slice(0, 10),
+      rows,
+    };
+    const opened = openBankLetter(input, {
+      company: settings,
+      logoUrl: mediaSrc(settings.logoUrl) ?? undefined,
+      payrollRules,
+    });
+    if (!opened) {
+      toast('O navegador bloqueou a janela da carta. Permita janelas emergentes para este site.');
+    }
+    try {
+      const saved = await exportBankPayrollExcel(input);
+      if (saved) {
+        toast(
+          missing > 0
+            ? `Carta aberta e Excel guardado. Atenção: ${missing} funcionário(s) sem IBAN na ficha.`
+            : 'Carta ao banco aberta e Excel dos pagamentos guardado.'
+        );
+      }
+    } catch (error) {
+      toast(
+        error instanceof Error
+          ? error.message
+          : 'A carta abriu, mas o Excel dos pagamentos não foi guardado.'
+      );
+    }
+  };
+
   const confirmDelete = () => {
     if (!deleteTarget) return;
     const result = deletePayrollEntry(deleteTarget.id);
@@ -677,6 +837,10 @@ export default function Payroll() {
           employees={employees}
           defaultPeriod={periodFilter}
           payrollRules={payrollRules}
+          attendance={attendance}
+          shifts={shifts}
+          shiftAssignments={shiftAssignments}
+          settings={settings}
           onSubmit={saveEntry}
           onCancel={closeForm}
         />
@@ -722,6 +886,10 @@ export default function Payroll() {
             <DsButton variant="secondary" size="md" onClick={runGeneration}>
               <Wand2 className="h-4 w-4" />
               Gerar folha
+            </DsButton>
+            <DsButton variant="secondary" size="md" onClick={openBankDocuments}>
+              <Landmark className="h-4 w-4" />
+              Carta ao banco
             </DsButton>
             <DsButton variant="primary" size="md" onClick={openCreate}>
               <Plus className="h-4 w-4" />
@@ -875,6 +1043,15 @@ export default function Payroll() {
                                 )}
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => openReceipt(entry)}
+                              aria-label={`Gerar recibo de ${entry.employee}`}
+                              title="Recibo"
+                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            >
+                              <Receipt className="h-3.5 w-3.5" />
+                            </button>
                             {editable ? (
                               <>
                                 <button

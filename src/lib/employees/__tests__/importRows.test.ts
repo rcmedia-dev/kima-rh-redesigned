@@ -6,6 +6,8 @@ import {
   buildImportTemplate,
   buildRejectedRowsCsv,
   findHeaderRow,
+  headerMatchScore,
+  matchKnownName,
   missingRequiredFields,
   parseImportDate,
   parseImportMoney,
@@ -67,6 +69,13 @@ describe('mapeamento de cabeçalhos', () => {
       ['Ana', 'ana@empresa.com', 'RH', 'Técnica'],
     ];
     expect(findHeaderRow(grid)).toBe(1);
+  });
+
+  it('pontua a folha com mais cabeçalhos reconhecidos', () => {
+    const capa = [['Relatório de efetivos'], ['Data'], ['2026-12-01']];
+    const dados = [['Nome completo', 'E-mail', 'Departamento', 'Salário base', 'Admissão']];
+
+    expect(headerMatchScore(capa)).toBeLessThan(headerMatchScore(dados));
   });
 
   it('associa cabeçalhos com acentos e sinónimos', () => {
@@ -140,6 +149,23 @@ describe('analyzeColumns', () => {
   });
 });
 
+describe('matchKnownName', () => {
+  it('encontra o nome existente apesar de maiúsculas e acentos', () => {
+    expect(matchKnownName('OPERACOES', ['Operações', 'Financeiro'])).toBe('Operações');
+    expect(matchKnownName('Tecnica de Logistica', ['Técnica de Logística'])).toBe(
+      'Técnica de Logística'
+    );
+  });
+
+  it('aceita o nome existente como parte do valor da folha', () => {
+    expect(matchKnownName('Operações Luanda', ['Operações'])).toBe('Operações');
+  });
+
+  it('não força nomes claramente diferentes', () => {
+    expect(matchKnownName('Financeiro', ['Operações', 'Recursos Humanos'])).toBeNull();
+  });
+});
+
 describe('buildRejectedRowsCsv', () => {
   it('exporta as linhas rejeitadas com o motivo', () => {
     const headers = ['Nome', 'E-mail'];
@@ -155,8 +181,8 @@ describe('buildRejectedRowsCsv', () => {
     });
 
     const csv = buildRejectedRowsCsv(headers, preview.rows);
-    expect(csv).toContain('Motivo da rejeição');
-    expect(csv).toContain('Jo;beto@empresa.com;Indique o nome completo.');
+    expect(csv).toContain('O que corrigir');
+    expect(csv).toContain('Jo;beto@empresa.com;Falta o nome completo. Escreva o nome da pessoa na coluna do nome.');
     expect(csv).not.toContain('Ana Manuel');
   });
 });
@@ -217,7 +243,7 @@ describe('buildImportPreview', () => {
     expect(draft?.nif).toBe('004123456LA041');
   });
 
-  it('bloqueia e-mails existentes e repetidos no lote', () => {
+  it('ignora e-mails existentes e bloqueia repetidos no lote', () => {
     const mapping = mappingFrom(HEADERS);
     const preview = buildImportPreview({
       ...baseOptions,
@@ -230,16 +256,73 @@ describe('buildImportPreview', () => {
     });
 
     expect(preview.ready).toBe(1);
-    expect(preview.withErrors).toBe(2);
-    expect(preview.rows[0].errors[0]).toMatch(/Já existe um funcionário/);
-    expect(preview.rows[2].errors[0]).toMatch(/E-mail repetido na folha \(também na linha 3\)/);
+    expect(preview.withErrors).toBe(1);
+    // Existente não é erro: é uma linha ignorada (ou atualizada, noutro modo).
+    expect(preview.skipped).toBe(1);
+    expect(preview.rows[0].errors).toEqual([]);
+    expect(preview.rows[0].existing).toBe(true);
+    expect(preview.rows[0].warnings[0]).toMatch(/Esta pessoa já existe/);
+    expect(preview.rows[2].errors[0]).toMatch(/O mesmo e-mail aparece também na linha 3/);
   });
 
-  it('só o nome bloqueia: salário inválido é aviso e fica por completar', () => {
+  it('no modo atualizar, os existentes entram como atualização parcial', () => {
+    const mapping = mappingFrom(HEADERS);
+    const preview = buildImportPreview({
+      ...baseOptions,
+      mapping,
+      duplicateMode: 'update',
+      rows: [
+        row(2, ['Ana Silva', 'existente@empresa.com', 'RH', 'Técnica', '500000', '2026-01-05', '', '']),
+      ],
+    });
+
+    expect(preview.ready).toBe(1);
+    expect(preview.updates).toBe(1);
+    expect(preview.withErrors).toBe(0);
+    expect(preview.rows[0].existing).toBe(true);
+    expect(preview.rows[0].draft).toBeNull();
+    // Só os campos preenchidos: uma célula vazia não apaga a ficha.
+    expect(preview.rows[0].patch?.name).toBe('Ana Silva');
+    expect(preview.rows[0].patch?.salary).toBe(500000);
+    expect(preview.rows[0].patch?.nif).toBeUndefined();
+  });
+
+  it('associa departamentos e cargos existentes sem criar duplicados', () => {
+    const mapping = mappingFrom(['Nome', 'Departamento', 'Cargo', 'Telefone']);
+    const preview = buildImportPreview({
+      existingEmails: [],
+      knownDepartments: ['Operações'],
+      knownRoles: ['Técnica de Logística'],
+      mapping,
+      rows: [row(2, ['Ana Manuel', 'OPERACOES', 'Tecnica de Logistica', '935 111 222'])],
+    });
+
+    expect(preview.ready).toBe(1);
+    expect(preview.newDepartments).toEqual([]);
+    expect(preview.newRoles).toEqual([]);
+    expect(preview.rows[0].draft?.department).toBe('Operações');
+    expect(preview.rows[0].draft?.role).toBe('Técnica de Logística');
+  });
+
+  it('só o nome bloqueia contactos: salário inválido é aviso e fica por completar', () => {
     const preview = buildImportPreview({
       ...baseOptions,
       mapping: mappingFrom(HEADERS),
       rows: [row(2, ['Ana Manuel', '', '', '', 'abc', '', '', ''])],
+    });
+
+    expect(preview.ready).toBe(0);
+    expect(preview.rows[0].errors).toEqual([
+      'Falta contacto válido. Escreva um e-mail válido ou um telefone angolano válido (9 números a começar por 9, ex.: +244 923 000 111).',
+    ]);
+    expect(preview.rows[0].draft).toBeNull();
+  });
+
+  it('ignora também o salário em falta quando há telefone angolano válido', () => {
+    const preview = buildImportPreview({
+      ...baseOptions,
+      mapping: { 0: 'name', 4: 'salary', 7: 'phone' },
+      rows: [row(2, ['Ana Manuel', '', '', '', 'abc', '', '', '+244 935 111 222'])],
     });
 
     expect(preview.ready).toBe(1);
@@ -258,22 +341,43 @@ describe('buildImportPreview', () => {
     });
 
     expect(preview.ready).toBe(0);
-    expect(preview.rows[0].errors).toEqual(['Indique o nome completo.']);
+    expect(preview.rows[0].errors).toContain('Falta o nome completo. Escreva o nome da pessoa na coluna do nome.');
+    expect(preview.rows[0].errors).toContain(
+      'Falta contacto válido. Escreva um e-mail válido ou um telefone angolano válido (9 números a começar por 9, ex.: +244 923 000 111).'
+    );
   });
 
-  it('importa uma linha sem e-mail, departamento, cargo, salário ou admissão', () => {
+  it('importa sem e-mail quando há telefone angolano válido', () => {
     const preview = buildImportPreview({
       ...baseOptions,
-      mapping: mappingFrom(HEADERS),
-      rows: [row(2, ['Ana Manuel Domingos', '', '', '', '', '', '', ''])],
+      mapping: { 0: 'name', 1: 'email', 7: 'phone' },
+      rows: [row(2, ['Ana Manuel Domingos', '', '', '', '', '', '', '+244 935 111 222'])],
     });
 
     expect(preview.ready).toBe(1);
     expect(preview.rows[0].errors).toHaveLength(0);
     expect(preview.rows[0].draft).not.toBeNull();
     expect(preview.rows[0].draft?.email).toBe('');
+    expect(preview.rows[0].draft?.phone).toBe('+244 935 111 222');
     expect(preview.rows[0].draft?.salary).toBe(0);
     expect(preview.rows[0].draft?.joinDate).toBe('');
+  });
+
+  it('bloqueia sem e-mail válido e sem telefone angolano válido', () => {
+    const preview = buildImportPreview({
+      ...baseOptions,
+      mapping: { 0: 'name', 1: 'email', 7: 'phone' },
+      rows: [
+        row(2, ['Ana Manuel Domingos', '', '', '', '', '', '', '']),
+        row(3, ['Beto Silva Santos', 'sem-arroba', '', '', '', '', '', '923 111']),
+      ],
+    });
+
+    expect(preview.ready).toBe(0);
+    expect(preview.rows[0].errors).toContain(
+      'Falta contacto válido. Escreva um e-mail válido ou um telefone angolano válido (9 números a começar por 9, ex.: +244 923 000 111).'
+    );
+    expect(preview.rows[1].errors.some((error) => /e-mail válido ou um telefone angolano/.test(error))).toBe(true);
   });
 
   it('normaliza enums desconhecidos em aviso, sem bloquear', () => {

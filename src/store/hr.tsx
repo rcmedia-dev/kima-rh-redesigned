@@ -42,6 +42,7 @@ import {
 import { emptySnapshot, readSnapshot, seedSnapshot, writeSnapshot } from '../lib/db/snapshot';
 import type { DomainSnapshot, SnapshotCompany } from '../lib/db/snapshot';
 import {
+  calculateEntry,
   calculatePayroll,
   deepClone,
   mergeRuleValues,
@@ -116,9 +117,17 @@ export interface GenerationResult extends ActionResult {
 
 export interface ImportEmployeesResult extends ActionResult {
   created: number;
+  updated: number;
   skipped: number;
   createdDepartments: string[];
   createdRoles: string[];
+}
+
+/** Atualização de um funcionário existente a partir da folha importada. */
+export interface EmployeeImportUpdate {
+  email: string;
+  /** Só os campos preenchidos na folha; o resto da ficha fica intacto. */
+  patch: Partial<EmployeeDraft>;
 }
 
 export interface LeaveBalance {
@@ -163,19 +172,32 @@ const rangesOverlap = (aStart: string, aEnd: string, bStart: string, bEnd: strin
 
 const NIF_PATTERN = /^[A-Z0-9]{9,14}$/i;
 const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const validateContact = (draft: Pick<Employee, 'nif' | 'phone'>): string | null => {
+/** Telefone angolano válido: 9 dígitos a começar por 9, com ou sem +244. */
+const isValidAngolanPhone = (value: string): boolean => {
+  const digits = value.replace(/\D/g, '');
+  const national = digits.startsWith('244') && digits.length === 12 ? digits.slice(3) : digits;
+  return /^9\d{8}$/.test(national);
+};
+
+const validateContact = (draft: Pick<Employee, 'email' | 'nif' | 'phone'>): string | null => {
   const nif = draft.nif.trim();
   if (nif && !NIF_PATTERN.test(nif)) {
     return 'Indique um NIF válido (BI: 9 dígitos + sigla da província + 3 dígitos).';
   }
 
+  const email = draft.email.trim();
   const phone = draft.phone.trim();
-  if (phone) {
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length < 9 || digits.length > 15) {
-      return 'Indique um número de telefone válido (mínimo 9 dígitos).';
-    }
+  const emailValid = EMAIL_PATTERN.test(email);
+  const phoneValid = isValidAngolanPhone(phone);
+
+  if (!emailValid && !phoneValid) {
+    return 'Indique um e-mail válido ou um telefone angolano válido (ex.: +244 923 000 111).';
+  }
+  if (email && !emailValid) return 'Indique um e-mail válido.';
+  if (phone && !phoneValid) {
+    return 'Indique um telefone angolano válido (9 dígitos, ex.: 923 000 111).';
   }
 
   return null;
@@ -287,6 +309,11 @@ interface HrContextValue {
    * lançamento de folha em rascunho por colaborador.
    */
   importEmployees: (drafts: EmployeeDraft[]) => ImportEmployeesResult;
+  /**
+   * Aplica à ficha os campos preenchidos na folha para funcionários que já
+   * existem, sem apagar o que não veio na importação.
+   */
+  updateEmployeesFromImport: (updates: EmployeeImportUpdate[]) => ImportEmployeesResult;
   updateEmployee: (id: string, draft: EmployeeDraft) => ActionResult;
   deleteEmployee: (id: string) => ActionResult;
 
@@ -538,6 +565,10 @@ export function HrProvider({
     }, 0);
 
     for (const draft of drafts) {
+      if (validateContact(draft)) {
+        skipped += 1;
+        continue;
+      }
       const email = draft.email.trim().toLowerCase();
       if (email && emails.has(email)) {
         skipped += 1;
@@ -611,6 +642,7 @@ export function HrProvider({
         ok: false,
         error: 'Nenhum dos registos pode ser importado.',
         created: 0,
+        updated: 0,
         skipped,
         createdDepartments: [],
         createdRoles: [],
@@ -643,11 +675,101 @@ export function HrProvider({
     return {
       ok: true,
       created: employees.length,
+      updated: 0,
       skipped,
       createdDepartments: newDepartments.map((department) => department.name),
       createdRoles: newRoles.map((role) => role.name),
     };
   }, []);
+
+  const updateEmployeesFromImport = useCallback(
+    (updates: EmployeeImportUpdate[]): ImportEmployeesResult => {
+      const current = snapshotRef.current;
+      const byEmail = new Map(
+        current.employees.map((employee) => [employee.email.trim().toLowerCase(), employee])
+      );
+      const updated: Employee[] = [];
+      let skipped = 0;
+
+      for (const update of updates) {
+        const existing = byEmail.get(update.email.trim().toLowerCase());
+        if (!existing) {
+          skipped += 1;
+          continue;
+        }
+
+        const next: Employee = {
+          ...existing,
+          ...update.patch,
+          employeeNumber: existing.employeeNumber,
+          email: existing.email,
+        };
+
+        // Nunca deixar a ficha sem os campos obrigatórios por a folha ter uma
+        // célula vazia: o que não veio mantém o valor atual.
+        next.name = (update.patch.name ?? existing.name).trim() || existing.name;
+        next.phone = (update.patch.phone ?? existing.phone).trim();
+        next.nif = (update.patch.nif ?? existing.nif).trim();
+        if (!(next.salary > 0)) next.salary = existing.salary;
+
+        updated.push(next);
+      }
+
+      if (updated.length === 0) {
+        return {
+          ok: false,
+          error: 'Nenhum registo corresponde a um funcionário existente.',
+          created: 0,
+          updated: 0,
+          skipped,
+          createdDepartments: [],
+          createdRoles: [],
+        };
+      }
+
+      const byId = new Map(updated.map((employee) => [employee.id, employee]));
+
+      setSnapshot((prev) => ({
+        ...prev,
+        employees: prev.employees.map((employee) => byId.get(employee.id) ?? employee),
+        payroll: prev.payroll.map((entry) => {
+          const employee = byId.get(entry.employeeId);
+          if (!employee) return entry;
+          const base = {
+            ...entry,
+            employee: employee.name,
+            role: employee.role,
+            department: employee.department,
+          };
+          return isPayrollEditable(entry.status)
+            ? { ...base, salary: employee.salary }
+            : base;
+        }),
+        activity: [
+          logEntry(
+            `atualizou ${updated.length} funcionário(s) a partir de uma folha de cálculo.`,
+            'employee'
+          ),
+          ...prev.activity,
+        ],
+      }));
+
+      updated.forEach((employee) => {
+        void persistEmployee(employee).catch(logError('guardar funcionário atualizado'));
+        void pushEmployee(employee).catch(logError('publicar funcionário atualizado'));
+      });
+
+      return {
+        ok: true,
+        created: 0,
+        updated: updated.length,
+        skipped,
+        createdDepartments: [],
+        createdRoles: [],
+      };
+    },
+    []
+  );
 
   const updateEmployee = useCallback((id: string, draft: EmployeeDraft): ActionResult => {
     const current = snapshotRef.current.employees.find((employee) => employee.id === id);
@@ -805,6 +927,41 @@ export function HrProvider({
   }, []);
 
   // ── Folha de pagamento ──────────────────────────────────────────────────────
+  /** Recalcula INSS, IRT, faltas e atrasos pelas regras. Totais digitados à mão são ignorados. */
+  const withAutoCalculation = (draft: PayrollDraft): PayrollDraft => {
+    if (draft.calculation) return draft;
+    const employee = snapshotRef.current.employees.find((item) => item.id === draft.employeeId);
+    if (!employee) return draft;
+    const resolved = resolveRules({
+      config: snapshotRef.current.payrollRules,
+      period: draft.period || CURRENT_PERIOD,
+      category: employee.professionalCategory,
+      employeeId: employee.id,
+    });
+    if (!resolved) return draft;
+    const result = calculateEntry({
+      employee,
+      period: draft.period || CURRENT_PERIOD,
+      salary: draft.salary,
+      allowances: draft.allowances,
+      overtime: draft.overtime,
+      rules: resolved.rules,
+      ruleSetId: resolved.globalVersion.id,
+      ruleVersion: resolved.globalVersion.version,
+      attendance: snapshotRef.current.attendance,
+      shifts: snapshotRef.current.shifts,
+      shiftAssignments: snapshotRef.current.shiftAssignments,
+      attendanceAutoDeductions: snapshotRef.current.settings.attendanceAutoDeductions !== false,
+    });
+    if (!result) return draft;
+    return {
+      ...draft,
+      deductions: result.deductions,
+      absenceDeductions: result.absenceDeductions,
+      calculation: result.calculation,
+    };
+  };
+
   const addPayrollEntry = useCallback((draft: PayrollDraft): ActionResult => {
     const period = draft.period || CURRENT_PERIOD;
     const duplicate = snapshotRef.current.payroll.some(
@@ -816,7 +973,7 @@ export function HrProvider({
 
     const entry: PayrollEntry = {
       id: newId(),
-      ...draft,
+      ...withAutoCalculation(draft),
       period,
       status: draft.status,
       approvedAt: draft.status === 'Aprovado' ? new Date().toISOString() : undefined,
@@ -859,10 +1016,8 @@ export function HrProvider({
 
     const updated: PayrollEntry = {
       ...current,
-      ...draft,
+      ...withAutoCalculation({ ...draft, calculation: undefined }),
       period,
-      // Edições manuais invalidam o cálculo detalhado até novo recálculo.
-      calculation: undefined,
       // O estado só muda pelo fluxo de aprovação, nunca no formulário.
       status: current.status,
     };
@@ -2379,6 +2534,7 @@ export function HrProvider({
 
       addEmployee,
       importEmployees,
+      updateEmployeesFromImport,
       updateEmployee,
       deleteEmployee,
 
@@ -2437,6 +2593,7 @@ export function HrProvider({
       roles,
       addEmployee,
       importEmployees,
+      updateEmployeesFromImport,
       updateEmployee,
       deleteEmployee,
       addPayrollEntry,

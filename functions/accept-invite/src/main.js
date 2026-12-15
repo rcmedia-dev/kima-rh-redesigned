@@ -18,6 +18,8 @@ import {
  *   APPWRITE_FUNCTION_PROJECT_ID   | APPWRITE_PROJECT_ID
  *   APPWRITE_FUNCTION_API_KEY      | APPWRITE_API_KEY
  *   DATABASE_ID (opcional, por omissão kima_rh)
+ *   RESEND_API_KEY (opcional — se ausente, o e-mail de boas-vindas é ignorado)
+ *   RESEND_FROM_EMAIL (opcional — remetente verificado no Resend)
  */
 
 const DATABASE_ID = process.env.DATABASE_ID || 'kima_rh';
@@ -92,6 +94,44 @@ const jsonError = (res, status, code, message) =>
   res.json({ ok: false, code, error: message }, status);
 
 const isAppwriteError = (error) => error instanceof AppwriteException;
+
+// --- E-mail de boas-vindas ao portal (Resend) -------------------------------
+const resendApiKey = () => process.env.RESEND_API_KEY || '';
+const resendFromEmail = () =>
+  process.env.RESEND_FROM_EMAIL || 'Kima RH <onboarding@resend.dev>';
+
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const sendPortalWelcomeEmail = async ({ to, name }) => {
+  const apiKey = resendApiKey();
+  if (!apiKey || !to) return { sent: false, reason: 'not_configured' };
+  const subject = 'Bem-vindo ao portal Kima RH';
+  const html = `<!DOCTYPE html>
+<html lang="pt"><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.5;">
+  <h2 style="color:#0ea5e9;">Bem-vindo, ${escapeHtml(name || 'colaborador')}!</h2>
+  <p>A sua conta no portal Kima RH foi criada com sucesso.</p>
+  <p>Pode iniciar sessão com o e-mail <strong>${escapeHtml(to)}</strong> e a palavra-passe que definiu.</p>
+  <p style="margin-top:24px;font-size:12px;color:#6b7280;">Se não reconhece este e-mail, contacte o seu RH.</p>
+</body></html>`;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ from: resendFromEmail(), to: [to], subject, html }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Resend ${response.status}: ${detail}`);
+  }
+  return { sent: true };
+};
 
 export default async ({ req, res, log, error }) => {
   const apiKey = runtimeApiKey(req);
@@ -300,6 +340,18 @@ export default async ({ req, res, log, error }) => {
     // A conta já está criada e ligada; o convite fica pendente para o RH
     // poder reconciliar, mas o colaborador já pode entrar.
     error(`Falha ao marcar convite como aceite: ${inviteUpdateError.message}`);
+  }
+
+  // E-mail de boas-vindas ao portal (não bloqueante).
+  try {
+    const result = await sendPortalWelcomeEmail({ to: email, name });
+    if (result.sent) {
+      log(`E-mail de boas-vindas enviado para ${email}.`);
+    } else {
+      log('RESEND_API_KEY não configurada — e-mail de boas-vindas ignorado.');
+    }
+  } catch (emailError) {
+    error(`Falha ao enviar e-mail de boas-vindas: ${emailError.message}`);
   }
 
   log(`Convite ${invite.$id} aceite por ${email} (${user.$id}).`);

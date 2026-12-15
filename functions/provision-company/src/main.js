@@ -19,6 +19,9 @@ import { AppwriteException, Client, Databases, Query, Teams, Users } from 'node-
  *   APPWRITE_FUNCTION_API_KEY      | APPWRITE_API_KEY
  *   DATABASE_ID (opcional, por omissão kima_rh)
  *   TENANT_SLUG_PREFIX (opcional, por omissão emp-)
+ *   DEFAULT_TENANT_ID (opcional, por omissão kima-demo) — tenant das contas legadas
+ *   RESEND_API_KEY (opcional — se ausente, o e-mail de boas-vindas é ignorado)
+ *   RESEND_FROM_EMAIL (opcional — remetente verificado no Resend)
  */
 
 const DATABASE_ID = process.env.DATABASE_ID || 'kima_rh';
@@ -87,6 +90,47 @@ const isNotFound = (error) =>
 
 const tenantIdFor = (userId) => `${TEAM_PREFIX}${userId}`.slice(0, 36);
 
+// --- E-mail de boas-vindas (Resend) -----------------------------------------
+// O envio é opcional: se RESEND_API_KEY não estiver definida na Function, o
+// provisionamento segue normalmente e apenas regista um aviso. Isto permite
+// manter o fluxo a funcionar no plano Free sem serviço de e-mail configurado.
+const resendApiKey = () => process.env.RESEND_API_KEY || '';
+const resendFromEmail = () =>
+  process.env.RESEND_FROM_EMAIL || 'Kima RH <onboarding@resend.dev>';
+
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const sendWelcomeEmail = async ({ to, name, companyName }) => {
+  const apiKey = resendApiKey();
+  if (!apiKey || !to) return { sent: false, reason: 'not_configured' };
+  const subject = `Bem-vindo ao ${companyName || 'Kima RH'}`;
+  const html = `<!DOCTYPE html>
+<html lang="pt"><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.5;">
+  <h2 style="color:#0ea5e9;">Bem-vindo, ${escapeHtml(name || 'colaborador')}!</h2>
+  <p>A sua conta na <strong>${escapeHtml(companyName || 'Kima RH')}</strong> está pronta.</p>
+  <p>Pode iniciar sessão na aplicação Kima RH com o e-mail <strong>${escapeHtml(to)}</strong> e a palavra-passe que definiu no registo.</p>
+  <p style="margin-top:24px;font-size:12px;color:#6b7280;">Se não reconhece este e-mail, ignore-o.</p>
+</body></html>`;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ from: resendFromEmail(), to: [to], subject, html }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Resend ${response.status}: ${detail}`);
+  }
+  return { sent: true };
+};
+
 export default async ({ req, res, log, error }) => {
   const apiKey = runtimeApiKey(req);
   if (!endpoint || !project || !apiKey) {
@@ -109,6 +153,35 @@ export default async ({ req, res, log, error }) => {
   } catch (lookupError) {
     error(`Utilizador não encontrado: ${lookupError.message}`);
     return jsonError(res, 404, 'user_missing', 'Conta não encontrada.');
+  }
+
+  // Guarda: nunca sobrescrever um tenant já atribuído. Isto impede que clientes
+  // antigos (que chamavam provisionamento em cada login) apaguem o tenant e
+  // deixem de ver os dados. Devolve o tenant existente sem criar empresa nova.
+  const storedTenant =
+    typeof (user.prefs && user.prefs.tenantId) === 'string'
+      ? String(user.prefs.tenantId).trim()
+      : '';
+  if (storedTenant) {
+    log(`Tenant já definido para ${user.email}: ${storedTenant}`);
+    return res.json({ ok: true, tenantId: storedTenant });
+  }
+
+  // Contas criadas antes do multi-tenant (piloto) pertencem ao tenant por
+  // omissão (kima-demo). Não provisionar empresa nova para elas.
+  const LEGACY_CUTOFF = Date.parse('2026-12-10T00:00:00.000Z');
+  const isLegacy =
+    !user.$createdAt || Date.parse(user.$createdAt) < LEGACY_CUTOFF;
+  const fallbackTenant = process.env.DEFAULT_TENANT_ID || 'kima-demo';
+  if (isLegacy) {
+    try {
+      const prefs = { ...(user.prefs || {}), tenantId: fallbackTenant };
+      await users.updatePrefs({ userId, prefs });
+    } catch (prefsError) {
+      error(`Falha ao gravar preferências (conta legada): ${prefsError.message}`);
+    }
+    log(`Conta legada ${user.email} → tenant ${fallbackTenant}`);
+    return res.json({ ok: true, tenantId: fallbackTenant });
   }
 
   const companyName =
@@ -211,6 +284,22 @@ export default async ({ req, res, log, error }) => {
   } catch (prefsError) {
     error(`Falha ao gravar preferências: ${prefsError.message}`);
     return jsonError(res, 500, 'prefs_failed', 'Não foi possível guardar a empresa na conta.');
+  }
+
+  // 5. E-mail de boas-vindas (não bloqueante: falha não reverte o provisionamento).
+  try {
+    const result = await sendWelcomeEmail({
+      to: user.email,
+      name: user.name,
+      companyName,
+    });
+    if (result.sent) {
+      log(`E-mail de boas-vindas enviado para ${user.email}.`);
+    } else {
+      log('RESEND_API_KEY não configurada — e-mail de boas-vindas ignorado.');
+    }
+  } catch (emailError) {
+    error(`Falha ao enviar e-mail de boas-vindas: ${emailError.message}`);
   }
 
   log(`Empresa ${tenantId} pronta para ${user.email}`);

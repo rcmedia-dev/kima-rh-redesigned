@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo — Recibo de Pagamento</title>
+<style>
+  :root{
+    --ink:#17202b; --muted:#5b6b7c; --line:#cfd8e3; --soft:#eef2f6;
+    --brand:#1b4f8a; --danger:#b42318; --bg:#e9edf2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;padding:24px}
+  .toolbar{max-width:800px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .toolbar p{margin:0;font-size:13px;color:var(--muted)}
+  .toolbar button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer}
+  .sheet{background:#fff;max-width:800px;margin:0 auto;padding:44px 48px 36px;box-shadow:0 4px 24px rgba(16,24,40,.12)}
+  .model-tag{display:inline-block;background:#fff3cd;color:#664d03;border:1px solid #e6cf8a;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;margin-bottom:20px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:3px solid var(--brand);padding-bottom:18px}
+  .logo{width:54px;height:54px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:bold;font-size:20px;flex:none}
+  .company{flex:1}
+  .company h1{margin:0;font-size:20px}
+  .company p{margin:3px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+  .doc-title{text-align:right;flex:none}
+  .doc-title h2{margin:0;font-size:19px;letter-spacing:.03em;color:var(--brand)}
+  .doc-title p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+  .doc-title .ref{font-weight:bold;color:var(--ink)}
+  section{margin-top:22px}
+  h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--brand);border-bottom:1px solid var(--line);padding-bottom:6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;font-size:13px}
+  .grid div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+  .grid dt{color:var(--muted)}
+  .grid dd{margin:0;font-weight:bold;text-align:right}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--soft);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:8px 10px;border:1px solid var(--line)}
+  th.r,td.r{text-align:right}
+  td{padding:8px 10px;border:1px solid var(--line);vertical-align:top}
+  td.detail{color:var(--muted);font-size:12px}
+  td.r{font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.neg{color:var(--danger);font-weight:bold}
+  tr.total td{background:var(--soft);font-weight:bold;border-top:2px solid var(--brand)}
+  .net{margin-top:18px;border:2px solid var(--brand);border-radius:8px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+  .net .label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:bold}
+  .net .value{font-size:26px;font-weight:bold;color:var(--brand);font-variant-numeric:tabular-nums}
+  .words{margin-top:8px;font-size:13px;color:var(--muted)}
+  .words strong{color:var(--ink)}
+  .note{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.6;background:var(--soft);border-radius:6px;padding:10px 12px}
+  .signatures{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:52px;font-size:12px;color:var(--muted);text-align:center}
+  .signatures .line{border-top:1px solid var(--ink);padding-top:8px;margin-top:44px}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:10px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  @media (max-width:640px){
+    body{padding:12px}.sheet{padding:26px 20px}
+    header{flex-direction:column}.doc-title{text-align:left}
+    .grid,.signatures{grid-template-columns:1fr}
+    .signatures{gap:28px}
+  }
+  @media print{
+    body{background:#fff;padding:0}
+    .toolbar,.model-tag{display:none}
+    .sheet{box-shadow:none;max-width:none;padding:0}
+    @page{size:A4;margin:16mm}
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <p>Modelo para aprovação. Os nomes e valores são fictícios.</p>
+    <button type="button" onclick="window.print()">Imprimir / guardar em PDF</button>
+  </div>
+
+  <article class="sheet">
+    <span class="model-tag">Modelo para aprovação — dados fictícios</span>
+
+    <header>
+      <div class="logo">E</div>
+      <div class="company">
+        <h1>[Nome da Empresa], Lda.</h1>
+        <p>NIF: [0000000000] · [Morada da empresa]<br>
+        Luanda, Angola · Tel.: [+244 000 000 000] · E-mail: [rh@suaempresa.ao]</p>
+      </div>
+      <div class="doc-title">
+        <h2>RECIBO DE PAGAMENTO</h2>
+        <p>Referência: <span class="ref">REC-2026-11-001</span></p>
+        <p>Emitido em: 05/12/2026</p>
+      </div>
+    </header>
+
+    <section>
+      <h3>Dados do funcionário</h3>
+      <dl class="grid">
+        <div><dt>Nome</dt><dd>Maria dos Santos</dd></div>
+        <div><dt>N.º de funcionário</dt><dd>F-0017</dd></div>
+        <div><dt>Cargo</dt><dd>Técnica de Recursos Humanos</dd></div>
+        <div><dt>Departamento</dt><dd>Recursos Humanos</dd></div>
+        <div><dt>Período</dt><dd>Novembro de 2026</dd></div>
+        <div><dt>Data de pagamento</dt><dd>05/12/2026</dd></div>
+        <div><dt>NIF</dt><dd>[123456789]</dd></div>
+        <div><dt>IBAN</dt><dd>AO06 0040 0000 1234 5678 9012 3</dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Remunerações</h3>
+      <table>
+        <thead><tr><th>Descrição</th><th>Detalhe</th><th class="r">Valor (Kz)</th></tr></thead>
+        <tbody>
+          <tr><td>Salário base</td><td class="detail">Valor mensal da ficha do funcionário</td><td class="r">480.000,00</td></tr>
+          <tr><td>Subsídios</td><td class="detail">Transporte e alimentação</td><td class="r">50.000,00</td></tr>
+          <tr><td>Horas extra</td><td class="detail">Trabalho extraordinário no período</td><td class="r">12.000,00</td></tr>
+          <tr class="total"><td colspan="2">Total bruto</td><td class="r">542.000,00</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h3>Descontos detalhados</h3>
+      <table>
+        <thead><tr><th>Desconto</th><th>Base de cálculo</th><th class="r">Valor (Kz)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>INSS do trabalhador</td>
+            <td class="detail">3% sobre a base de incidência de 542.000,00 Kz<br>A empresa contribui com 8% (43.360,00 Kz)</td>
+            <td class="r neg">− 16.260,00</td>
+          </tr>
+          <tr>
+            <td>IRT</td>
+            <td class="detail">Imposto sobre o rendimento colectável, pelo escalão aplicável das regras da empresa</td>
+            <td class="r neg">− 52.340,00</td>
+          </tr>
+          <tr>
+            <td>Faltas</td>
+            <td class="detail">1 dia de falta não justificada · 8 h × 2.769,23 Kz/h</td>
+            <td class="r neg">− 22.153,85</td>
+          </tr>
+          <tr>
+            <td>Atrasos</td>
+            <td class="detail">30 minutos efectivos, já descontada a tolerância do turno</td>
+            <td class="r neg">− 1.384,62</td>
+          </tr>
+          <tr>
+            <td>Ajuste avulso</td>
+            <td class="detail">Sem ajuste avulso neste período</td>
+            <td class="r">0,00</td>
+          </tr>
+          <tr class="total"><td colspan="2">Total de descontos</td><td class="r neg">− 92.138,47</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="net">
+      <span class="label">Líquido a pagar</span>
+      <span class="value">449.861,53 Kz</span>
+    </div>
+    <p class="words">Valor por extenso: <strong>quatrocentos e quarenta e nove mil, oitocentos e sessenta e um kwanzas e cinquenta e três cêntimos</strong>.</p>
+
+    <p class="note">O pagamento é feito por transferência bancária para o IBAN indicado acima. Em caso de dúvida sobre qualquer valor, contacte o departamento de Recursos Humanos. Os descontos de INSS e de IRT são calculados pelas regras em vigor no período indicado.</p>
+
+    <div class="signatures">
+      <div><div class="line">Assinatura do funcionário<br>Maria dos Santos</div></div>
+      <div><div class="line">Recursos Humanos / Finanças<br>[Nome e assinatura]</div></div>
+    </div>
+
+    <footer>
+      <span>[Nome da Empresa], Lda. · NIF [0000000000]</span>
+      <span>Recibo n.º REC-2026-11-001 · Página 1 de 1</span>
+    </footer>
+  </article>
+</body>
+</html>

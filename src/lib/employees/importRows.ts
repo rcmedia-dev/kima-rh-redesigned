@@ -1,8 +1,10 @@
 /**
  * Importador de funcionários — normalização e validação das linhas.
  *
- * Apenas o nome é obrigatório. Todas as outras colunas são opcionais e, quando
- * presentes, são normalizadas para os valores canónicos do Kima RH.
+ * O nome completo é obrigatório. Para contacto, basta um dos dois:
+ * e-mail válido ou telefone angolano válido. Todos os outros campos são
+ * opcionais e, quando presentes, são normalizados para os valores
+ * canónicos do Kima RH.
  */
 
 import type { Employee } from '../../mockData';
@@ -22,6 +24,7 @@ export type ImportField =
   | 'name'
   | 'email'
   | 'phone'
+  | 'location'
   | 'nif'
   | 'niss'
   | 'birthDate'
@@ -72,6 +75,8 @@ export interface ImportFieldDefinition {
   aliases: string[];
   required?: boolean;
   hint?: string;
+  /** `tabela`: aparece na lista de funcionários. `ficha`: só na ficha (caracterização). */
+  group: 'tabela' | 'ficha';
 }
 
 /** Coluna da folha → campo do Kima ('' = ignorar). Índice da coluna como chave. */
@@ -89,6 +94,8 @@ export interface ParsedSheet {
   /** Índice (0-based) da linha de cabeçalho na folha original. */
   headerIndex: number;
   rows: ImportSourceRow[];
+  /** Nome da aba lida (quando o ficheiro tem mais do que uma). */
+  sheetName?: string;
 }
 
 export interface ImportIssue {
@@ -106,16 +113,32 @@ export interface ImportPreviewRow {
   role: string;
   salary: number | null;
   joinDate: string;
+  /** A linha corresponde a um funcionário que já existe (mesmo e-mail). */
+  existing: boolean;
+  /** A linha entra no lote (criação ou atualização, conforme o modo). */
   ready: boolean;
   errors: string[];
   warnings: string[];
+  /** Dados completos para criar um funcionário novo. */
   draft: ImportEmployeeDraft | null;
+  /**
+   * Apenas os campos preenchidos na folha, para atualizar um funcionário
+   * existente sem apagar o que já está na ficha.
+   */
+  patch: Partial<ImportEmployeeDraft> | null;
 }
+
+/** O que fazer quando o e-mail da folha já pertence a um funcionário. */
+export type ImportDuplicateMode = 'skip' | 'update';
 
 export interface ImportPreview {
   rows: ImportPreviewRow[];
   total: number;
   ready: number;
+  /** Linhas que vão atualizar funcionários existentes (modo `update`). */
+  updates: number;
+  /** Linhas ignoradas por já existirem (modo `skip`). */
+  skipped: number;
   withErrors: number;
   /** Linhas prontas que entram sem salário base (ficam por completar). */
   withoutSalary: number;
@@ -128,49 +151,51 @@ const FIELD_DEFINITIONS: ImportFieldDefinition[] = [
     key: 'name',
     label: 'Nome completo',
     required: true,
+    group: 'tabela',
     aliases: ['nome', 'nomecompleto', 'nomesecompletos', 'nomedocolaborador', 'colaborador', 'funcionario', 'nomefuncionario', 'employee', 'fullname', 'name'],
   },
-  { key: 'email', label: 'E-mail', aliases: ['email', 'e-mail', 'emailprofissional', 'correioeletronico', 'correio', 'mail', 'emailcorporativo'] },
-  { key: 'department', label: 'Departamento', aliases: ['departamento', 'sector', 'setor', 'department', 'area', 'direcao'] },
-  { key: 'role', label: 'Cargo', aliases: ['cargo', 'funcao', 'position', 'jobtitle', 'cargofuncao'] },
-  { key: 'salary', label: 'Salário base (AOA)', aliases: ['salariobase', 'salario', 'salariobaseaoa', 'salariobasekoa', 'salariomensal', 'remuneracao', 'remuneracaobase', 'vencimento', 'ordenado', 'salary', 'salariobruto'] },
-  { key: 'joinDate', label: 'Data de admissão', aliases: ['datadeadmissao', 'admissao', 'datadeentrada', 'entrada', 'datainicio', 'iniciocontrato', 'joindate', 'hiredate'] },
-  { key: 'phone', label: 'Telefone', aliases: ['telefone', 'telemovel', 'contacto', 'contactotelefonico', 'telefonecontacto', 'phone', 'mobile', 'celular'] },
-  { key: 'nif', label: 'NIF', aliases: ['nif', 'nuif', 'numerodeidentificacaofiscal', 'numerofiscal', 'contribuinte', 'taxid'] },
-  { key: 'niss', label: 'NISS (INSS)', aliases: ['niss', 'inss', 'numerodesegurancasocial', 'numerobeneficiario', 'segurancasocial'] },
-  { key: 'birthDate', label: 'Data de nascimento', aliases: ['datadenascimento', 'nascimento', 'datanascimento', 'birthdate'] },
-  { key: 'gender', label: 'Género', aliases: ['genero', 'sexo', 'gender'] },
-  { key: 'maritalStatus', label: 'Estado civil', aliases: ['estadocivil', 'maritalstatus'] },
-  { key: 'nationality', label: 'Nacionalidade', aliases: ['nacionalidade', 'nationality', 'pais'] },
-  { key: 'birthPlace', label: 'Naturalidade', aliases: ['naturalidade', 'localdenascimento', 'birthplace'] },
-  { key: 'documentType', label: 'Tipo de documento', aliases: ['tipodedocumento', 'tipodocumento', 'documento', 'tipodoc'] },
-  { key: 'documentNumber', label: 'N.º do documento', aliases: ['numerododocumento', 'numerodocumento', 'ndocumento', 'numerobi', 'bi', 'passaporte'] },
-  { key: 'documentIssuedAt', label: 'Emissão do documento', aliases: ['datadeemissao', 'emissao', 'dataemissao', 'emissaodocumento'] },
-  { key: 'documentExpiresAt', label: 'Validade do documento', aliases: ['datadevalidade', 'validade', 'datavalidade', 'expira', 'expiracao'] },
-  { key: 'workVisaNumber', label: 'N.º do visto de trabalho', aliases: ['vistodetrabalho', 'numerodovisto', 'visto'] },
-  { key: 'workVisaExpiresAt', label: 'Validade do visto', aliases: ['validadedovisto', 'datavalidadevisto'] },
-  { key: 'province', label: 'Província', aliases: ['provincia', 'provinciaderesidencia'] },
-  { key: 'municipality', label: 'Município', aliases: ['municipio', 'cidade', 'concelho'] },
-  { key: 'address', label: 'Morada', aliases: ['morada', 'endereco', 'enderecocompleto', 'rua', 'address'] },
-  { key: 'educationLevel', label: 'Nível académico', aliases: ['nivelacademico', 'habilitacoes', 'habilitacoesliterarias', 'escolaridade', 'formacao'] },
-  { key: 'educationCourse', label: 'Curso / área', aliases: ['curso', 'cursoarea', 'areaformacao', 'formacaoarea'] },
-  { key: 'educationInstitution', label: 'Instituição de ensino', aliases: ['instituicao', 'instituicaodeensino', 'escola', 'universidade'] },
-  { key: 'educationCompletionYear', label: 'Ano de conclusão', aliases: ['anodeconclusao', 'conclusao', 'anoformacao'] },
-  { key: 'profession', label: 'Profissão', aliases: ['profissao', 'occupation', 'profession'] },
-  { key: 'professionalCategory', label: 'Categoria profissional', aliases: ['categoria', 'categoriaprofissional', 'grau'] },
-  { key: 'workCenter', label: 'Centro de trabalho', aliases: ['centrodetrabalho', 'localdetrabalho', 'unidade', 'estabelecimento', 'delegacao'] },
-  { key: 'professionalSituation', label: 'Situação profissional', aliases: ['situacaoprofissional', 'situacao', 'vinculo'] },
-  { key: 'contract', label: 'Tipo de contrato', aliases: ['tipodecontrato', 'contrato', 'regime', 'vinculocontratual'] },
-  { key: 'contractEndDate', label: 'Fim do contrato', aliases: ['fimdocontrato', 'terminodocontrato', 'datadefim', 'fimcontrato'] },
-  { key: 'dailyHours', label: 'Horas diárias', aliases: ['horasdiarias', 'horadiaria', 'cargahorariadiaria'] },
-  { key: 'weeklyHours', label: 'Horas semanais', aliases: ['horassemanais', 'horasemanal', 'cargahorariasemanal'] },
-  { key: 'emergencyContactName', label: 'Contacto de emergência', aliases: ['contactodeemergencia', 'nomecontactoemergencia', 'contactoemergencianome'] },
-  { key: 'emergencyContactRelation', label: 'Parentesco do contacto', aliases: ['parentesco', 'grauparentesco'] },
-  { key: 'emergencyContactPhone', label: 'Telefone de emergência', aliases: ['telefoneemergencia', 'telefonecontactoemergencia', 'telemovelemergencia'] },
-  { key: 'iban', label: 'IBAN', aliases: ['iban', 'numerodeconta', 'contabancaria', 'conta'] },
-  { key: 'dependents', label: 'Dependentes', aliases: ['dependentes', 'numerodedependentes', 'agregadofamiliar'] },
-  { key: 'notes', label: 'Observações', aliases: ['observacoes', 'notas', 'comentarios', 'obs'] },
-  { key: 'status', label: 'Estado', aliases: ['estado', 'status', 'situacaofuncionario'] },
+  { key: 'email', label: 'E-mail', group: 'tabela', aliases: ['email', 'e-mail', 'emailprofissional', 'correioeletronico', 'correio', 'mail', 'emailcorporativo'] },
+  { key: 'department', label: 'Departamento', group: 'tabela', aliases: ['departamento', 'sector', 'setor', 'department', 'area', 'direcao'] },
+  { key: 'role', label: 'Cargo', group: 'tabela', aliases: ['cargo', 'funcao', 'position', 'jobtitle', 'cargofuncao'] },
+  { key: 'salary', label: 'Salário base (AOA)', group: 'tabela', aliases: ['salariobase', 'salario', 'salariobaseaoa', 'salariobasekoa', 'salariomensal', 'remuneracao', 'remuneracaobase', 'vencimento', 'ordenado', 'salary', 'salariobruto'] },
+  { key: 'joinDate', label: 'Data de admissão', group: 'tabela', aliases: ['datadeadmissao', 'admissao', 'datadeentrada', 'entrada', 'datainicio', 'iniciocontrato', 'joindate', 'hiredate'] },
+  { key: 'phone', label: 'Telefone', group: 'tabela', aliases: ['telefone', 'telemovel', 'contacto', 'contactotelefonico', 'telefonecontacto', 'phone', 'mobile', 'celular'] },
+  { key: 'status', label: 'Estado', group: 'tabela', aliases: ['estado', 'status', 'situacaofuncionario'] },
+  { key: 'location', label: 'Localização', group: 'ficha', aliases: ['localizacao', 'cidadeepais', 'localdetrabalho', 'residencia', 'cidade'] },
+  { key: 'nif', label: 'NIF', group: 'ficha', aliases: ['nif', 'nuif', 'numerodeidentificacaofiscal', 'numerofiscal', 'contribuinte', 'taxid'] },
+  { key: 'niss', label: 'NISS (INSS)', group: 'ficha', aliases: ['niss', 'inss', 'numerodesegurancasocial', 'numerobeneficiario', 'segurancasocial'] },
+  { key: 'birthDate', label: 'Data de nascimento', group: 'ficha', aliases: ['datadenascimento', 'nascimento', 'datanascimento', 'birthdate'] },
+  { key: 'gender', label: 'Género', group: 'ficha', aliases: ['genero', 'sexo', 'gender'] },
+  { key: 'maritalStatus', label: 'Estado civil', group: 'ficha', aliases: ['estadocivil', 'maritalstatus'] },
+  { key: 'nationality', label: 'Nacionalidade', group: 'ficha', aliases: ['nacionalidade', 'nationality', 'pais'] },
+  { key: 'birthPlace', label: 'Naturalidade', group: 'ficha', aliases: ['naturalidade', 'localdenascimento', 'birthplace'] },
+  { key: 'documentType', label: 'Tipo de documento', group: 'ficha', aliases: ['tipodedocumento', 'tipodocumento', 'documento', 'tipodoc'] },
+  { key: 'documentNumber', label: 'N.º do documento', group: 'ficha', aliases: ['numerododocumento', 'numerodocumento', 'ndocumento', 'numerobi', 'bi', 'passaporte'] },
+  { key: 'documentIssuedAt', label: 'Emissão do documento', group: 'ficha', aliases: ['datadeemissao', 'emissao', 'dataemissao', 'emissaodocumento'] },
+  { key: 'documentExpiresAt', label: 'Validade do documento', group: 'ficha', aliases: ['datadevalidade', 'validade', 'datavalidade', 'expira', 'expiracao'] },
+  { key: 'workVisaNumber', label: 'N.º do visto de trabalho', group: 'ficha', aliases: ['vistodetrabalho', 'numerodovisto', 'visto'] },
+  { key: 'workVisaExpiresAt', label: 'Validade do visto', group: 'ficha', aliases: ['validadedovisto', 'datavalidadevisto'] },
+  { key: 'province', label: 'Província', group: 'ficha', aliases: ['provincia', 'provinciaderesidencia'] },
+  { key: 'municipality', label: 'Município', group: 'ficha', aliases: ['municipio', 'cidade', 'concelho'] },
+  { key: 'address', label: 'Morada', group: 'ficha', aliases: ['morada', 'endereco', 'enderecocompleto', 'rua', 'address'] },
+  { key: 'educationLevel', label: 'Nível académico', group: 'ficha', aliases: ['nivelacademico', 'habilitacoes', 'habilitacoesliterarias', 'escolaridade', 'formacao'] },
+  { key: 'educationCourse', label: 'Curso / área', group: 'ficha', aliases: ['curso', 'cursoarea', 'areaformacao', 'formacaoarea'] },
+  { key: 'educationInstitution', label: 'Instituição de ensino', group: 'ficha', aliases: ['instituicao', 'instituicaodeensino', 'escola', 'universidade'] },
+  { key: 'educationCompletionYear', label: 'Ano de conclusão', group: 'ficha', aliases: ['anodeconclusao', 'conclusao', 'anoformacao'] },
+  { key: 'profession', label: 'Profissão', group: 'ficha', aliases: ['profissao', 'occupation', 'profession'] },
+  { key: 'professionalCategory', label: 'Categoria profissional', group: 'ficha', aliases: ['categoria', 'categoriaprofissional', 'grau'] },
+  { key: 'workCenter', label: 'Centro de trabalho', group: 'ficha', aliases: ['centrodetrabalho', 'localdetrabalho', 'unidade', 'estabelecimento', 'delegacao'] },
+  { key: 'professionalSituation', label: 'Situação profissional', group: 'ficha', aliases: ['situacaoprofissional', 'situacao', 'vinculo'] },
+  { key: 'contract', label: 'Tipo de contrato', group: 'ficha', aliases: ['tipodecontrato', 'contrato', 'regime', 'vinculocontratual'] },
+  { key: 'contractEndDate', label: 'Fim do contrato', group: 'ficha', aliases: ['fimdocontrato', 'terminodocontrato', 'datadefim', 'fimcontrato'] },
+  { key: 'dailyHours', label: 'Horas diárias', group: 'ficha', aliases: ['horasdiarias', 'horadiaria', 'cargahorariadiaria'] },
+  { key: 'weeklyHours', label: 'Horas semanais', group: 'ficha', aliases: ['horassemanais', 'horasemanal', 'cargahorariasemanal'] },
+  { key: 'emergencyContactName', label: 'Contacto de emergência', group: 'ficha', aliases: ['contactodeemergencia', 'nomecontactoemergencia', 'contactoemergencianome'] },
+  { key: 'emergencyContactRelation', label: 'Parentesco do contacto', group: 'ficha', aliases: ['parentesco', 'grauparentesco'] },
+  { key: 'emergencyContactPhone', label: 'Telefone de emergência', group: 'ficha', aliases: ['telefoneemergencia', 'telefonecontactoemergencia', 'telemovelemergencia'] },
+  { key: 'iban', label: 'IBAN', group: 'ficha', aliases: ['iban', 'numerodeconta', 'contabancaria', 'conta'] },
+  { key: 'dependents', label: 'Dependentes', group: 'ficha', aliases: ['dependentes', 'numerodedependentes', 'agregadofamiliar'] },
+  { key: 'notes', label: 'Observações', group: 'ficha', aliases: ['observacoes', 'notas', 'comentarios', 'obs'] },
 ];
 
 export const IMPORT_FIELDS = FIELD_DEFINITIONS;
@@ -197,6 +222,13 @@ for (const field of FIELD_DEFINITIONS) {
   }
 }
 
+/** Número de colunas de uma linha reconhecidas como campo conhecido. */
+const rowHeaderMatches = (row: string[]): number =>
+  row.reduce(
+    (total, cell) => total + (ALIAS_LOOKUP.has(normalizeKey(cell ?? '')) ? 1 : 0),
+    0
+  );
+
 /** Deteta a linha de cabeçalho: a que tiver mais colunas reconhecidas. */
 export function findHeaderRow(rows: string[][]): number {
   let bestIndex = -1;
@@ -204,10 +236,7 @@ export function findHeaderRow(rows: string[][]): number {
   const limit = Math.min(rows.length, 15);
 
   for (let index = 0; index < limit; index += 1) {
-    const matches = rows[index].reduce(
-      (total, cell) => total + (ALIAS_LOOKUP.has(normalizeKey(cell ?? '')) ? 1 : 0),
-      0
-    );
+    const matches = rowHeaderMatches(rows[index]);
     if (matches > bestMatches) {
       bestMatches = matches;
       bestIndex = index;
@@ -215,6 +244,21 @@ export function findHeaderRow(rows: string[][]): number {
   }
 
   return bestMatches > 0 ? bestIndex : 0;
+}
+
+/**
+ * Quantas colunas reconhecidas tem a melhor linha da folha. Serve para escolher
+ * a folha certa num livro do Excel com várias abas (capa, resumo, dados...).
+ */
+export function headerMatchScore(rows: string[][]): number {
+  const limit = Math.min(rows.length, 15);
+  let best = 0;
+
+  for (let index = 0; index < limit; index += 1) {
+    best = Math.max(best, rowHeaderMatches(rows[index]));
+  }
+
+  return best;
 }
 
 export type ColumnMatchSource = 'alias' | 'fuzzy' | 'content';
@@ -653,10 +697,51 @@ export function resolveEnum(field: ImportFieldKey, value: string): string | null
   return prefix ?? null;
 }
 
+/**
+ * Procura um nome já existente que corresponda ao valor da folha.
+ *
+ * A folha do RH escreve quase sempre o mesmo departamento de forma ligeiramente
+ * diferente ("Operações" / "Operacoes" / "Operação"). Sem isto, cada importação
+ * criava departamentos e cargos duplicados.
+ */
+export function matchKnownName(value: string, known: string[]): string | null {
+  const key = normalizeKey(value);
+  if (!key) return null;
+
+  const exact = known.find((item) => normalizeKey(item) === key);
+  if (exact) return exact;
+
+  let best: { name: string; score: number } | null = null;
+
+  for (const item of known) {
+    const other = normalizeKey(item);
+    if (!other) continue;
+
+    // "Operacoes" ⊂ "Operacoes Luanda" — só a partir de 5 letras para não
+    // confundir "RH" com "RH e Administração".
+    const shorter = other.length <= key.length ? other : key;
+    const longer = shorter === other ? key : other;
+    let score = 0;
+    if (shorter.length >= 5 && longer.includes(shorter)) score = 0.92;
+    else score = similarity(key, other) * 0.95;
+
+    if (score >= 0.9 && (!best || score > best.score)) best = { name: item, score };
+  }
+
+  return best?.name ?? null;
+}
+
 const digitsOnly = (value: string) => value.replace(/\D/g, '');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NIF_PATTERN = /^[A-Z0-9]{9,14}$/;
+
+/** Telefone angolano válido: 9 dígitos a começar por 9, com ou sem +244. */
+const isValidAngolanPhoneValue = (value: string): boolean => {
+  const digits = digitsOnly(value);
+  const national = digits.startsWith('244') && digits.length === 12 ? digits.slice(3) : digits;
+  return /^9\d{8}$/.test(national);
+};
 
 const cellText = (value: string | undefined) => (value ?? '').trim();
 
@@ -673,6 +758,8 @@ export interface BuildPreviewOptions {
   existingEmails: string[];
   knownDepartments: string[];
   knownRoles: string[];
+  /** O que fazer quando o e-mail já pertence a um funcionário. */
+  duplicateMode?: ImportDuplicateMode;
 }
 
 /** Aplica o mapeamento, valida cada linha e prepara o rascunho a importar. */
@@ -682,11 +769,16 @@ export function buildImportPreview({
   existingEmails,
   knownDepartments,
   knownRoles,
+  duplicateMode = 'skip',
 }: BuildPreviewOptions): ImportPreview {
   const seenEmails = new Map<string, number>();
-  const taken = new Set(existingEmails.map((email) => email.trim().toLowerCase()));
-  const departments = new Set(knownDepartments.filter(Boolean));
-  const roles = new Set(knownRoles.filter(Boolean));
+  const taken = new Set(
+    existingEmails.map((email) => email.trim().toLowerCase()).filter(Boolean)
+  );
+  const departmentNames = knownDepartments.filter(Boolean);
+  const roleNames = knownRoles.filter(Boolean);
+  const departments = new Set(departmentNames);
+  const roles = new Set(roleNames);
   const newDepartments: string[] = [];
   const newRoles: string[] = [];
 
@@ -701,7 +793,7 @@ export function buildImportPreview({
       if (!raw) return undefined;
       const resolved = resolveEnum(field, raw);
       if (!resolved) {
-        warnings.push(`"${raw}" não é um ${label} reconhecido; ficou em branco.`);
+        warnings.push(`O valor de ${label} (${raw}) não é conhecido. Ficou em branco; pode completar mais tarde na ficha.`);
         return undefined;
       }
       return resolved;
@@ -712,7 +804,7 @@ export function buildImportPreview({
       if (!raw) return undefined;
       const parsed = parseImportDate(raw);
       if (!parsed) {
-        errors.push(`${label}: "${raw}" não é uma data válida.`);
+        errors.push(`${label} inválida: por favor escreva a data como dia/mês/ano (ex.: 05/01/2026). Valor na folha: ${raw}.`);
         return undefined;
       }
       return parsed;
@@ -720,132 +812,229 @@ export function buildImportPreview({
 
     const name = cell(row, mapping, 'name');
     const email = cell(row, mapping, 'email').toLowerCase();
-    const department = cell(row, mapping, 'department');
-    const role = cell(row, mapping, 'role');
+    const rawDepartment = cell(row, mapping, 'department');
+    const rawRole = cell(row, mapping, 'role');
+
+    // Aproveita o departamento/cargo já existente mesmo com acentos, maiúsculas
+    // ou pequenas diferenças, para não criar duplicados a cada importação.
+    const matchedDepartment = rawDepartment
+      ? matchKnownName(rawDepartment, departmentNames)
+      : null;
+    const matchedRole = rawRole ? matchKnownName(rawRole, roleNames) : null;
+    const department = matchedDepartment ?? rawDepartment;
+    const role = matchedRole ?? rawRole;
+
+    if (matchedDepartment && matchedDepartment !== rawDepartment) {
+      warnings.push(
+        `"${rawDepartment}" corresponde ao departamento existente "${matchedDepartment}".`
+      );
+    }
+    if (matchedRole && matchedRole !== rawRole) {
+      warnings.push(`"${rawRole}" corresponde ao cargo existente "${matchedRole}".`);
+    }
+
     const salaryRaw = cell(row, mapping, 'salary');
     const salary = parseImportMoney(salaryRaw);
     const joinDate = readDate('joinDate', 'Data de admissão') ?? '';
 
-    if (name.length < 3) errors.push('Indique o nome completo.');
+    if (name.length < 3) errors.push('Falta o nome completo. Escreva o nome da pessoa na coluna do nome.');
+
+    const exists = Boolean(email) && taken.has(email);
     if (email) {
       if (!EMAIL_PATTERN.test(email)) {
-        errors.push('O e-mail não é válido.');
-      } else if (taken.has(email)) {
-        errors.push('Já existe um funcionário com este e-mail.');
+        errors.push('O e-mail tem um erro. Escreva um e-mail completo, por exemplo nome@empresa.com.');
       } else if (seenEmails.has(email)) {
-        errors.push(`E-mail repetido na folha (também na linha ${seenEmails.get(email)}).`);
+        errors.push(`O mesmo e-mail aparece também na linha ${seenEmails.get(email)}. Apague uma das duas linhas ou corrija um dos e-mails.`);
+      } else if (exists) {
+        warnings.push(
+          duplicateMode === 'update'
+            ? 'Esta pessoa já existe. Os dados desta folha vão atualizar a ficha dela.'
+            : 'Esta pessoa já existe (mesmo e-mail). A linha será ignorada. Ative «Atualizar fichas» se quiser atualizar.'
+        );
       }
     }
+
     // O salário não bloqueia a importação: entra a 0 e fica assinalado para
     // completar na ficha, em vez de travar o lote inteiro.
     const salaryMissing = !salaryRaw || salary === null || salary <= 0;
     if (salaryRaw && salaryMissing) {
-      warnings.push('O salário base não foi reconhecido; ficou a 0 e por completar.');
+      warnings.push('O salário não foi lido. A pessoa entra sem salário e fica «Por completar» — pode preencher depois.');
     }
 
     const nif = cell(row, mapping, 'nif').toUpperCase();
     if (nif && !NIF_PATTERN.test(nif)) {
-      warnings.push('O NIF indicado não tem o formato esperado; importado na mesma.');
+      warnings.push('O NIF parece ter um erro de formato. Mesmo assim, foi guardado. Confira quando puder.');
     }
 
     const niss = digitsOnly(cell(row, mapping, 'niss'));
     if (cell(row, mapping, 'niss') && (niss.length < 9 || niss.length > 11)) {
-      warnings.push('O NISS deve ter 9 a 11 dígitos; ficou em branco.');
+      warnings.push('O NISS deve ter 9 a 11 números. Como estava fora disso, ficou em branco.');
     }
 
     const phone = cell(row, mapping, 'phone');
     const phoneDigits = digitsOnly(phone);
     if (phone && (phoneDigits.length < 9 || phoneDigits.length > 15)) {
-      warnings.push('O telefone deve ter 9 a 15 dígitos; ficou em branco.');
+      warnings.push('O telefone tem números a mais ou a menos. A pessoa entra, mas o telefone ficou em branco.');
+    }
+
+    const emailValid = EMAIL_PATTERN.test(email);
+    const phoneValid = isValidAngolanPhoneValue(phone);
+    if (!emailValid && !phoneValid) {
+      errors.push('Falta contacto válido. Escreva um e-mail válido ou um telefone angolano válido (9 números a começar por 9, ex.: +244 923 000 111).');
     }
 
     const birthDate = readDate('birthDate', 'Data de nascimento');
-    if (birthDate && birthDate > today) errors.push('A data de nascimento não pode ser futura.');
+    if (birthDate && birthDate > today) errors.push('A data de nascimento está no futuro. Confira o ano.');
 
     const documentIssuedAt = readDate('documentIssuedAt', 'Emissão do documento');
     const documentExpiresAt = readDate('documentExpiresAt', 'Validade do documento');
     if (documentIssuedAt && documentExpiresAt && documentExpiresAt <= documentIssuedAt) {
-      errors.push('A validade do documento deve ser posterior à emissão.');
+      errors.push('A validade do documento vem antes da emissão. Confira as duas datas.');
     }
 
     const contractEndDate = readDate('contractEndDate', 'Fim do contrato');
     const professionalSituation = readEnum('professionalSituation', 'situação profissional');
-    const contract = (readEnum('contract', 'tipo de contrato') ?? 'Efetivo') as Employee['contract'];
+    const contractValue = readEnum('contract', 'tipo de contrato');
+    const contract = (contractValue ?? 'Efetivo') as Employee['contract'];
     if (contract !== 'Efetivo' && !contractEndDate) {
-      warnings.push('Contrato sem data de fim; pode ser completado mais tarde.');
+      warnings.push('Este contrato precisa de data de fim. Pode preencher depois, na ficha.');
     }
+
+    const status = readEnum('status', 'estado') as Employee['status'] | undefined;
+    const gender = readEnum('gender', 'género') as Employee['gender'] | undefined;
+    const maritalStatus = readEnum('maritalStatus', 'estado civil') as Employee['maritalStatus'] | undefined;
+    const documentType = readEnum('documentType', 'tipo de documento') as Employee['documentType'] | undefined;
+    const province = readEnum('province', 'província');
+    const educationLevel = readEnum('educationLevel', 'nível académico') as Employee['educationLevel'] | undefined;
 
     const dailyHours = Number(cell(row, mapping, 'dailyHours').replace(',', '.'));
     const weeklyHours = Number(cell(row, mapping, 'weeklyHours').replace(',', '.'));
     const dependents = Number(cell(row, mapping, 'dependents'));
 
-    const ready = errors.length === 0;
+    const ready = errors.length === 0 && (!exists || duplicateMode === 'update');
     const notes = cell(row, mapping, 'notes');
-    const pendingNotes = ready && salaryMissing ? 'Salário base por completar.' : '';
+    const pendingNotes = ready && !exists && salaryMissing ? 'Salário base por completar.' : '';
 
-    // Só se anuncia o que vai mesmo ser criado: linhas com erros não entram.
-    if (ready && department && !departments.has(department)) {
+    // Só se anuncia o que vai mesmo ser criado: linhas com erros não entram e
+    // uma atualização não cria departamentos/cargos novos.
+    if (ready && !exists && department && !departments.has(department)) {
       departments.add(department);
       newDepartments.push(department);
       warnings.push(`O departamento "${department}" será criado.`);
     }
-    if (ready && role && !roles.has(role)) {
+    if (ready && !exists && role && !roles.has(role)) {
       roles.add(role);
       newRoles.push(role);
       warnings.push(`O cargo "${role}" será criado.`);
     }
 
-    if (email && !taken.has(email) && !seenEmails.has(email)) {
+    if (email && !seenEmails.has(email)) {
       seenEmails.set(email, row.line);
     }
 
-    const draft: ImportEmployeeDraft | null = ready
-      ? {
-          name,
-          email,
-          phone: phoneDigits.length >= 9 && phoneDigits.length <= 15 ? phone : '',
-          location: '',
-          department,
-          role,
-          salary: salary ?? 0,
-          status: (readEnum('status', 'estado') as Employee['status']) ?? 'Ativo',
-          joinDate,
-          contract,
-          notes: [notes, pendingNotes].filter(Boolean).join(' '),
-          nif,
-          niss: niss.length >= 9 && niss.length <= 11 ? niss : undefined,
-          birthDate,
-          gender: readEnum('gender', 'género') as Employee['gender'],
-          maritalStatus: readEnum('maritalStatus', 'estado civil') as Employee['maritalStatus'],
-          nationality: cell(row, mapping, 'nationality') || undefined,
-          birthPlace: cell(row, mapping, 'birthPlace') || undefined,
-          documentType: readEnum('documentType', 'tipo de documento') as Employee['documentType'],
-          documentNumber: cell(row, mapping, 'documentNumber') || undefined,
-          documentIssuedAt,
-          documentExpiresAt,
-          workVisaNumber: cell(row, mapping, 'workVisaNumber') || undefined,
-          workVisaExpiresAt: readDate('workVisaExpiresAt', 'Validade do visto'),
-          province: readEnum('province', 'província'),
-          municipality: cell(row, mapping, 'municipality') || undefined,
-          address: cell(row, mapping, 'address') || undefined,
-          educationLevel: readEnum('educationLevel', 'nível académico') as Employee['educationLevel'],
-          educationCourse: cell(row, mapping, 'educationCourse') || undefined,
-          educationInstitution: cell(row, mapping, 'educationInstitution') || undefined,
-          educationCompletionYear: cell(row, mapping, 'educationCompletionYear') || undefined,
-          profession: cell(row, mapping, 'profession') || undefined,
-          professionalCategory: cell(row, mapping, 'professionalCategory') || undefined,
-          workCenter: cell(row, mapping, 'workCenter') || undefined,
-          professionalSituation: professionalSituation as Employee['professionalSituation'],
-          dailyHours: Number.isFinite(dailyHours) && dailyHours > 0 ? dailyHours : undefined,
-          weeklyHours: Number.isFinite(weeklyHours) && weeklyHours > 0 ? weeklyHours : undefined,
-          contractEndDate,
-          emergencyContactName: cell(row, mapping, 'emergencyContactName') || undefined,
-          emergencyContactRelation: cell(row, mapping, 'emergencyContactRelation') || undefined,
-          emergencyContactPhone: cell(row, mapping, 'emergencyContactPhone') || undefined,
-          iban: cell(row, mapping, 'iban').toUpperCase() || undefined,
-          dependents: Number.isInteger(dependents) && dependents >= 0 ? dependents : 0,
-        }
-      : null;
+    // Só os campos que vêm preenchidos na folha: numa atualização, o que não
+    // está na folha mantém o valor que já está na ficha.
+    const patch: Partial<ImportEmployeeDraft> = {};
+    const put = <K extends keyof ImportEmployeeDraft>(
+      key: K,
+      value: ImportEmployeeDraft[K] | undefined
+    ) => {
+      if (value === undefined || value === null) return;
+      if (typeof value === 'string' && value.trim() === '') return;
+      if (key === 'salary' && !(typeof value === 'number' && value > 0)) return;
+      patch[key] = value;
+    };
+
+    const validPhone = isValidAngolanPhoneValue(phone) || (phoneDigits.length >= 9 && phoneDigits.length <= 15 && emailValid);
+
+    put('name', name);
+    put('email', email);
+    put('phone', validPhone ? phone : undefined);
+    put('location', cell(row, mapping, 'location') || undefined);
+    put('department', department);
+    put('role', role);
+    put('salary', salary ?? undefined);
+    put('status', status);
+    put('joinDate', joinDate || undefined);
+    put('contract', contractValue ? contract : undefined);
+    put('nif', nif || undefined);
+    put('niss', niss.length >= 9 && niss.length <= 11 ? niss : undefined);
+    put('birthDate', birthDate);
+    put('gender', gender);
+    put('maritalStatus', maritalStatus);
+    put('nationality', cell(row, mapping, 'nationality') || undefined);
+    put('birthPlace', cell(row, mapping, 'birthPlace') || undefined);
+    put('documentType', documentType);
+    put('documentNumber', cell(row, mapping, 'documentNumber') || undefined);
+    put('documentIssuedAt', documentIssuedAt);
+    put('documentExpiresAt', documentExpiresAt);
+    put('workVisaNumber', cell(row, mapping, 'workVisaNumber') || undefined);
+    put('workVisaExpiresAt', readDate('workVisaExpiresAt', 'Validade do visto'));
+    put('province', province);
+    put('municipality', cell(row, mapping, 'municipality') || undefined);
+    put('address', cell(row, mapping, 'address') || undefined);
+    put('educationLevel', educationLevel);
+    put('educationCourse', cell(row, mapping, 'educationCourse') || undefined);
+    put('educationInstitution', cell(row, mapping, 'educationInstitution') || undefined);
+    put('educationCompletionYear', cell(row, mapping, 'educationCompletionYear') || undefined);
+    put('profession', cell(row, mapping, 'profession') || undefined);
+    put('professionalCategory', cell(row, mapping, 'professionalCategory') || undefined);
+    put('workCenter', cell(row, mapping, 'workCenter') || undefined);
+    put(
+      'professionalSituation',
+      professionalSituation as Employee['professionalSituation'] | undefined
+    );
+    put('dailyHours', Number.isFinite(dailyHours) && dailyHours > 0 ? dailyHours : undefined);
+    put('weeklyHours', Number.isFinite(weeklyHours) && weeklyHours > 0 ? weeklyHours : undefined);
+    put('contractEndDate', contractEndDate);
+    put('emergencyContactName', cell(row, mapping, 'emergencyContactName') || undefined);
+    put('emergencyContactRelation', cell(row, mapping, 'emergencyContactRelation') || undefined);
+    put('emergencyContactPhone', cell(row, mapping, 'emergencyContactPhone') || undefined);
+    put('iban', cell(row, mapping, 'iban').toUpperCase() || undefined);
+    put(
+      'dependents',
+      Number.isInteger(dependents) && dependents >= 0 ? dependents : undefined
+    );
+    put('notes', [notes, pendingNotes].filter(Boolean).join(' ') || undefined);
+
+    // Valores base para criar; o patch não os pode deixar em falta.
+    const base: ImportEmployeeDraft = {
+      name,
+      email,
+      phone: validPhone ? phone : '',
+      location: cell(row, mapping, 'location'),
+      department,
+      role,
+      salary: salary ?? 0,
+      status: status ?? 'Ativo',
+      joinDate,
+      contract,
+      notes: [notes, pendingNotes].filter(Boolean).join(' '),
+      dependents: 0,
+      nif,
+    };
+
+    const draft: ImportEmployeeDraft | null =
+      ready && !exists
+        ? {
+            ...base,
+            ...patch,
+            // Reforço dos obrigatórios: o spread de um `Partial` faz o
+            // TypeScript tratá-los como possivelmente undefined.
+            name,
+            email,
+            phone: base.phone,
+            location: base.location,
+            department,
+            role,
+            salary: base.salary,
+            status: base.status,
+            joinDate,
+            contract,
+            notes: base.notes,
+            nif,
+          }
+        : null;
 
     return {
       line: row.line,
@@ -856,10 +1045,12 @@ export function buildImportPreview({
       role,
       salary,
       joinDate,
+      existing: exists,
       ready,
       errors,
       warnings,
       draft,
+      patch: ready && exists ? patch : null,
     };
   });
 
@@ -869,8 +1060,11 @@ export function buildImportPreview({
     rows: previewRows,
     total: previewRows.length,
     ready: readyRows.length,
-    withErrors: previewRows.length - readyRows.length,
-    withoutSalary: readyRows.filter((row) => (row.draft?.salary ?? 0) <= 0).length,
+    updates: readyRows.filter((row) => row.existing).length,
+    skipped: previewRows.filter((row) => row.existing && !row.ready).length,
+    withErrors: previewRows.filter((row) => row.errors.length > 0).length,
+    withoutSalary: readyRows.filter((row) => !row.existing && (row.draft?.salary ?? 0) <= 0)
+      .length,
     newDepartments,
     newRoles,
   };
@@ -880,59 +1074,141 @@ const escapeCsv = (value: string) =>
   /[";\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 /**
+ * Linhas com erro em formato tabela (texto), prontas para Excel. Inclui a
+ * linha original e o que corrigir. Devolve cabeçalhos + linhas.
+ */
+export function buildRejectedRowsTable(
+  headers: string[],
+  rows: ImportPreviewRow[]
+): { headers: string[]; lines: string[][] } {
+  const rejected = rows.filter((row) => row.errors.length > 0);
+  return {
+    headers: ['Linha', ...headers, 'O que corrigir'],
+    lines: rejected.map((row) => [
+      String(row.line),
+      ...headers.map((_, index) => row.values[index] ?? ''),
+      row.errors.join(' '),
+    ]),
+  };
+}
+
+/**
  * CSV com as linhas que não entraram, mantendo as colunas originais e juntando
  * o motivo. É o ficheiro que o utilizador corrige e volta a importar.
  */
 export function buildRejectedRowsCsv(headers: string[], rows: ImportPreviewRow[]): string {
-  const rejected = rows.filter((row) => !row.ready);
-  const header = [...headers, 'Motivo da rejeição'];
-  const lines = rejected.map((row) => [
-    ...headers.map((_, index) => row.values[index] ?? ''),
-    row.errors.join(' '),
-  ]);
+  // Só as linhas com erros: as ignoradas por já existirem não precisam de
+  // correção nenhuma no Excel.
+  const table = buildRejectedRowsTable(headers, rows);
 
-  return `\uFEFF${[header, ...lines]
+  return `\uFEFF${[table.headers, ...table.lines]
     .map((cells) => cells.map(escapeCsv).join(';'))
     .join('\n')}\n`;
 }
 
+/**
+ * Cabeçalhos do modelo — partilhados pelo CSV e pelo Excel (.xlsx).
+ *
+ * Os campos essenciais vêm primeiro (vão para a tabela/lista). Os restantes
+ * vêm depois e são guardados na ficha do funcionário (mapa de caracterização).
+ */
+export const IMPORT_TEMPLATE_HEADERS = [
+  'Nome completo',
+  'E-mail',
+  'Telefone',
+  'Departamento',
+  'Cargo',
+  'Salário base (AOA)',
+  'Data de admissão',
+  'Estado',
+  'NIF',
+  'NISS',
+  'Data de nascimento',
+  'Género',
+  'Estado civil',
+  'Nacionalidade',
+  'Naturalidade',
+  'Tipo de documento',
+  'N.º do documento',
+  'Emissão do documento',
+  'Validade do documento',
+  'N.º do visto de trabalho',
+  'Validade do visto',
+  'Província',
+  'Município',
+  'Morada',
+  'Localização',
+  'Nível académico',
+  'Curso / área',
+  'Instituição de ensino',
+  'Ano de conclusão',
+  'Profissão',
+  'Categoria profissional',
+  'Centro de trabalho',
+  'Situação profissional',
+  'Tipo de contrato',
+  'Fim do contrato',
+  'Horas diárias',
+  'Horas semanais',
+  'Contacto de emergência',
+  'Parentesco do contacto',
+  'Telefone de emergência',
+  'IBAN',
+  'Dependentes',
+  'Observações',
+] as const;
+
+/** Linha de exemplo do modelo (os dados são fictícios). */
+export const IMPORT_TEMPLATE_EXAMPLE = [
+  'Ana Manuel Domingos',
+  'ana.domingos@empresa.com',
+  '+244 923 000 111',
+  'Operações',
+  'Técnica de Logística',
+  '750000',
+  '05/01/2026',
+  'Ativo',
+  '004123456LA041',
+  '123456789',
+  '18/06/1994',
+  'Feminino',
+  'Solteiro(a)',
+  'Angolana',
+  'Luanda',
+  'Bilhete de Identidade',
+  '004123456LA041',
+  '10/06/2018',
+  '10/06/2028',
+  '',
+  '',
+  'Luanda',
+  'Luanda',
+  'Rua da Liberdade, 12, Ingombota',
+  'Luanda, Angola',
+  'Licenciatura',
+  'Engenharia Informática',
+  'Universidade Agostinho Neto',
+  '2015',
+  'Engenheira de Software',
+  'Técnico Superior',
+  'Sede - Luanda',
+  'Ativo',
+  'Efetivo',
+  '',
+  '8',
+  '40',
+  'Marta Silva',
+  'Cônjuge',
+  '+244 923 000 222',
+  'AO06000600000123456789101',
+  '0',
+  '',
+] as const;
+
 /** Modelo CSV para o utilizador descarregar e preencher. */
 export function buildImportTemplate(): string {
-  const headers = [
-    'Nome completo',
-    'E-mail',
-    'Telefone',
-    'Departamento',
-    'Cargo',
-    'Salário base (AOA)',
-    'Data de admissão',
-    'NIF',
-    'NISS',
-    'Data de nascimento',
-    'Género',
-    'Estado civil',
-    'Província',
-    'Tipo de contrato',
-    'Fim do contrato',
-  ];
-
-  const example = [
-    'Ana Manuel Domingos',
-    'ana.domingos@empresa.com',
-    '+244 923 000 111',
-    'Operações',
-    'Técnica de Logística',
-    '750000',
-    '2026-01-05',
-    '004123456LA041',
-    '123456789',
-    '1994-06-18',
-    'Feminino',
-    'Solteiro(a)',
-    'Luanda',
-    'Efetivo',
-    '',
-  ];
+  const headers = [...IMPORT_TEMPLATE_HEADERS];
+  const example = [...IMPORT_TEMPLATE_EXAMPLE];
 
   return `\uFEFF${headers.map(escapeCsv).join(';')}\n${example.map(escapeCsv).join(';')}\n`;
 }

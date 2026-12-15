@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo — Carta para o Banco (pagamento de salários)</title>
+<style>
+  :root{
+    --ink:#17202b; --muted:#5b6b7c; --line:#cfd8e3; --soft:#eef2f6;
+    --brand:#1b4f8a; --danger:#b42318; --bg:#e9edf2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;padding:24px}
+  .toolbar{max-width:800px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .toolbar p{margin:0;font-size:13px;color:var(--muted)}
+  .toolbar button{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer}
+  .sheet{background:#fff;max-width:800px;margin:0 auto;padding:44px 48px 36px;box-shadow:0 4px 24px rgba(16,24,40,.12)}
+  .model-tag{display:inline-block;background:#fff3cd;color:#664d03;border:1px solid #e6cf8a;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;margin-bottom:20px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:3px solid var(--brand);padding-bottom:18px}
+  .logo{width:54px;height:54px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:bold;font-size:20px;flex:none}
+  .company{flex:1}
+  .company h1{margin:0;font-size:20px}
+  .company p{margin:3px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+  .doc-title{text-align:right;flex:none;font-size:12px;color:var(--muted);line-height:1.7}
+  .doc-title strong{color:var(--ink)}
+  .dest{margin-top:24px;font-size:13px;line-height:1.7}
+  .dest strong{font-size:14px}
+  .subject{margin-top:20px;font-size:13px}
+  .subject strong{background:var(--soft);padding:2px 6px;border-radius:4px}
+  p.body{font-size:13.5px;line-height:1.75;margin:14px 0 0}
+  section{margin-top:22px}
+  h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--brand);border-bottom:1px solid var(--line);padding-bottom:6px}
+  dl.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;font-size:13px;margin:0}
+  dl.grid div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+  dl.grid dt{color:var(--muted)}
+  dl.grid dd{margin:0;font-weight:bold;text-align:right}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--soft);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:8px 10px;border:1px solid var(--line)}
+  th.r,td.r{text-align:right}
+  th.c,td.c{text-align:center}
+  td{padding:8px 10px;border:1px solid var(--line);vertical-align:top}
+  td.num{color:var(--muted);white-space:nowrap}
+  td.iban{font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.r{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:bold}
+  tr.total td{background:var(--soft);font-weight:bold;border-top:2px solid var(--brand)}
+  .words{margin-top:8px;font-size:13px;color:var(--muted)}
+  .words strong{color:var(--ink)}
+  ol.instructions{margin:0;padding-left:20px;font-size:13px;line-height:1.8}
+  .note{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.6;background:var(--soft);border-radius:6px;padding:10px 12px}
+  .signatures{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:52px;font-size:12px;color:var(--muted);text-align:center}
+  .signatures .line{border-top:1px solid var(--ink);padding-top:8px;margin-top:44px}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:10px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .annex{margin-top:16px;display:flex;align-items:center;gap:10px;font-size:13px;border:1px dashed var(--line);border-radius:6px;padding:10px 12px}
+  .annex .icon{display:grid;place-items:center;width:30px;height:30px;border-radius:6px;background:#e6f4ea;color:#137333;font-weight:bold;font-size:11px;flex:none}
+  @media (max-width:640px){
+    body{padding:12px}.sheet{padding:26px 20px}
+    header{flex-direction:column}.doc-title{text-align:left}
+    dl.grid,.signatures{grid-template-columns:1fr}
+    .signatures{gap:28px}
+    table{font-size:12px}
+  }
+  @media print{
+    body{background:#fff;padding:0}
+    .toolbar,.model-tag{display:none}
+    .sheet{box-shadow:none;max-width:none;padding:0}
+    @page{size:A4;margin:16mm}
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <p>Modelo para aprovação. Os nomes, IBAN e valores são fictícios.</p>
+    <button type="button" onclick="window.print()">Imprimir / guardar em PDF</button>
+  </div>
+
+  <article class="sheet">
+    <span class="model-tag">Modelo para aprovação — dados fictícios</span>
+
+    <header>
+      <div class="logo">E</div>
+      <div class="company">
+        <h1>[Nome da Empresa], Lda.</h1>
+        <p>NIF: [0000000000] · [Morada da empresa]<br>
+        Luanda, Angola · Tel.: [+244 000 000 000] · E-mail: [financeiro@suaempresa.ao]</p>
+      </div>
+      <div class="doc-title">
+        <p>Ofício n.º <strong>FIN-2026-12-014</strong><br>
+        Luanda, 05 de dezembro de 2026</p>
+      </div>
+    </header>
+
+    <div class="dest">
+      <strong>Ao Banco [Nome do Banco]</strong><br>
+      Agência [ou Departamento de Empresas]<br>
+      [Morada do banco]<br>
+      Luanda
+    </div>
+
+    <p class="subject">Assunto: <strong>Pedido de transferência de salários — período de novembro de 2026</strong></p>
+
+    <p class="body">Exmos. Senhores,</p>
+    <p class="body">Solicitamos a V. Ex.as que procedam ao débito da nossa conta <strong>n.º [0000 0000 0000 0000]</strong> e à transferência dos valores abaixo indicados para as contas dos nossos funcionários, referentes ao processamento salarial do período de <strong>novembro de 2026</strong>, com valor data de <strong>05/12/2026</strong>.</p>
+
+    <section>
+      <h3>Dados do pagamento</h3>
+      <dl class="grid">
+        <div><dt>Conta a debitar</dt><dd>[0000 0000 0000 0000]</dd></div>
+        <div><dt>IBAN da conta</dt><dd>AO06 0040 0000 0000 0000 0000 0</dd></div>
+        <div><dt>Período</dt><dd>Novembro de 2026</dd></div>
+        <div><dt>Valor data</dt><dd>05/12/2026</dd></div>
+        <div><dt>N.º de transferências</dt><dd>4</dd></div>
+        <div><dt>Referência</dt><dd>SAL-2026-11</dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Transferências solicitadas</h3>
+      <table>
+        <thead>
+          <tr><th class="c" style="width:36px">#</th><th>Nome do funcionário</th><th>IBAN</th><th class="r">Valor a pagar (Kz)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="c num">1</td><td>Maria dos Santos</td><td class="iban">AO06 0040 0000 1234 5678 9012 3</td><td class="r">449.861,53</td></tr>
+          <tr><td class="c num">2</td><td>Carlos Souza</td><td class="iban">AO06 0040 0000 2345 6789 0123 4</td><td class="r">612.400,00</td></tr>
+          <tr><td class="c num">3</td><td>Ana Pereira</td><td class="iban">AO06 0040 0000 3456 7890 1234 5</td><td class="r">318.750,00</td></tr>
+          <tr><td class="c num">4</td><td>João Silva</td><td class="iban">AO06 0040 0000 4567 8901 2345 6</td><td class="r">527.120,75</td></tr>
+          <tr class="total"><td colspan="3">Total a transferir</td><td class="r">1.908.132,28</td></tr>
+        </tbody>
+      </table>
+      <p class="words">Valor total por extenso: <strong>um milhão, novecentos e oito mil, cento e trinta e dois kwanzas e vinte e oito cêntimos</strong>.</p>
+    </section>
+
+    <div class="annex">
+      <span class="icon">XLSX</span>
+      <span><strong>Anexo:</strong> folha em Excel com a mesma lista (nome do funcionário, IBAN e valor a pagar), para carregamento no banco. <br>O total do Excel tem de ser igual ao total desta carta.</span>
+    </div>
+
+    <section>
+      <h3>Instruções</h3>
+      <ol class="instructions">
+        <li>Debitar a conta indicada pela soma dos valores da tabela.</li>
+        <li>Transferir cada valor para o IBAN correspondente, com a referência <strong>SAL-2026-11</strong>.</li>
+        <li>Sem comissões de transferência para a nossa conta, salvo indicação em contrário.</li>
+        <li>Enviar o comprovativo das transferências por e-mail para [financeiro@suaempresa.ao].</li>
+      </ol>
+    </section>
+
+    <p class="note">Em caso de IBAN inválido ou divergência de valores, pedimos que não executem essa transferência e que nos informem de imediato, para correção.</p>
+
+    <p class="body">Agradecemos a habitual colaboração.</p>
+
+    <div class="signatures">
+      <div><div class="line">Administração / Finanças<br>[Nome e assinatura]</div></div>
+      <div><div class="line">Recursos Humanos<br>[Nome e assinatura]</div></div>
+    </div>
+
+    <footer>
+      <span>[Nome da Empresa], Lda. · NIF [0000000000]</span>
+      <span>Ofício n.º FIN-2026-12-014 · Anexo: folha Excel</span>
+    </footer>
+  </article>
+</body>
+</html>

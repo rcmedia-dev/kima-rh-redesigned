@@ -237,13 +237,23 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     const next: FormErrors = {};
     const today = new Date().toISOString().slice(0, 10);
     const phoneDigits = (value: string) => value.replace(/\D/g, '');
+    const isValidAngolanPhone = (value: string) => {
+      const digits = phoneDigits(value);
+      const national = digits.startsWith('244') && digits.length === 12 ? digits.slice(3) : digits;
+      return /^9\d{8}$/.test(national);
+    };
 
     if (values.name.trim().length < 3) next.name = 'Indique o nome completo.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      next.email = 'Indique um e-mail válido.';
-    }
-    if (values.phone.trim() && !/^\d{9,15}$/.test(phoneDigits(values.phone))) {
-      next.phone = 'Indique um telefone com 9 a 15 dígitos.';
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim());
+    const phoneValid = isValidAngolanPhone(values.phone);
+    if (!emailValid && !phoneValid) {
+      next.email = 'Indique um e-mail válido ou um telefone angolano válido.';
+      next.phone = 'Indique um e-mail válido ou um telefone angolano válido.';
+    } else {
+      if (values.email.trim() && !emailValid) next.email = 'Indique um e-mail válido.';
+      if (values.phone.trim() && !phoneValid) {
+        next.phone = 'Indique um telefone angolano válido (9 dígitos, ex.: 923 000 111).';
+      }
     }
     if (!values.birthDate) next.birthDate = 'Indique a data de nascimento.';
     else if (values.birthDate > today) next.birthDate = 'A data de nascimento não pode ser futura.';
@@ -451,7 +461,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="E-mail" htmlFor="employee-email" required error={errors.email} hint="Usado para acesso e comunicações.">
+              <DsField label="E-mail" htmlFor="employee-email" optional error={errors.email} hint="Opcional se indicar telefone angolano. Usado para acesso e convites.">
                 <DsInput
                   id="employee-email"
                   type="email"
@@ -463,7 +473,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Telefone" htmlFor="employee-phone" optional error={errors.phone} hint="Contacto direto do colaborador.">
+              <DsField label="Telefone" htmlFor="employee-phone" optional error={errors.phone} hint="Telefone angolano. Obrigatório se não indicar e-mail.">
                 <DsInput
                   id="employee-phone"
                   type="tel"
@@ -1029,14 +1039,16 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
   const showDate = (value?: string) =>
     value ? formatDateHuman(value) : <span className="text-ds-subtle">Não indicado</span>;
 
-  const contactItems: DetailItem[] = [
+    const contactItems: DetailItem[] = [
     {
       icon: Mail,
       label: 'E-mail',
-      value: (
+      value: employee.email ? (
         <a href={`mailto:${employee.email}`} className="text-ds-brand hover:underline">
           {employee.email}
         </a>
+      ) : (
+        <span className="text-ds-subtle">Não indicado</span>
       ),
     },
     {

@@ -3,6 +3,7 @@ import {
   EDUCATION_LEVELS,
   GENDERS,
   MARITAL_STATUSES,
+  normalizePayrollStatus,
   PROFESSIONAL_SITUATIONS,
 } from '../../mockData';
 import type { Employee, PayrollEntry } from '../../mockData';
@@ -134,19 +135,7 @@ const toPayroll = (doc: RemoteDocument): PayrollEntry => ({
   deductions: Number(doc.deductions ?? 0),
   overtime: Number(doc.overtime ?? 0),
   absenceDeductions: Number(doc.absenceDeductions ?? 0),
-  status: (() => {
-    switch (doc.status) {
-      case 'Pago':
-      case 'Fechado':
-      case 'Aprovado':
-      case 'Em revisão':
-        return doc.status;
-      case 'Processado':
-        return 'Em revisão';
-      default:
-        return 'Rascunho';
-    }
-  })(),
+  status: normalizePayrollStatus(doc.status),
   notes: String(doc.notes ?? ''),
   approvedAt: typeof doc.approvedAt === 'string' ? doc.approvedAt : undefined,
   paidAt: typeof doc.paidAt === 'string' && doc.paidAt ? doc.paidAt : undefined,

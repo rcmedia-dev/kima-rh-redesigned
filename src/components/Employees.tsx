@@ -19,6 +19,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  ScanText,
   Search,
   Trash2,
   UserPlus,
@@ -34,6 +35,7 @@ import {
   GENDERS,
   MARITAL_STATUSES,
   PROFESSIONAL_SITUATIONS,
+  PROVINCES,
   payrollNet,
 } from '../mockData';
 import { CURRENT_PERIOD } from '../mockData';
@@ -41,13 +43,18 @@ import type { Employee, PayrollEntry, PayrollStatus } from '../mockData';
 import { exportExcel } from '../lib/excel';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { formatDateHuman, formatDateRange, formatDateShort, formatTenure } from '../lib/dates';
+import type { BiExtractionResult } from '../lib/employees/ocrFields';
 import { formatMoney, maskMoneyInput, parseMoney } from '../lib/money';
 import { cn } from '../lib/utils';
 import { useHr } from '../store/hr';
 import type { EmployeeDraft } from '../store/hr';
 import { EmployeeInviteDialog } from './EmployeeInviteDialog';
 import { EmployeeImportDialog } from './EmployeeImportDialog';
+import { EmployeeCreateChoice } from './EmployeeCreateChoice';
+import { EmployeeOcrScreen } from './EmployeeOcrScreen';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
+  DsAutocomplete,
   DsAvatar,
   DsBadge,
   DsButton,
@@ -57,6 +64,7 @@ import {
   DsCardFooter,
   DsCardHeader,
   DsCardTitle,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -96,7 +104,6 @@ interface FormValues {
   dailyHours: string;
   weeklyHours: string;
   salary: string;
-  allowance: string;
   bonus: string;
   extraAllowances: { id: string; label: string; amount: string }[];
   emergencyContactRelation: string;
@@ -137,13 +144,17 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   dailyHours: employee?.dailyHours !== undefined ? String(employee.dailyHours) : '8',
   weeklyHours: employee?.weeklyHours !== undefined ? String(employee.weeklyHours) : '40',
   salary: employee ? formatMoney(employee.salary) : '',
-  allowance: employee?.allowance ? formatMoney(employee.allowance) : '',
   bonus: employee?.bonus ? formatMoney(employee.bonus) : '',
-  extraAllowances: (employee?.extraAllowances ?? []).map((item) => ({
-    id: item.id,
-    label: item.label,
-    amount: item.amount ? formatMoney(item.amount) : '',
-  })),
+  extraAllowances: [
+    ...(employee?.allowance && employee.allowance > 0
+      ? [{ id: crypto.randomUUID(), label: 'Subsídio', amount: formatMoney(employee.allowance) }]
+      : []),
+    ...(employee?.extraAllowances ?? []).map((item) => ({
+      id: item.id,
+      label: item.label,
+      amount: item.amount ? formatMoney(item.amount) : '',
+    })),
+  ],
   emergencyContactRelation: employee?.emergencyContactRelation ?? '',
   emergencyContactPhone: employee?.emergencyContactPhone ?? '',
   iban: employee?.iban ?? '',
@@ -161,25 +172,188 @@ const buildSelectOptions = (registered: string[], current: string) => {
   return Array.from(names).map((name) => ({ value: name, label: name }));
 };
 
+const NATIONALITY_SUGGESTIONS = [
+  'Angolana',
+  'Portuguesa',
+  'Brasileira',
+  'Cabo-verdiana',
+  'Guineense',
+  'São-tomense',
+  'Moçambicana',
+  'Congolesa (RDC)',
+  'Congolesa (Brazzaville)',
+  'Namibiana',
+  'Zambiana',
+  'Sul-africana',
+  'Chinesa',
+  'Indiana',
+  'Libanesa',
+  'Cubana',
+  'Espanhola',
+  'Francesa',
+  'Italiana',
+  'Nigeriana',
+  'Camaronesa',
+  'Senegalesa',
+  'Marfinense',
+  'Filipina',
+];
+
+const PROFESSIONAL_CATEGORY_SUGGESTIONS = [
+  'Diretor',
+  'Chefe de Departamento',
+  'Coordenador',
+  'Especialista',
+  'Técnico Superior',
+  'Técnico Médio',
+  'Assistente Técnico',
+  'Assistente Operacional',
+  'Auxiliar Administrativo',
+  'Contabilista',
+  'Engenheiro',
+  'Advogado',
+  'Motorista',
+  'Operário',
+  'Estagiário',
+];
+
+const WORK_CENTER_SUGGESTIONS = [
+  'Sede - Luanda',
+  'Delegação - Benguela',
+  'Delegação - Huambo',
+  'Delegação - Lubango',
+  'Unidade - Cabinda',
+  'Armazém - Viana',
+  'Obra - Talatona',
+];
+
+const RELATION_SUGGESTIONS = [
+  'Cônjuge',
+  'Mãe',
+  'Pai',
+  'Filho',
+  'Filha',
+  'Irmão',
+  'Irmã',
+  'Avô',
+  'Avó',
+  'Tio',
+  'Tia',
+  'Primo',
+  'Prima',
+  'Sobrinho',
+  'Sobrinha',
+  'Amigo',
+  'Amiga',
+  'Tutor',
+];
+
+type OcrPrefill = {
+  values: Partial<FormValues>;
+  confidence: Partial<Record<keyof FormValues, number>>;
+};
+
+const prefillFromBiResult = (result: BiExtractionResult): OcrPrefill => {
+  const values: Partial<FormValues> = {};
+  const confidence: Partial<Record<keyof FormValues, number>> = {};
+  const { fields } = result;
+
+  const set = <K extends keyof FormValues>(
+    key: K,
+    field: { value: string; confidence: number } | undefined
+  ) => {
+    if (!field || !field.value.trim()) return;
+    values[key] = field.value as FormValues[K];
+    confidence[key] = field.confidence;
+  };
+
+  set('name', fields.name);
+  set('birthDate', fields.birthDate);
+  set('gender', fields.gender);
+  set('maritalStatus', fields.maritalStatus);
+  set('nationality', fields.nationality);
+  set('birthPlace', fields.birthPlace);
+  set('documentType', fields.documentType);
+  set('documentNumber', fields.documentNumber);
+  set('documentIssuedAt', fields.documentIssuedAt);
+  set('documentExpiresAt', fields.documentExpiresAt);
+  set('address', fields.address);
+  set('nif', fields.nif);
+
+  return { values, confidence };
+};
+
+const employeeToDraft = (employee: Employee): EmployeeDraft => {
+  const draft: EmployeeDraft = { ...employee };
+  delete (draft as Partial<Employee>).id;
+  delete (draft as Partial<Employee>).employeeNumber;
+  return draft;
+};
+
 const PAYROLL_TONE: Record<PayrollStatus, 'success' | 'warning' | 'info' | 'neutral' | 'brand'> = {
-  Fechado: 'neutral',
   Pago: 'success',
   Aprovado: 'brand',
-  'Em revisão': 'info',
   Rascunho: 'warning',
 };
 
 interface EmployeeFormProps {
   employee: Employee | null;
+  initialValues?: Partial<FormValues>;
+  ocrConfidence?: Partial<Record<keyof FormValues, number>>;
   onSubmit: (values: FormValues) => void;
   onCancel: () => void;
 }
 
-function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
-  const { departments, roles } = useHr();
-  const [values, setValues] = useState<FormValues>(() => toFormValues(employee));
+function EmployeeForm({
+  employee,
+  initialValues,
+  ocrConfidence,
+  onSubmit,
+  onCancel,
+}: EmployeeFormProps) {
+  const { departments, roles, employees } = useHr();
+  const [values, setValues] = useState<FormValues>(() => ({
+    ...toFormValues(employee),
+    ...(initialValues ?? {}),
+  }));
   const [errors, setErrors] = useState<FormErrors>({});
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const ocrBadge = (key: keyof FormValues) => {
+    const score = ocrConfidence?.[key];
+    if (score === undefined) return undefined;
+    return (
+      <DsBadge tone={score >= 0.8 ? 'success' : score >= 0.55 ? 'warning' : 'neutral'}>
+        OCR {Math.round(score * 100)}%
+      </DsBadge>
+    );
+  };
+
+  const birthPlaceOptions = useMemo(() => [...PROVINCES], []);
+  const categoryOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...PROFESSIONAL_CATEGORY_SUGGESTIONS,
+          ...employees
+            .map((item) => item.professionalCategory)
+            .filter((value): value is string => Boolean(value && value.trim())),
+        ])
+      ),
+    [employees]
+  );
+  const workCenterOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...WORK_CENTER_SUGGESTIONS,
+          ...employees
+            .map((item) => item.workCenter)
+            .filter((value): value is string => Boolean(value && value.trim())),
+        ])
+      ),
+    [employees]
+  );
 
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -278,7 +452,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
       next.weeklyHours = 'Indique entre 1 e 168 horas semanais.';
     }
     if (parseMoney(values.salary) <= 0) next.salary = 'Indique o salário base mensal.';
-    if (parseMoney(values.allowance) < 0) next.allowance = 'Indique um subsídio válido (0 ou mais).';
     if (parseMoney(values.bonus) < 0) next.bonus = 'Indique um bónus válido (0 ou mais).';
     values.extraAllowances.forEach((item, index) => {
       if (item.label.trim() && parseMoney(item.amount) <= 0) {
@@ -317,7 +490,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
 
   const salary =
     parseMoney(values.salary) +
-    parseMoney(values.allowance) +
     parseMoney(values.bonus) +
     values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0);
 
@@ -325,6 +497,19 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
     <DsCard>
       <form onSubmit={handleSubmit} noValidate>
         <DsCardBody className="space-y-6 pt-5">
+          {ocrConfidence && (
+            <div className="flex items-start gap-2.5 rounded-ds-sm bg-ds-info-soft px-3.5 py-3 text-ds-sm text-ds-info-ink">
+              <ScanText className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-semibold">Dados extraídos do Bilhete de Identidade por OCR</p>
+                <p className="mt-0.5">
+                  Reveja os campos assinalados com OCR antes de guardar. Pode corrigir qualquer
+                  valor.
+                </p>
+              </div>
+            </div>
+          )}
+
           <section className="flex flex-wrap items-center gap-4">
             <DsAvatar name={values.name || 'Novo colaborador'} src={photoSrc} size="xl" />
             <div className="min-w-0">
@@ -368,7 +553,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
           <section>
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Dados pessoais</h2>
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Nome completo" htmlFor="employee-name" required error={errors.name} hint="Como aparecerá no diretório interno." className="md:col-span-2">
+              <DsField label="Nome completo" htmlFor="employee-name" required error={errors.name} hint="Como aparecerá no diretório interno." className="md:col-span-2" badge={ocrBadge('name')}>
                 <DsInput
                   id="employee-name"
                   value={values.name}
@@ -379,7 +564,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Data de nascimento" htmlFor="employee-birthDate" required error={errors.birthDate}>
+              <DsField label="Data de nascimento" htmlFor="employee-birthDate" required error={errors.birthDate} badge={ocrBadge('birthDate')}>
                 <DsInput
                   id="employee-birthDate"
                   type="date"
@@ -389,7 +574,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Género" htmlFor="employee-gender" required error={errors.gender}>
+              <DsField label="Género" htmlFor="employee-gender" required error={errors.gender} badge={ocrBadge('gender')}>
                 <DsSelect
                   id="employee-gender"
                   value={values.gender}
@@ -400,7 +585,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Estado civil" htmlFor="employee-maritalStatus" required error={errors.maritalStatus}>
+              <DsField label="Estado civil" htmlFor="employee-maritalStatus" required error={errors.maritalStatus} badge={ocrBadge('maritalStatus')}>
                 <DsSelect
                   id="employee-maritalStatus"
                   value={values.maritalStatus}
@@ -411,21 +596,23 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Nacionalidade" htmlFor="employee-nationality" required error={errors.nationality} hint="Ex.: Angolana, Portuguesa, Congolesa.">
-                <DsInput
+              <DsField label="Nacionalidade" htmlFor="employee-nationality" required error={errors.nationality} hint="Comece a escrever para ver sugestões. Tab aceita a sugestão." badge={ocrBadge('nationality')}>
+                <DsAutocomplete
                   id="employee-nationality"
                   value={values.nationality}
-                  onChange={(event) => update('nationality', event.target.value)}
+                  onChange={(next) => update('nationality', next)}
+                  suggestions={NATIONALITY_SUGGESTIONS}
                   invalid={Boolean(errors.nationality)}
                   placeholder="Angolana"
                 />
               </DsField>
 
-              <DsField label="Naturalidade" htmlFor="employee-birthPlace" optional hint="Província ou município de nascimento.">
-                <DsInput
+              <DsField label="Naturalidade" htmlFor="employee-birthPlace" optional hint="Província ou município de nascimento." badge={ocrBadge('birthPlace')}>
+                <DsAutocomplete
                   id="employee-birthPlace"
                   value={values.birthPlace}
-                  onChange={(event) => update('birthPlace', event.target.value)}
+                  onChange={(next) => update('birthPlace', next)}
+                  suggestions={birthPlaceOptions}
                   placeholder="Ex.: Luanda"
                 />
               </DsField>
@@ -460,7 +647,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
           <section className="mt-6 border-t border-ds-line-soft pt-5">
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Documentação e segurança social</h2>
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="NIF" htmlFor="employee-nif" required error={errors.nif} hint="Para cidadãos nacionais é o número do BI (ex.: 001234567LA012).">
+              <DsField label="NIF" htmlFor="employee-nif" required error={errors.nif} hint="Para cidadãos nacionais é o número do BI (ex.: 001234567LA012)." badge={ocrBadge('nif')}>
                 <DsInput
                   id="employee-nif"
                   value={values.nif}
@@ -484,7 +671,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Tipo de documento" htmlFor="employee-documentType" required error={errors.documentType}>
+              <DsField label="Tipo de documento" htmlFor="employee-documentType" required error={errors.documentType} badge={ocrBadge('documentType')}>
                 <DsSelect
                   id="employee-documentType"
                   value={values.documentType}
@@ -495,7 +682,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Número do documento" htmlFor="employee-documentNumber" required error={errors.documentNumber}>
+              <DsField label="Número do documento" htmlFor="employee-documentNumber" required error={errors.documentNumber} badge={ocrBadge('documentNumber')}>
                 <DsInput
                   id="employee-documentNumber"
                   value={values.documentNumber}
@@ -505,7 +692,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Data de emissão" htmlFor="employee-documentIssuedAt" required error={errors.documentIssuedAt}>
+              <DsField label="Data de emissão" htmlFor="employee-documentIssuedAt" required error={errors.documentIssuedAt} badge={ocrBadge('documentIssuedAt')}>
                 <DsInput
                   id="employee-documentIssuedAt"
                   type="date"
@@ -515,7 +702,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 />
               </DsField>
 
-              <DsField label="Data de validade" htmlFor="employee-documentExpiresAt" required error={errors.documentExpiresAt}>
+              <DsField label="Data de validade" htmlFor="employee-documentExpiresAt" required error={errors.documentExpiresAt} badge={ocrBadge('documentExpiresAt')}>
                 <DsInput
                   id="employee-documentExpiresAt"
                   type="date"
@@ -533,7 +720,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
 
 
-              <DsField label="Morada completa" htmlFor="employee-address" required error={errors.address} className="md:col-span-2">
+              <DsField label="Morada completa" htmlFor="employee-address" required error={errors.address} className="md:col-span-2" badge={ocrBadge('address')}>
                 <DsInput
                   id="employee-address"
                   value={values.address}
@@ -596,21 +783,23 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
               </DsField>
 
 
-              <DsField label="Categoria profissional" htmlFor="employee-professionalCategory" required error={errors.professionalCategory} hint="Nível de qualificação ou categoria interna.">
-                <DsInput
+              <DsField label="Categoria profissional" htmlFor="employee-professionalCategory" required error={errors.professionalCategory} hint="Sugestões a partir das categorias já usadas na empresa.">
+                <DsAutocomplete
                   id="employee-professionalCategory"
                   value={values.professionalCategory}
-                  onChange={(event) => update('professionalCategory', event.target.value)}
+                  onChange={(next) => update('professionalCategory', next)}
+                  suggestions={categoryOptions}
                   invalid={Boolean(errors.professionalCategory)}
                   placeholder="Ex.: Técnico Superior"
                 />
               </DsField>
 
-              <DsField label="Centro de trabalho" htmlFor="employee-workCenter" required error={errors.workCenter} hint="Estabelecimento ou unidade onde presta serviço.">
-                <DsInput
+              <DsField label="Centro de trabalho" htmlFor="employee-workCenter" required error={errors.workCenter} hint="Sugestões a partir dos centros já registados.">
+                <DsAutocomplete
                   id="employee-workCenter"
                   value={values.workCenter}
-                  onChange={(event) => update('workCenter', event.target.value)}
+                  onChange={(next) => update('workCenter', next)}
+                  suggestions={workCenterOptions}
                   invalid={Boolean(errors.workCenter)}
                   placeholder="Ex.: Sede - Luanda"
                 />
@@ -714,28 +903,6 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
               </DsField>
 
               <DsField
-                label="Subsídio mensal"
-                htmlFor="employee-allowance"
-                optional
-                error={errors.allowance}
-                hint="Subsídio fixo mensal (AOA). Entra automaticamente na folha."
-              >
-                <div className="relative">
-                  <DsInput
-                    id="employee-allowance"
-                    type="text"
-                    inputMode="numeric"
-                    value={values.allowance}
-                    onChange={(event) => update('allowance', maskMoneyInput(event.target.value))}
-                    invalid={Boolean(errors.allowance)}
-                    placeholder="Ex.: 50.000"
-                    className="pr-14"
-                  />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
-                </div>
-              </DsField>
-
-              <DsField
                 label="Bónus mensal"
                 htmlFor="employee-bonus"
                 optional
@@ -758,8 +925,8 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
               </DsField>
 
               <div className="md:col-span-2">
-                <p className="mb-1 text-ds-label font-semibold text-ds-ink">Outros subsídios mensais</p>
-                <p className="mb-2 text-ds-xs text-ds-muted">Ex.: Transporte — 150.000 AOA. Todos entram na folha.</p>
+                <p className="mb-1 text-ds-label font-semibold text-ds-ink">Subsídios mensais</p>
+                <p className="mb-2 text-ds-xs text-ds-muted">Ex.: Transporte — 150.000 AOA. Todos entram automaticamente na folha.</p>
                 {values.extraAllowances.map((item, index) => (
                   <div key={item.id} className="mb-2 flex items-start gap-2">
                     <DsInput
@@ -797,7 +964,7 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
                 ))}
                 {values.extraAllowances.length > 0 && (
                   <p className="mb-2 text-ds-xs text-ds-muted">
-                    Subtotal dos outros subsídios: {formatMoney(values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0))} AOA
+                    Subtotal dos subsídios: {formatMoney(values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0))} AOA
                   </p>
                 )}
                 <DsButton variant="secondary" size="sm" type="button" onClick={() => update('extraAllowances', [...values.extraAllowances, { id: crypto.randomUUID(), label: '', amount: '' }])}>
@@ -821,11 +988,12 @@ function EmployeeForm({ employee, onSubmit, onCancel }: EmployeeFormProps) {
             <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Contacto de emergência</h2>
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
 
-              <DsField label="Parentesco" htmlFor="employee-emergencyContactRelation" optional>
-                <DsInput
+              <DsField label="Parentesco" htmlFor="employee-emergencyContactRelation" optional hint="Comece a escrever para ver sugestões.">
+                <DsAutocomplete
                   id="employee-emergencyContactRelation"
                   value={values.emergencyContactRelation}
-                  onChange={(event) => update('emergencyContactRelation', event.target.value)}
+                  onChange={(next) => update('emergencyContactRelation', next)}
+                  suggestions={RELATION_SUGGESTIONS}
                   placeholder="Ex.: Cônjuge, mãe, irmão"
                 />
               </DsField>
@@ -1476,13 +1644,15 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
   );
 }
 
+type EmployeesView = 'list' | 'choice' | 'ocr' | 'form' | 'profile';
+
 interface EmployeesProps {
-  initialView?: 'list' | 'form';
+  initialView?: 'list' | 'choice' | 'form';
 }
 
 export default function Employees({ initialView = 'list' }: EmployeesProps) {
   const { employees, payroll, departments, addEmployee, updateEmployee, deleteEmployee } = useHr();
-  const [view, setView] = useState<'list' | 'form' | 'profile'>(initialView);
+  const [view, setView] = useState<EmployeesView>(initialView);
   const [origin, setOrigin] = useState<'list' | 'profile'>('list');
   const [editing, setEditing] = useState<Employee | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -1492,7 +1662,9 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [inviteTarget, setInviteTarget] = useState<Employee | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-
+  const [ocrPrefill, setOcrPrefill] = useState<OcrPrefill | null>(null);
+  const [bulkDialog, setBulkDialog] = useState<'ativar' | 'desativar' | 'departamento' | 'eliminar' | null>(null);
+  const [bulkDepartment, setBulkDepartment] = useState('');
 
   const selected = employees.find((employee) => employee.id === selectedId) ?? null;
   const selectedPayroll = selected
@@ -1517,9 +1689,108 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
     });
   }, [employees, search, departmentFilter, statusFilter]);
 
+  const selection = useTableSelection(visibleEmployees, (employee) => employee.id);
+
+  const openBulkDepartment = () => {
+    setBulkDepartment(departments[0]?.name ?? '');
+    setBulkDialog('departamento');
+  };
+
+  const confirmBulk = () => {
+    if (!bulkDialog) return;
+    const targets = selection.selectedItems;
+    if (targets.length === 0) {
+      setBulkDialog(null);
+      return;
+    }
+
+    if (bulkDialog === 'eliminar') {
+      let okCount = 0;
+      let firstError = '';
+      targets.forEach((employee) => {
+        const result = deleteEmployee(employee.id);
+        if (result.ok) {
+          okCount += 1;
+          void deleteImage(employee.photoUrl);
+        } else if (!firstError) {
+          firstError = result.error ?? 'Não foi possível eliminar o funcionário.';
+        }
+      });
+      toast(
+        okCount === targets.length
+          ? `${okCount} funcionário(s) eliminado(s).`
+          : `${okCount} de ${targets.length} eliminado(s). ${firstError}`
+      );
+    } else if (bulkDialog === 'departamento') {
+      if (!bulkDepartment) {
+        toast('Escolha um departamento.');
+        return;
+      }
+      let okCount = 0;
+      let firstError = '';
+      targets.forEach((employee) => {
+        const result = updateEmployee(employee.id, {
+          ...employeeToDraft(employee),
+          department: bulkDepartment,
+        });
+        if (result.ok) okCount += 1;
+        else if (!firstError) firstError = result.error ?? '';
+      });
+      toast(
+        okCount === targets.length
+          ? `Departamento atualizado em ${okCount} funcionário(s).`
+          : `${okCount} de ${targets.length} atualizado(s). ${firstError}`
+      );
+    } else {
+      const status = bulkDialog === 'ativar' ? 'Ativo' : 'Inativo';
+      let okCount = 0;
+      let firstError = '';
+      targets.forEach((employee) => {
+        if (employee.status === status) return;
+        const result = updateEmployee(employee.id, { ...employeeToDraft(employee), status });
+        if (result.ok) okCount += 1;
+        else if (!firstError) firstError = result.error ?? '';
+      });
+      toast(
+        okCount === 0
+          ? 'Nenhum funcionário mudou de estado.'
+          : `${okCount} funcionário(s) ${status === 'Ativo' ? 'ativado(s)' : 'desativado(s)'}.${firstError ? ` ${firstError}` : ''}`
+      );
+    }
+
+    selection.clear();
+    setBulkDialog(null);
+  };
+
   const openCreate = () => {
     setOrigin('list');
     setEditing(null);
+    setOcrPrefill(null);
+    setView('choice');
+    window.scrollTo({ top: 0 });
+  };
+
+  const startManual = () => {
+    setOcrPrefill(null);
+    setView('form');
+    window.scrollTo({ top: 0 });
+  };
+
+  const startOcr = () => {
+    setOcrPrefill(null);
+    setView('ocr');
+    window.scrollTo({ top: 0 });
+  };
+
+  const backToChoice = () => {
+    setView('choice');
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleOcrExtracted = (result: BiExtractionResult) => {
+    setOrigin('list');
+    setEditing(null);
+    setOcrPrefill(prefillFromBiResult(result));
     setView('form');
     window.scrollTo({ top: 0 });
   };
@@ -1527,6 +1798,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
   const openEdit = (employee: Employee) => {
     setOrigin(view === 'profile' ? 'profile' : 'list');
     setEditing(employee);
+    setOcrPrefill(null);
     setView('form');
     window.scrollTo({ top: 0 });
   };
@@ -1539,6 +1811,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
 
   const closeForm = () => {
     setEditing(null);
+    setOcrPrefill(null);
     setView(origin === 'profile' && selectedId !== null ? 'profile' : 'list');
   };
 
@@ -1575,7 +1848,8 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       dailyHours: Number(values.dailyHours) || undefined,
       weeklyHours: Number(values.weeklyHours) || undefined,
       salary: parseMoney(values.salary),
-      allowance: parseMoney(values.allowance) || undefined,
+      // O subsídio fixo legado foi unificado na lista de subsídios mensais.
+      allowance: undefined,
       bonus: parseMoney(values.bonus) || undefined,
       extraAllowances: values.extraAllowances
         .filter((item) => item.label.trim() && parseMoney(item.amount) > 0)
@@ -1609,6 +1883,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
     );
 
     setEditing(null);
+    setOcrPrefill(null);
     setView(origin === 'profile' && selectedId !== null ? 'profile' : 'list');
   };
 
@@ -1722,6 +1997,26 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
   );
 
 
+  if (view === 'choice') {
+    return (
+      <EmployeeCreateChoice
+        onManual={startManual}
+        onOcr={startOcr}
+        onBack={() => setView('list')}
+      />
+    );
+  }
+
+  if (view === 'ocr') {
+    return (
+      <EmployeeOcrScreen
+        onBack={backToChoice}
+        onManual={startManual}
+        onExtracted={handleOcrExtracted}
+      />
+    );
+  }
+
   if (view === 'form') {
     return (
       <div className="space-y-5">
@@ -1733,7 +2028,13 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
               : 'Preencha os dados para adicionar um colaborador ao quadro.'
           }
         />
-        <EmployeeForm employee={editing} onSubmit={saveEmployee} onCancel={closeForm} />
+        <EmployeeForm
+          employee={editing}
+          initialValues={ocrPrefill?.values}
+          ocrConfidence={ocrPrefill?.confidence}
+          onSubmit={saveEmployee}
+          onCancel={closeForm}
+        />
       </div>
     );
   }
@@ -1824,10 +2125,36 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
 
         {visibleEmployees.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton variant="secondary" size="sm" onClick={() => setBulkDialog('ativar')}>
+                <Check className="h-3.5 w-3.5" />
+                Ativar
+              </DsButton>
+              <DsButton variant="secondary" size="sm" onClick={() => setBulkDialog('desativar')}>
+                Desativar
+              </DsButton>
+              <DsButton variant="secondary" size="sm" onClick={openBulkDepartment}>
+                <Building2 className="h-3.5 w-3.5" />
+                Mudar departamento
+              </DsButton>
+              <DsButton variant="danger" size="sm" onClick={() => setBulkDialog('eliminar')}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </DsButton>
+            </DsBulkBar>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Lista de funcionários">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todos os funcionários"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Nome</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Departamento</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Cargo</th>
@@ -1852,6 +2179,13 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
                       aria-label={`Abrir ficha de ${employee.name}`}
                       className="cursor-pointer border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft focus-visible:bg-ds-brand-soft focus-visible:outline-none"
                     >
+                      <td className="w-10 px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
+                        <DsCheckbox
+                          checked={selection.selectedIds.has(employee.id)}
+                          onChange={() => selection.toggle(employee.id)}
+                          ariaLabel={`Selecionar ${employee.name}`}
+                        />
+                      </td>
                       <td className="px-5 py-2.5">
                         <div className="flex min-w-[200px] items-center gap-2.5">
                           <DsAvatar name={employee.name} src={mediaSrc(employee.photoUrl)} size="md" />
@@ -1961,6 +2295,68 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       </DsCard>
 
       {deleteDialog}
+
+      <DsBulkConfirmDialog
+        open={bulkDialog === 'ativar' || bulkDialog === 'desativar'}
+        title={bulkDialog === 'ativar' ? 'Ativar funcionários' : 'Desativar funcionários'}
+        description={
+          <>
+            {bulkDialog === 'ativar'
+              ? 'Tornar os funcionários selecionados ativos?'
+              : 'Tornar os funcionários selecionados inativos? Mantêm o histórico, mas saem das listas operacionais.'}{' '}
+            <strong className="text-ds-ink">{selection.count}</strong> selecionado(s).
+          </>
+        }
+        confirmLabel={bulkDialog === 'ativar' ? 'Ativar' : 'Desativar'}
+        tone="primary"
+        onCancel={() => setBulkDialog(null)}
+        onConfirm={confirmBulk}
+      />
+
+      <DsBulkConfirmDialog
+        open={bulkDialog === 'eliminar'}
+        title="Eliminar funcionários"
+        description={
+          <>
+            Eliminar <strong className="text-ds-ink">{selection.count}</strong> funcionário(s), incluindo registos
+            de ponto, licenças e folha? Funcionários com lançamentos pagos não são eliminados. Esta ação não pode ser desfeita.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDialog(null)}
+        onConfirm={confirmBulk}
+      />
+
+      <DsDialog
+        open={bulkDialog === 'departamento'}
+        title="Mudar departamento"
+        onClose={() => setBulkDialog(null)}
+        description={
+          <>
+            Mover <strong className="text-ds-ink">{selection.count}</strong> funcionário(s) para o departamento escolhido.
+          </>
+        }
+        footer={
+          <>
+            <DsButton variant="secondary" size="md" onClick={() => setBulkDialog(null)}>
+              Cancelar
+            </DsButton>
+            <DsButton variant="primary" size="md" onClick={confirmBulk}>
+              Aplicar
+            </DsButton>
+          </>
+        }
+      >
+        <DsField label="Departamento" htmlFor="employee-bulk-department" required>
+          <DsSelect
+            id="employee-bulk-department"
+            value={bulkDepartment}
+            onChange={(event) => setBulkDepartment(event.target.value)}
+            placeholder="Escolher departamento"
+            options={departments.map((department) => ({ value: department.name, label: department.name }))}
+          />
+        </DsField>
+      </DsDialog>
 
       <EmployeeInviteDialog
         open={inviteTarget !== null}

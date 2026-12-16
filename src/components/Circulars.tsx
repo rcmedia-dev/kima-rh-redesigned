@@ -31,6 +31,7 @@ import {
   DsButton,
   DsCard,
   DsCardBody,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -42,6 +43,7 @@ import {
   DsTextarea,
 } from './ds';
 import { RichTextEditor } from './RichTextEditor';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 
 const CATEGORY_TONE: Record<CircularCategory, 'neutral' | 'brand' | 'info' | 'warning' | 'danger' | 'success'> = {
   Geral: 'neutral',
@@ -169,6 +171,7 @@ export function Circulars({ onBackToEvents }: CircularsProps) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const visible = useMemo(() => {
@@ -192,6 +195,48 @@ export function Circulars({ onBackToEvents }: CircularsProps) {
         return dateB.localeCompare(dateA);
       });
   }, [circulars, search, categoryFilter, statusFilter]);
+
+  const selection = useTableSelection(visible, (circular) => circular.id);
+  const unpublishable = selection.selectedItems.filter((circular) => circular.status !== 'Publicado');
+  const publishableToArchive = selection.selectedItems.filter((circular) => circular.status === 'Publicado');
+
+  const bulkRun = (targets: Circular[], action: (id: string) => { ok: boolean; error?: string }, doneLabel: string) => {
+    if (targets.length === 0) {
+      toast('Nenhum comunicado selecionado neste estado.');
+      return;
+    }
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((circular) => {
+      const result = action(circular.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível atualizar o comunicado.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} comunicado(s) ${doneLabel}.`
+        : `${okCount} de ${targets.length} ${doneLabel}. ${firstError}`
+    );
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((circular) => {
+      const result = deleteCircular(circular.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar o comunicado.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} comunicado(s) eliminado(s).`
+        : `${okCount} de ${targets.length} eliminado(s). ${firstError}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
 
   const stats = useMemo(
     () => ({
@@ -597,10 +642,43 @@ export function Circulars({ onBackToEvents }: CircularsProps) {
         </div>
 
         {visible.length > 0 ? (
+          <>
+          <DsBulkBar count={selection.count} onClear={selection.clear}>
+            <DsButton
+              variant="secondary"
+              size="sm"
+              disabled={unpublishable.length === 0}
+              onClick={() => bulkRun(unpublishable, publishCircular, 'publicado(s)')}
+            >
+              <Send className="h-3.5 w-3.5" />
+              Publicar
+            </DsButton>
+            <DsButton
+              variant="secondary"
+              size="sm"
+              disabled={publishableToArchive.length === 0}
+              onClick={() => bulkRun(publishableToArchive, archiveCircular, 'arquivado(s)')}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              Arquivar publicados
+            </DsButton>
+            <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+              <Trash2 className="h-3.5 w-3.5" />
+              Eliminar
+            </DsButton>
+          </DsBulkBar>
           <div className="overflow-x-auto">
             <table className="w-full text-left" aria-label="Lista de comunicados">
               <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                 <tr>
+                  <th scope="col" className="w-10 px-3 py-2.5">
+                    <DsCheckbox
+                      checked={selection.allSelected}
+                      indeterminate={selection.someSelected}
+                      onChange={selection.toggleAll}
+                      ariaLabel="Selecionar todos os comunicados"
+                    />
+                  </th>
                   <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Comunicado</th>
                   <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Categoria</th>
                   <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Público</th>
@@ -615,6 +693,13 @@ export function Circulars({ onBackToEvents }: CircularsProps) {
                     key={circular.id}
                     className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
                   >
+                    <td className="w-10 px-3 py-3">
+                      <DsCheckbox
+                        checked={selection.selectedIds.has(circular.id)}
+                        onChange={() => selection.toggle(circular.id)}
+                        ariaLabel={`Selecionar ${circular.title}`}
+                      />
+                    </td>
                     <td className="px-5 py-3">
                       <div className="min-w-[240px] max-w-[460px]">
                         <div className="flex items-center gap-2">
@@ -726,6 +811,7 @@ export function Circulars({ onBackToEvents }: CircularsProps) {
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <div className="grid h-11 w-11 place-items-center rounded-ds bg-ds-brand-soft text-ds-brand">
@@ -760,6 +846,20 @@ export function Circulars({ onBackToEvents }: CircularsProps) {
           </div>
         )}
       </DsDialog>
+
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar comunicados"
+        description={
+          <>
+            Tem a certeza que quer eliminar <strong className="text-ds-ink">{selection.count}</strong> comunicado(s)?
+            Esta ação não pode ser anulada.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       <DsDialog
         open={Boolean(deleteTarget)}

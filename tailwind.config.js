@@ -29,6 +29,9 @@ export default {
           'brand-ink': 'var(--ds-brand-ink)',
           'brand-soft': 'var(--ds-brand-soft)',
           'brand-tint': 'var(--ds-brand-tint)',
+          'on-brand': 'var(--ds-on-brand)',
+          'on-brand-soft': 'var(--ds-on-brand-soft)',
+          'on-brand-chip': 'var(--ds-on-brand-chip)',
           indigo: 'var(--ds-indigo)',
 
           success: 'var(--ds-success)',

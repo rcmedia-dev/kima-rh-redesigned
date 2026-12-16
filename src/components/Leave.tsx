@@ -7,6 +7,7 @@ import type { LeaveRequest } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
 import { countDays, formatDateRange, workingDaysBetween } from '../lib/dates';
 import { useHr } from '../store/hr';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsAvatar,
   DsBadge,
@@ -14,6 +15,7 @@ import {
   DsCard,
   DsCardBody,
   DsCardFooter,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -266,6 +268,12 @@ export default function Leave() {
     status: 'Aprovada' | 'Rejeitada';
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
+  const [bulkDecision, setBulkDecision] = useState<{
+    requests: LeaveRequest[];
+    status: 'Aprovada' | 'Rejeitada';
+  } | null>(null);
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const visibleRequests = useMemo(() => {
@@ -279,6 +287,58 @@ export default function Leave() {
       return matchesQuery && matchesType && matchesStatus;
     });
   }, [requests, search, typeFilter, statusFilter]);
+
+  const selection = useTableSelection(visibleRequests, (request) => request.id);
+  const pendingSelected = selection.selectedItems.filter((request) => request.status === 'Pendente');
+
+  const openBulkDecision = (status: 'Aprovada' | 'Rejeitada') => {
+    if (pendingSelected.length === 0) {
+      toast('Selecione pelo menos um pedido pendente.');
+      return;
+    }
+    setBulkDecision({ requests: pendingSelected, status });
+    setBulkNote('');
+  };
+
+  const submitBulkDecision = () => {
+    if (!bulkDecision) return;
+    if (!bulkNote.trim()) return;
+
+    let okCount = 0;
+    let firstError = '';
+    bulkDecision.requests.forEach((request) => {
+      const result = decideLeave(request.id, bulkDecision.status, bulkNote);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível atualizar o pedido.';
+    });
+
+    toast(
+      okCount === bulkDecision.requests.length
+        ? `${okCount} pedido(s) ${bulkDecision.status === 'Aprovada' ? 'aprovado(s)' : 'rejeitado(s)'}.`
+        : `${okCount} de ${bulkDecision.requests.length} atualizado(s). ${firstError}`
+    );
+    setBulkDecision(null);
+    setBulkNote('');
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((request) => {
+      const result = deleteLeave(request.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar o pedido.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} pedido(s) eliminado(s).`
+        : `${okCount} de ${targets.length} eliminado(s). ${firstError}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
 
   const stats = useMemo(() => {
     const approved = requests.filter((request) => request.status === 'Aprovada');
@@ -495,10 +555,43 @@ export default function Leave() {
 
         {visibleRequests.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton
+                variant="secondary"
+                size="sm"
+                disabled={pendingSelected.length === 0}
+                onClick={() => openBulkDecision('Aprovada')}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Aprovar pendentes
+              </DsButton>
+              <DsButton
+                variant="secondary"
+                size="sm"
+                disabled={pendingSelected.length === 0}
+                onClick={() => openBulkDecision('Rejeitada')}
+              >
+                <X className="h-3.5 w-3.5" />
+                Rejeitar pendentes
+              </DsButton>
+              <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </DsButton>
+            </DsBulkBar>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Pedidos de licença e férias">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todos os pedidos"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaborador</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Tipo</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Período</th>
@@ -522,6 +615,13 @@ export default function Leave() {
                         key={request.id}
                         className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
                       >
+                        <td className="w-10 px-3 py-2.5">
+                          <DsCheckbox
+                            checked={selection.selectedIds.has(request.id)}
+                            onChange={() => selection.toggle(request.id)}
+                            ariaLabel={`Selecionar pedido de ${request.employee}`}
+                          />
+                        </td>
                         <td className="px-5 py-2.5">
                           <div className="flex min-w-[200px] items-center gap-2.5">
                             <DsAvatar name={request.employee} size="md" />
@@ -712,6 +812,64 @@ export default function Leave() {
           />
         </DsField>
       </DsDialog>
+
+      <DsDialog
+        open={bulkDecision !== null}
+        title={bulkDecision?.status === 'Aprovada' ? 'Aprovar pedidos' : 'Rejeitar pedidos'}
+        onClose={() => setBulkDecision(null)}
+        description={
+          bulkDecision ? (
+            <>
+              {bulkDecision.requests.length} pedido(s) pendente(s) selecionado(s). O mesmo motivo será registado em
+              todos.
+            </>
+          ) : null
+        }
+        footer={
+          <>
+            <DsButton variant="secondary" size="md" onClick={() => setBulkDecision(null)}>
+              Cancelar
+            </DsButton>
+            <DsButton
+              variant={bulkDecision?.status === 'Aprovada' ? 'primary' : 'danger'}
+              size="md"
+              onClick={submitBulkDecision}
+              disabled={!bulkNote.trim()}
+            >
+              {bulkDecision?.status === 'Aprovada' ? 'Aprovar' : 'Rejeitar'}
+            </DsButton>
+          </>
+        }
+      >
+        <DsField
+          label="Motivo da decisão"
+          htmlFor="leave-bulk-decisionNote"
+          required
+          hint="Fica registado na auditoria e visível na lista de pedidos."
+        >
+          <DsTextarea
+            id="leave-bulk-decisionNote"
+            value={bulkNote}
+            onChange={(event) => setBulkNote(event.target.value)}
+            rows={3}
+            placeholder="Ex.: período aprovado sem conflitos com a equipa."
+          />
+        </DsField>
+      </DsDialog>
+
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar pedidos"
+        description={
+          <>
+            Tem a certeza de que quer eliminar <strong className="text-ds-ink">{selection.count}</strong> pedido(s)?
+            Esta ação não pode ser desfeita.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       <DsDialog
         open={deleteTarget !== null}

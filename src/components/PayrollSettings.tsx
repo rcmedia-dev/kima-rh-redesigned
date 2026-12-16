@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatPeriod } from '../lib/dates';
-import { deepClone, validateRules } from '../lib/payroll';
+import { deepClone, selectRulesVersion, validateRules } from '../lib/payroll';
 import { EARNING_COMPONENTS } from '../lib/payroll/components';
 import { createDefaultPayrollRules } from '../lib/payroll/defaults';
 import { simulatePayroll } from '../lib/payroll/payrollCalculationEngine';
@@ -374,7 +374,12 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
     () => sortVersions(payrollRules.versions),
     [payrollRules.versions]
   );
-  const latest = sortedVersions[sortedVersions.length - 1];
+  const latest = useMemo(
+    () =>
+      selectRulesVersion(payrollRules, currentPeriod()) ??
+      sortedVersions[sortedVersions.length - 1],
+    [payrollRules, sortedVersions]
+  );
   const nextVersion = maxVersion(payrollRules.versions) + 1;
   const baselineRules = latest?.rules ?? createDefaultPayrollRules();
   const versionCount = payrollRules.versions.length;
@@ -412,7 +417,9 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
   );
 
   useEffect(() => {
-    const latestNow = sortVersions(payrollRules.versions)[payrollRules.versions.length - 1];
+    const latestNow =
+      selectRulesVersion(payrollRules, currentPeriod()) ??
+      sortVersions(payrollRules.versions)[payrollRules.versions.length - 1];
     if (!latestNow) return;
     setDraft(deepClone(latestNow.rules));
     setMeta({
@@ -2695,6 +2702,7 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
               <div className="history-list">
                 {[...sortedVersions].reverse().map((version) => {
                   const isCurrent = version.id === latest?.id;
+                  const isFuture = version.effectiveFrom > currentPeriod();
                   return (
                     <div className={`history-item ${isCurrent ? 'current' : ''}`} key={version.id}>
                       <div className="v-badge">v{version.version}</div>
@@ -2703,6 +2711,8 @@ export default function PayrollSettings({ onBack }: PayrollSettingsProps) {
                           <strong>{version.name}</strong>
                           {isCurrent ? (
                             <span className="pill good">Em vigor</span>
+                          ) : isFuture ? (
+                            <span className="pill soft">Programada</span>
                           ) : (
                             <span className="pill soft">Substituída</span>
                           )}

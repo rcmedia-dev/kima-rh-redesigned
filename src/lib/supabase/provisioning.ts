@@ -1,11 +1,10 @@
 /**
- * Provisionamento da empresa no Supabase (substitui a antiga Function).
+ * Provisionamento da empresa no Supabase.
  *
- * Resolve a membership existente do utilizador em `tenant_memberships`;
- * se não existir, cria uma empresa nova: `tenant-{uuid}` + membership
- * `owner` + linha em `tenants` (id = tenantId). Idempotente.
- *
- * A autorização real vem da RLS por membership; nada aqui guarda segredos.
+ * A criação de memberships está fechada na RLS. A função
+ * `public.provision_company(...)` (SECURITY DEFINER) resolve ou cria a
+ * empresa do utilizador autenticado: `tenant-{uuid}` + membership `owner`
+ * + linha em `tenants`. É idempotente.
  */
 
 import { requireSupabase } from './client';
@@ -17,17 +16,31 @@ export interface ProvisionInput {
   responsibleName?: string;
 }
 
-/** Tenant do utilizador autenticado, a partir das suas memberships. */
-export async function resolveTenantForUser(userId: string): Promise<string | null> {
+/** Membership do utilizador: empresa (tenant) e papel (`owner`, `colaborador`). */
+export interface UserMembership {
+  tenantId: string;
+  role: string;
+}
+
+export async function resolveMembershipForUser(userId: string): Promise<UserMembership | null> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
     .from('tenant_memberships')
-    .select('tenant_id')
+    .select('tenant_id, role')
     .eq('user_id', userId)
+    .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  return (data as { tenant_id?: string } | null)?.tenant_id ?? null;
+  const row = data as { tenant_id?: string; role?: string } | null;
+  if (!row?.tenant_id) return null;
+  return { tenantId: row.tenant_id, role: row.role ?? 'owner' };
+}
+
+/** Tenant do utilizador autenticado, a partir das suas memberships. */
+export async function resolveTenantForUser(userId: string): Promise<string | null> {
+  const membership = await resolveMembershipForUser(userId);
+  return membership?.tenantId ?? null;
 }
 
 /** Cria (ou recupera) a empresa do utilizador e devolve o `tenantId`. */
@@ -40,35 +53,15 @@ export async function provisionCompany(input: ProvisionInput): Promise<string> {
   if (userError) throw userError;
   if (!user) throw new Error('Não foi possível preparar a empresa: sessão inválida.');
 
-  const existing = await resolveTenantForUser(user.id);
-  if (existing) return existing;
-
-  const tenantId = `tenant-${crypto.randomUUID()}`;
-
-  const { error: memberError } = await supabase.from('tenant_memberships').insert({
-    user_id: user.id,
-    tenant_id: tenantId,
-    role: 'owner',
+  const { data, error } = await supabase.rpc('provision_company', {
+    p_company_name: input.companyName.trim() || 'Kima RH',
+    p_nif: input.nif ?? '',
+    p_company_email: input.companyEmail ?? '',
+    p_responsible_name: input.responsibleName ?? '',
   });
-  if (memberError) throw memberError;
+  if (error) throw error;
 
-  const { error: tenantError } = await supabase.from('tenants').upsert(
-    {
-      id: tenantId,
-      tenant_id: tenantId,
-      data: {
-        name: input.companyName.trim() || 'Kima RH',
-        nif: input.nif ?? '',
-        email: input.companyEmail ?? '',
-        responsibleName: input.responsibleName ?? '',
-      },
-      client_updated_at: new Date().toISOString(),
-      origin_device: 'desktop',
-      version: 1,
-    },
-    { onConflict: 'id' }
-  );
-  if (tenantError) throw tenantError;
-
+  const tenantId = typeof data === 'string' ? data.trim() : '';
+  if (!tenantId) throw new Error('Não foi possível preparar a empresa.');
   return tenantId;
 }

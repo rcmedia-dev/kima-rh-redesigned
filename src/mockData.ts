@@ -443,6 +443,21 @@ export interface AttendanceRecord {
   exit: string;
   status: 'Presente' | 'Atraso' | 'Ausente' | 'Férias';
   notes: string;
+  /** Origem do registo: manual ou importado do relógio de ponto. */
+  source?: 'manual' | 'importado';
+  /** Motivo da justificação de falta (doença, férias, licença, outro). */
+  justification?: string;
+}
+
+/** Importação do ficheiro de assiduidade do relógio de ponto. */
+export interface PunchImport {
+  id: string;
+  fileName: string;
+  importedAt: string;
+  /** Dias presentes no ficheiro (AAAA-MM-DD). */
+  dates: string[];
+  /** Funcionários do app abrangidos pela importação. */
+  employeeIds: string[];
 }
 
 export const MOCK_ATTENDANCE: AttendanceRecord[] = [
@@ -847,44 +862,53 @@ export interface PayrollEntry {
   notes: string;
   /** Data em que o lançamento passou a Aprovado. */
   approvedAt?: string;
-  /** Data em que o lançamento passou a Pago (imutável a partir daí). */
+  /** Data em que o lançamento passou a Pago. */
   paidAt?: string;
-  /** Data de fecho do período; a partir daí o lançamento é definitivo. */
+  /** Campo legado de fecho de período, mantido para compatibilidade. */
   lockedAt?: string;
   /** Resultado detalhado do motor; ausente em lançamentos antigos/manuais. */
   calculation?: PayrollCalculationResult;
 }
 
-/** Rascunho → Em revisão → Aprovado → Pago → Fechado. */
-export type PayrollStatus = 'Rascunho' | 'Em revisão' | 'Aprovado' | 'Pago' | 'Fechado';
+/** Rascunho → Aprovado → Pago. Um lançamento pago pode ser reaberto para edição. */
+export type PayrollStatus = 'Rascunho' | 'Aprovado' | 'Pago';
 
-export const PAYROLL_STATUSES: PayrollStatus[] = [
-  'Rascunho',
-  'Em revisão',
-  'Aprovado',
-  'Pago',
-  'Fechado',
-];
+export const PAYROLL_STATUSES: PayrollStatus[] = ['Rascunho', 'Aprovado', 'Pago'];
 
-/** Próximo passo do fluxo de folha (null quando já está fechado). */
+/** Converte estados legados guardados em snapshots, SQLite ou Supabase. */
+export const normalizePayrollStatus = (value: unknown): PayrollStatus => {
+  switch (value) {
+    case 'Pago':
+    case 'Fechado':
+      return 'Pago';
+    case 'Aprovado':
+      return 'Aprovado';
+    case 'Rascunho':
+    case 'Em revisão':
+    case 'Processado':
+    default:
+      return 'Rascunho';
+  }
+};
+
+/** Próximo passo do fluxo de folha (null quando já está pago). */
 export const nextPayrollStatus = (status: PayrollStatus): PayrollStatus | null => {
   switch (status) {
     case 'Rascunho':
-      return 'Em revisão';
-    case 'Em revisão':
       return 'Aprovado';
     case 'Aprovado':
       return 'Pago';
-    case 'Pago':
-      return 'Fechado';
     default:
       return null;
   }
 };
 
-/** Só rascunhos e lançamentos em revisão podem ser editados ou eliminados. */
-export const isPayrollEditable = (status: PayrollStatus) =>
-  status === 'Rascunho' || status === 'Em revisão';
+/** Só rascunhos podem ser editados ou eliminados. */
+export const isPayrollEditable = (status: PayrollStatus) => status === 'Rascunho';
+
+/** Lançamentos aprovados ou pagos podem voltar a rascunho para correção. */
+export const canReopenPayroll = (status: PayrollStatus) =>
+  status === 'Aprovado' || status === 'Pago';
 
 /** Valor líquido: usa o motor quando existe; senão mantém a fórmula legada. */
 export const payrollNet = (entry: {
@@ -946,7 +970,7 @@ export const MOCK_PAYROLL: PayrollEntry[] = [
     deductions: 25600,
     overtime: 12000,
     absenceDeductions: 0,
-    status: 'Em revisão',
+    status: 'Rascunho',
     notes: ''
   },
   {
@@ -992,7 +1016,7 @@ export const MOCK_PAYROLL: PayrollEntry[] = [
     deductions: 57600,
     overtime: 0,
     absenceDeductions: 0,
-    status: 'Em revisão',
+    status: 'Rascunho',
     notes: ''
   }
 ];

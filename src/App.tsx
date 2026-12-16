@@ -17,6 +17,9 @@ import Login from './components/Login';
 import SignUp from './components/SignUp';
 import ResetPassword from './components/ResetPassword';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { CollaboratorPortal } from './portal/components/CollaboratorPortal';
+import { ActivateAccount } from './portal/screens/ActivateAccount';
+import { acceptInvite, inviteTokenFromLocation } from './portal/lib/supabase/invite';
 import { HrProvider } from './store/hr';
 import { NotificationProvider } from './lib/notifications';
 import { useHashTab } from './lib/router';
@@ -56,7 +59,7 @@ const TAB_LABELS: Record<string, string> = {
   settings: 'Configurações',
 };
 
-type AuthView = 'login' | 'signup' | 'reset';
+type AuthView = 'login' | 'signup' | 'reset' | 'activate';
 
 /** Instala a atualização a partir do aviso, mostrando o progresso. */
 async function installUpdateFromToast(version: string) {
@@ -80,6 +83,7 @@ async function installUpdateFromToast(version: string) {
 /** Abre diretamente a recuperação quando o URL aponta para `#/reset-password`. */
 const readAuthView = (): AuthView => {
   if (typeof window === 'undefined') return 'login';
+  if (inviteTokenFromLocation()) return 'activate';
   return window.location.hash.includes('reset-password') ? 'reset' : 'login';
 };
 
@@ -201,6 +205,12 @@ function App() {
     await resetPassword(input);
   };
 
+  const handleActivate = async ({ token, password }: { token: string; password: string }) => {
+    const result = await acceptInvite({ token, password });
+    enterApp(await signIn(result.email, password));
+    setAuthView('login');
+  };
+
   const goToLogin = (options?: { email?: string; notice?: string }) => {
     if (options?.email !== undefined) setAuthEmail(options.email);
     setAuthNotice(options?.notice);
@@ -250,13 +260,42 @@ function App() {
       );
     }
 
+    if (authView === 'activate') {
+      return (
+        <ActivateAccount
+          onBack={() => goToLogin()}
+          onActivate={handleActivate}
+        />
+      );
+    }
+
     return (
       <Login
         onLogin={handleLogin}
         onForgotPassword={() => setAuthView('reset')}
         onCreateAccount={() => setAuthView('signup')}
+        onActivate={() => setAuthView('activate')}
         initialEmail={authEmail}
         initialNotice={authNotice}
+      />
+    );
+  }
+
+  // Colaborador convidado: entra directamente no portal do colaborador.
+  if (user.role === 'employee') {
+    return (
+      <CollaboratorPortal
+        session={{
+          userId: user.userId ?? '',
+          email: user.email,
+          name: user.name,
+          tenantId: user.tenantId,
+        }}
+        onLogout={() => void handleLogout()}
+        onActivate={() => {
+          void handleLogout();
+          setAuthView('activate');
+        }}
       />
     );
   }
@@ -270,7 +309,7 @@ function App() {
       case 'employees':
         return <Employees key={activeTab} />;
       case 'add-employee':
-        return <Employees key={activeTab} initialView="form" />;
+        return <Employees key={activeTab} initialView="choice" />;
       case 'roles':
         return <Roles key={activeTab} />;
       case 'departments':

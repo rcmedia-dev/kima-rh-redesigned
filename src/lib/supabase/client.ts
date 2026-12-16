@@ -12,14 +12,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * As variáveis `NEXT_PUBLIC_*` são expostas ao Vite via `envPrefix` em
  * `vite.config.ts`; os aliases `VITE_SUPABASE_*` funcionam como alternativa.
  */
-const url =
+export const SUPABASE_URL =
   import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
   import.meta.env.VITE_SUPABASE_URL?.trim() ||
   '';
-const publishableKey =
+export const SUPABASE_PUBLISHABLE_KEY =
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ||
   '';
+const url = SUPABASE_URL;
+const publishableKey = SUPABASE_PUBLISHABLE_KEY;
 
 /** Verdadeiro quando o build trouxe URL e chave publicável do Supabase. */
 export const SUPABASE_CONFIGURED = Boolean(url && publishableKey);

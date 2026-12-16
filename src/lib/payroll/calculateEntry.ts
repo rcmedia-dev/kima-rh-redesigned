@@ -152,13 +152,16 @@ export function calculateEntry(input: CalculateEntryInput): CalculateEntryResult
 
   const absences: AbsenceRecord[] = periodRecords
     .filter((record) => record.status === 'Ausente')
-    .map((record) => ({
-      id: record.id,
-      date: record.date,
-      hours: dailyHoursForDate(record.date),
-      justified: Boolean(record.notes.trim()),
-      reason: record.notes,
-    }));
+    .map((record) => {
+      const reason = record.justification?.trim() || record.notes.trim();
+      return {
+        id: record.id,
+        date: record.date,
+        hours: dailyHoursForDate(record.date),
+        justified: Boolean(reason),
+        reason,
+      };
+    });
 
   const lateness: LatenessRecord[] = periodRecords
     .filter((record) => record.status === 'Atraso' && record.entry)

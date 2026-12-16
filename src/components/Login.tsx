@@ -10,6 +10,7 @@ interface LoginProps {
   onLogin: (email: string, password: string) => Promise<void>;
   onForgotPassword: () => void;
   onCreateAccount: () => void;
+  onActivate?: () => void;
   initialEmail?: string;
   initialNotice?: string;
   className?: string;
@@ -24,6 +25,7 @@ export default function Login({
   onLogin,
   onForgotPassword,
   onCreateAccount,
+  onActivate,
   initialEmail = '',
   initialNotice,
   className,
@@ -72,19 +74,33 @@ export default function Login({
   return (
     <AuthLayout
       title="Bem-vindo de volta"
-      subtitle="Inicie sessão com o e-mail da empresa para acessar o painel de recursos humanos."
+      subtitle="Inicie sessão para acessar o painel de recursos humanos ou o portal do colaborador."
       className={className}
       footer={
-        <p className="mt-6 text-ds-sm text-ds-muted">
-          Ainda não tem conta?{' '}
-          <button
-            type="button"
-            onClick={onCreateAccount}
-            className="rounded font-semibold text-ds-brand-ink transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ds-ring"
-          >
-            Criar conta
-          </button>
-        </p>
+        <div className="mt-6 space-y-2">
+          <p className="text-ds-sm text-ds-muted">
+            Ainda não tem conta?{' '}
+            <button
+              type="button"
+              onClick={onCreateAccount}
+              className="rounded font-semibold text-ds-brand-ink transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ds-ring"
+            >
+              Criar conta
+            </button>
+          </p>
+          {onActivate && (
+            <p className="text-ds-sm text-ds-muted">
+              Recebeu um convite?{' '}
+              <button
+                type="button"
+                onClick={onActivate}
+                className="rounded font-semibold text-ds-brand-ink transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ds-ring"
+              >
+                Ativar conta
+              </button>
+            </p>
+          )}
+        </div>
       }
     >
       <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>

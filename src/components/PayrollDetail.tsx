@@ -8,9 +8,9 @@ import {
   Clock,
   CreditCard,
   FileText,
-  Lock,
   Pencil,
   Receipt,
+  RotateCcw,
   Trash2,
   TrendingDown,
 } from 'lucide-react';
@@ -23,6 +23,7 @@ import {
 } from '../lib/payroll/entryDetail';
 import { cn } from '../lib/utils';
 import {
+  canReopenPayroll,
   isPayrollEditable,
   nextPayrollStatus,
   type Employee,
@@ -46,19 +47,15 @@ import {
 } from './ds';
 
 const STATUS_TONE: Record<PayrollStatus, DsBadgeTone> = {
-  Fechado: 'neutral',
   Pago: 'success',
   Aprovado: 'brand',
-  'Em revisão': 'info',
   Rascunho: 'warning',
 };
 
 const STATUS_ACTION_LABEL: Record<PayrollStatus, string> = {
-  Rascunho: 'Enviar para revisão',
-  'Em revisão': 'Aprovar',
+  Rascunho: 'Aprovar',
   Aprovado: 'Marcar como pago',
-  Pago: 'Fechar período',
-  Fechado: 'Fechado',
+  Pago: 'Pago',
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -99,6 +96,7 @@ interface PayrollDetailProps {
   employee: Employee | null;
   onBack: () => void;
   onAdvance: () => void;
+  onReopen: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -108,6 +106,7 @@ export default function PayrollDetail({
   employee,
   onBack,
   onAdvance,
+  onReopen,
   onEdit,
   onDelete,
 }: PayrollDetailProps) {
@@ -132,7 +131,7 @@ export default function PayrollDetail({
 
   const approvedDate = formatIsoDateTime(entry.approvedAt);
   const paidDate = formatIsoDateTime(entry.paidAt);
-  const lockedDate = formatIsoDateTime(entry.lockedAt);
+  const reopenable = canReopenPayroll(entry.status);
 
   return (
     <div className="space-y-5">
@@ -153,12 +152,18 @@ export default function PayrollDetail({
           <>
             {next && (
               <DsButton variant="primary" size="md" onClick={onAdvance}>
-                {entry.status === 'Aprovado' || entry.status === 'Pago' ? (
-                  <Lock className="h-4 w-4" aria-hidden="true" />
+                {entry.status === 'Aprovado' ? (
+                  <Banknote className="h-4 w-4" aria-hidden="true" />
                 ) : (
                   <Check className="h-4 w-4" aria-hidden="true" />
                 )}
                 {STATUS_ACTION_LABEL[entry.status]}
+              </DsButton>
+            )}
+            {reopenable && (
+              <DsButton variant="secondary" size="md" onClick={onReopen}>
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Reabrir para edição
               </DsButton>
             )}
             {editable && (
@@ -623,12 +628,16 @@ export default function PayrollDetail({
               <SummaryRow label="IBAN" value={employee?.iban || 'Não indicado'} />
               <SummaryRow label="NIF" value={employee?.nif || 'Não indicado'} />
               <SummaryRow label="NISS" value={employee?.niss || 'Não indicado'} />
-              {(approvedDate || paidDate || lockedDate) && (
+              {(approvedDate || paidDate) && (
                 <div className="space-y-1.5 border-t border-ds-line-soft pt-3 text-ds-xs text-ds-muted">
                   {approvedDate && <p>Aprovado em {approvedDate}</p>}
                   {paidDate && <p>Pago em {paidDate}</p>}
-                  {lockedDate && <p>Fechado em {lockedDate}</p>}
                 </div>
+              )}
+              {entry.status === 'Pago' && (
+                <p className="border-t border-ds-line-soft pt-3 text-ds-xs text-ds-muted">
+                  Precisa corrigir? Reabra para edição; o lançamento volta a Rascunho.
+                </p>
               )}
             </DsCardBody>
           </DsCard>

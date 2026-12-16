@@ -24,15 +24,22 @@ const esc = (value: string | number | undefined | null): string =>
 
 const money = (value: number): string => `${formatExactMoney(value)} Kz`;
 
+const parseDate = (value: string): Date | null => {
+  if (!value) return null;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 const dateLong = (iso: string): string => {
-  const d = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
+  const d = parseDate(iso);
+  if (!d) return iso;
   return d.toLocaleDateString('pt-AO', { day: '2-digit', month: 'long', year: 'numeric' });
 };
 
 const dateShort = (iso: string): string => {
-  const d = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
+  const d = parseDate(iso);
+  if (!d) return iso;
   const day = String(d.getDate()).padStart(2, '0');
   const month = String(d.getMonth() + 1).padStart(2, '0');
   return `${day}/${month}/${d.getFullYear()}`;
@@ -151,17 +158,16 @@ export function openPayrollReceipt(entry: PayrollEntry, ctx: DocContext): boolea
   const paidDate = entry.paidAt ?? entry.approvedAt ?? today;
 
   const earningRows = detail.earnings
-    .map(
-      (item) =>
-        `<tr><td>${esc(item.label)}</td><td class="detail">${item.inssBase !== undefined ? `Base INSS: ${money(item.inssBase)} · Base IRT: ${money(item.irtBase ?? 0)}` : ''}</td><td class="r">${money(item.amount)}</td></tr>`
-    )
+    .filter((item) => item.amount > 0)
+    .map((item) => `<tr><td>${esc(item.label)}</td><td class="r">${money(item.amount)}</td></tr>`)
     .join('');
 
-  const deductionRows = detail.deductions
-    .map((item) => {
-      const detailText = [item.formulaOrBasis, item.meta].filter(Boolean).join('<br>');
-      return `<tr><td>${esc(item.label)}</td><td class="detail">${detailText}</td><td class="r ${item.amount > 0 ? 'neg' : ''}">${item.amount > 0 ? `− ${money(item.amount)}` : money(0)}</td></tr>`;
-    })
+  const activeDeductions = detail.deductions.filter((item) => item.amount > 0);
+  const deductionRows = activeDeductions
+    .map(
+      (item) =>
+        `<tr><td>${esc(item.label)}</td><td class="r neg">− ${money(item.amount)}</td></tr>`
+    )
     .join('');
 
   const body = `
@@ -186,30 +192,30 @@ export function openPayrollReceipt(entry: PayrollEntry, ctx: DocContext): boolea
       </section>
 
       <section>
-        <h3>Remunerações</h3>
+        <h3>Pagamento</h3>
         <table>
-          <thead><tr><th>Descrição</th><th>Detalhe</th><th class="r">Valor (Kz)</th></tr></thead>
+          <thead><tr><th>Descrição</th><th class="r">Valor (Kz)</th></tr></thead>
           <tbody>
             ${earningRows}
-            <tr class="total"><td colspan="2">Total bruto</td><td class="r">${money(gross)}</td></tr>
+            <tr class="total"><td>Total bruto</td><td class="r">${money(gross)}</td></tr>
           </tbody>
         </table>
       </section>
 
       <section>
-        <h3>Descontos detalhados</h3>
+        <h3>Descontos</h3>
         <table>
-          <thead><tr><th>Desconto</th><th>Base de cálculo</th><th class="r">Valor (Kz)</th></tr></thead>
+          <thead><tr><th>Descrição</th><th class="r">Valor (Kz)</th></tr></thead>
           <tbody>
-            ${deductionRows}
-            <tr class="total"><td colspan="2">Total de descontos</td><td class="r neg">− ${money(detail.totalDeductions)}</td></tr>
+            ${deductionRows || '<tr><td colspan="2" class="detail">Sem descontos neste período.</td></tr>'}
+            <tr class="total"><td>Total de descontos</td><td class="r neg">− ${money(detail.totalDeductions)}</td></tr>
           </tbody>
         </table>
       </section>
 
       <div class="net"><span class="label">Líquido a pagar</span><span class="value">${money(net)}</span></div>
 
-      <p class="note">O pagamento é feito por transferência bancária para o IBAN indicado acima. O INSS e o IRT são calculados pelas regras em vigor no período. Em caso de dúvida sobre qualquer valor, contacte o departamento de Recursos Humanos.</p>
+      <p class="note">O pagamento é feito por transferência bancária para o IBAN indicado acima. Em caso de dúvida, contacte o departamento de Recursos Humanos.</p>
 
       <div class="signatures">
         <div><div class="line">Assinatura do funcionário<br>${esc(entry.employee)}</div></div>

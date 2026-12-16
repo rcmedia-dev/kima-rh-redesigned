@@ -1,13 +1,17 @@
 import { toast } from 'sonner';
 import {useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
-import { CalendarCheck2, Check, ClipboardCheck, Clock, Download, Pencil, Plus, Search, Settings2, Timer, Trash2, UserCheck } from 'lucide-react';
+import { Calculator, CalendarCheck2, Check, ClipboardCheck, Clock, Download, FileSpreadsheet, Pencil, Plus, Search, Settings2, Timer, Trash2, UserCheck } from 'lucide-react';
 import type { AttendanceRecord } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
 import { formatDateShort, formatDateHuman } from '../lib/dates';
 import { useHr } from '../store/hr';
 import type { ExpectedShift } from '../store/hr';
 import AttendanceSettings from './AttendanceSettings';
+import AttendanceCalendar from './AttendanceCalendar';
+import AttendanceImportDialog from './AttendanceImportDialog';
+import AttendancePayrollSimulation from './AttendancePayrollSimulation';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsAvatar,
   DsBadge,
@@ -15,6 +19,7 @@ import {
   DsCard,
   DsCardBody,
   DsCardFooter,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -269,14 +274,19 @@ export default function Attendance() {
     updateAttendance,
     deleteAttendance,
     expectedRoster,
+    punchImports,
   } = useHr();
   const [view, setView] = useState<'list' | 'form' | 'settings'>('list');
+  const [showImport, setShowImport] = useState(false);
+  const [showSimulation, setShowSimulation] = useState(false);
+  const latestImport = punchImports[0] ?? null;
   const [editing, setEditing] = useState<AttendanceRecord | null>(null);
   const [initial, setInitial] = useState<{ employeeId?: string; date?: string } | undefined>();
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState(today);
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AttendanceRecord | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const visibleRecords = useMemo(() => {
@@ -290,6 +300,48 @@ export default function Attendance() {
       return matchesQuery && matchesDate && matchesStatus;
     });
   }, [records, search, dateFilter, statusFilter]);
+
+  const selection = useTableSelection(visibleRecords, (record) => record.id);
+
+  const bulkSetStatus = (status: AttendanceRecord['status']) => {
+    const targets = selection.selectedItems.filter((record) => record.status !== status);
+    if (targets.length === 0) {
+      toast('Os registos selecionados já estão nesse estado.');
+      return;
+    }
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((record) => {
+      const { id, ...draft } = record;
+      const result = updateAttendance(id, { ...draft, status });
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível atualizar o registo.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} registo(s) marcado(s) como ${status}.`
+        : `${okCount} de ${targets.length} atualizado(s). ${firstError}`
+    );
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((record) => {
+      const result = deleteAttendance(record.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar o registo.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} registo(s) eliminado(s).`
+        : `${okCount} de ${targets.length} eliminado(s). ${firstError}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
 
   const stats = useMemo(() => {
     const present = visibleRecords.filter((record) => record.status === 'Presente').length;
@@ -433,6 +485,20 @@ export default function Attendance() {
               <Download className="h-4 w-4" />
               Exportar
             </DsButton>
+            <DsButton
+              variant="secondary"
+              size="md"
+              onClick={() => setShowSimulation(true)}
+              disabled={!latestImport}
+              title={latestImport ? 'Ver os descontos antes de gerar a folha' : 'Importe primeiro o ficheiro de assiduidade'}
+            >
+              <Calculator className="h-4 w-4" />
+              Simular na folha
+            </DsButton>
+            <DsButton variant="secondary" size="md" onClick={() => setShowImport(true)}>
+              <FileSpreadsheet className="h-4 w-4" />
+              Importar ficheiro
+            </DsButton>
             <DsButton variant="primary" size="md" onClick={() => openCreate({ date: dateFilter })}>
               <Plus className="h-4 w-4" />
               Registar ponto
@@ -440,6 +506,8 @@ export default function Attendance() {
           </>
         }
       />
+
+      {latestImport && <AttendanceCalendar punchImport={latestImport} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <DsStatCard label="Registos" value={String(stats.total)} icon={ClipboardCheck} tone="brand" hint="no dia/pesquisa atual" />
@@ -548,10 +616,32 @@ export default function Attendance() {
 
         {visibleRecords.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Presente')}>
+                <Check className="h-3.5 w-3.5" />
+                Marcar Presente
+              </DsButton>
+              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Ausente')}>
+                Marcar Ausente
+              </DsButton>
+              <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </DsButton>
+            </DsBulkBar>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Registos de frequência">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todos os registos"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaborador</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Data</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Entrada</th>
@@ -567,6 +657,13 @@ export default function Attendance() {
                       key={record.id}
                       className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
                     >
+                      <td className="w-10 px-3 py-2.5">
+                        <DsCheckbox
+                          checked={selection.selectedIds.has(record.id)}
+                          onChange={() => selection.toggle(record.id)}
+                          ariaLabel={`Selecionar registo de ${record.employee}`}
+                        />
+                      </td>
                       <td className="px-5 py-2.5">
                         <div className="flex min-w-[200px] items-center gap-2.5">
                           <DsAvatar name={record.employee} size="md" />
@@ -674,6 +771,20 @@ export default function Attendance() {
         )}
       </DsCard>
 
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar registos"
+        description={
+          <>
+            Tem a certeza de que quer eliminar <strong className="text-ds-ink">{selection.count}</strong> registo(s)
+            de frequência? Esta ação não pode ser desfeita.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
+
       <DsDialog
         open={deleteTarget !== null}
         title="Eliminar registo"
@@ -697,6 +808,13 @@ export default function Attendance() {
             </DsButton>
           </>
         }
+      />
+
+      <AttendanceImportDialog open={showImport} onClose={() => setShowImport(false)} />
+      <AttendancePayrollSimulation
+        open={showSimulation}
+        punchImport={latestImport}
+        onClose={() => setShowSimulation(false)}
       />
     </div>
   );

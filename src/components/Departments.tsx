@@ -6,6 +6,7 @@ import type { Department } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
 import { maskMoneyInput } from '../lib/money';
 import { useHr } from '../store/hr';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsAvatar,
   DsBadge,
@@ -13,6 +14,7 @@ import {
   DsCard,
   DsCardBody,
   DsCardFooter,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -189,6 +191,7 @@ export default function Departments() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Department | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const visibleDepartments = useMemo(() => {
@@ -204,6 +207,48 @@ export default function Departments() {
       return matchesQuery && matchesStatus;
     });
   }, [departments, search, statusFilter]);
+
+  const selection = useTableSelection(visibleDepartments, (department) => department.id);
+
+  const bulkSetStatus = (status: Department['status']) => {
+    const targets = selection.selectedItems.filter((department) => department.status !== status);
+    if (targets.length === 0) {
+      toast('Os departamentos selecionados já estão nesse estado.');
+      return;
+    }
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((department) => {
+      const { id, employees: _employees, roles: _roles, ...draft } = department;
+      const result = updateDepartment(id, { ...draft, status });
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível atualizar o departamento.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} departamento(s) ${status === 'Ativo' ? 'ativado(s)' : 'desativado(s)'}.`
+        : `${okCount} de ${targets.length} atualizado(s). ${firstError}`
+    );
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((department) => {
+      const result = deleteDepartment(department.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar o departamento.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} departamento(s) eliminado(s).`
+        : `${okCount} de ${targets.length} eliminado(s). ${firstError}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -345,10 +390,32 @@ export default function Departments() {
 
         {visibleDepartments.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Ativo')}>
+                <Check className="h-3.5 w-3.5" />
+                Ativar
+              </DsButton>
+              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Inativo')}>
+                Desativar
+              </DsButton>
+              <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </DsButton>
+            </DsBulkBar>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Lista de departamentos">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todos os departamentos"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Departamento</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Responsável</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaboradores</th>
@@ -364,6 +431,13 @@ export default function Departments() {
                       key={department.id}
                       className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
                     >
+                      <td className="w-10 px-3 py-2.5">
+                        <DsCheckbox
+                          checked={selection.selectedIds.has(department.id)}
+                          onChange={() => selection.toggle(department.id)}
+                          ariaLabel={`Selecionar ${department.name}`}
+                        />
+                      </td>
                       <td className="px-5 py-2.5">
                         <div className="min-w-[230px]">
                           <p className="truncate text-ds-label font-semibold text-ds-ink">{department.name}</p>
@@ -469,6 +543,20 @@ export default function Departments() {
           </div>
         )}
       </DsCard>
+
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar departamentos"
+        description={
+          <>
+            Eliminar <strong className="text-ds-ink">{selection.count}</strong> departamento(s)? Departamentos com
+            colaboradores ou cargos associados não são eliminados.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       <DsDialog
         open={deleteTarget !== null}

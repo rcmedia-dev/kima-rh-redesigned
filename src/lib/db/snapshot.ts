@@ -11,6 +11,8 @@ import {
   MOCK_PAYROLL,
   MOCK_ROLES,
   MOCK_SHIFTS,
+  normalizePayrollStatus,
+  type PunchImport,
   shiftDefaults,
 } from '../../mockData';
 import type {
@@ -23,7 +25,6 @@ import type {
   Employee,
   LeaveRequest,
   PayrollEntry,
-  PayrollStatus,
   Role,
   Shift,
   ShiftAssignment,
@@ -41,9 +42,9 @@ import { getActiveTenant, LEGACY_SNAPSHOT_KEY, snapshotKeyFor } from '../tenant'
  * é persistido em localStorage e espelhado no SQLite (funcionários e folha).
  * A versão permite migrar snapshots de esquemas antigos sem perder dados.
  */
-export const SNAPSHOT_VERSION = 9;
+export const SNAPSHOT_VERSION = 10;
 /** Versões antigas aceites e migradas para o esquema actual. */
-const SUPPORTED_VERSIONS = [4, 5, 6, 7, 8, 9] as const;
+const SUPPORTED_VERSIONS = [4, 5, 6, 7, 8, 9, 10] as const;
 
 /** Dados legais da empresa, usados para arrancar um tenant novo. */
 export interface SnapshotCompany {
@@ -71,6 +72,8 @@ export interface DomainSnapshot {
   activity: ActivityEntry[];
   /** Versões e excepções do motor salarial (IRT/INSS/atrasos/faltas). */
   payrollRules: PayrollRulesConfig;
+  /** Importações do ficheiro do relógio de ponto. */
+  punchImports: PunchImport[];
 }
 
 const seedActivity = (): ActivityEntry[] => [
@@ -145,6 +148,7 @@ export function seedSnapshot(): DomainSnapshot {
     settings: { ...DEFAULT_SETTINGS },
     activity: seedActivity(),
     payrollRules: createDefaultPayrollRulesConfig(),
+    punchImports: [],
   };
 }
 
@@ -173,6 +177,7 @@ export function emptySnapshot(company?: SnapshotCompany): DomainSnapshot {
     },
     activity: [],
     payrollRules: createDefaultPayrollRulesConfig(),
+    punchImports: [],
   };
 }
 
@@ -184,21 +189,6 @@ const asNumber = (value: unknown, fallback = 0): number =>
 
 const asString = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : fallback;
-
-const normalizePayrollStatus = (value: unknown): PayrollStatus => {
-  switch (value) {
-    case 'Pago':
-    case 'Fechado':
-    case 'Aprovado':
-    case 'Em revisão':
-    case 'Rascunho':
-      return value;
-    case 'Processado':
-      return 'Em revisão';
-    default:
-      return 'Rascunho';
-  }
-};
 
 /**
  * Migra snapshots antigos (v4) e normaliza os atuais (v5), preenchendo os
@@ -316,6 +306,9 @@ function normalizeSnapshot(parsed: Record<string, unknown>): DomainSnapshot | nu
     },
     activity: parsed.activity as ActivityEntry[],
     payrollRules: normalizePayrollRules(parsed.payrollRules),
+    punchImports: Array.isArray(parsed.punchImports)
+      ? (parsed.punchImports as PunchImport[])
+      : [],
   };
 }
 

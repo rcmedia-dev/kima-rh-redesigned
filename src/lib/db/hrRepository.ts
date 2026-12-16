@@ -1,5 +1,5 @@
 import type { Employee, NamedAmount, PayrollEntry } from '../../mockData';
-import { CURRENT_PERIOD } from '../../mockData';
+import { CURRENT_PERIOD, normalizePayrollStatus } from '../../mockData';
 import type { PayrollCalculationResult } from '../payroll/types';
 import { newId } from '../id';
 import { getActiveTenant } from '../tenant';
@@ -104,7 +104,7 @@ const toPayrollEntry = (row: PayrollRow): PayrollEntry => ({
   deductions: row.deductions,
   overtime: row.overtime ?? 0,
   absenceDeductions: row.absence_deductions ?? 0,
-  status: row.status,
+  status: normalizePayrollStatus(row.status),
   notes: row.notes,
   approvedAt: row.approved_at ?? undefined,
   paidAt: row.paid_at ?? undefined,

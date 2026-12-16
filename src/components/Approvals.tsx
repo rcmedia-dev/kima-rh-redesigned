@@ -59,9 +59,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
     () =>
       payroll
         .filter(
-          (entry) =>
-            entry.period === CURRENT_PERIOD &&
-            (entry.status === 'Rascunho' || entry.status === 'Em revisão')
+          (entry) => entry.period === CURRENT_PERIOD && entry.status === 'Rascunho'
         )
         .sort((a, b) => a.employee.localeCompare(b.employee)),
     [payroll]
@@ -112,9 +110,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
 
     const result = setPayrollStatus(id, next);
     toast(
-      result.ok
-        ? `${employee}: ${entry.status} → ${next}.`
-        : result.error ?? 'Não foi possível alterar o estado.'
+      result.ok ? `${employee} aprovado.` : result.error ?? 'Não foi possível alterar o estado.'
     );
   };
 
@@ -196,7 +192,7 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
         <div className="flex items-center justify-between gap-3 border-b border-ds-line-soft px-5 py-3.5">
           <div>
             <h2 className="text-ds-label font-bold text-ds-ink">Folha do período</h2>
-            <p className="text-ds-xs text-ds-muted">Rascunhos e lançamentos em revisão de {formatPeriod(CURRENT_PERIOD)}.</p>
+            <p className="text-ds-xs text-ds-muted">Lançamentos em rascunho de {formatPeriod(CURRENT_PERIOD)}.</p>
           </div>
           <DsButton variant="ghost" size="sm" onClick={() => onNavigate('payroll')}>
             Abrir folha
@@ -222,13 +218,13 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
                       {entry.department} · {formatMoney(entry.salary)} AOA
                     </p>
                   </div>
-                  <DsBadge tone={entry.status === 'Rascunho' ? 'warning' : 'info'} dot>
+                  <DsBadge tone="warning" dot>
                     {entry.status}
                   </DsBadge>
                   {next && (
                     <DsButton variant="secondary" size="sm" onClick={() => advancePayroll(entry.id, entry.employee)}>
                       <Check className="h-3.5 w-3.5" />
-                      {next}
+                      Aprovar
                     </DsButton>
                   )}
                 </li>

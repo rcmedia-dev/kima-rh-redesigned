@@ -9,12 +9,14 @@ import { formatDateHuman } from '../lib/dates';
 import { cn } from '../lib/utils';
 import { useHr } from '../store/hr';
 import { Circulars } from './Circulars';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsBadge,
   DsButton,
   DsCard,
   DsCardBody,
   DsCardFooter,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -340,6 +342,7 @@ export default function Events() {
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<CalendarEvent | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const visibleEvents = useMemo(() => {
@@ -359,6 +362,48 @@ export default function Events() {
       })
       .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
   }, [events, search, typeFilter, statusFilter]);
+
+  const selection = useTableSelection(visibleEvents, (event) => event.id);
+
+  const bulkConfirm = () => {
+    const targets = selection.selectedItems.filter((event) => event.status !== 'Confirmado');
+    if (targets.length === 0) {
+      toast('Os eventos selecionados já estão confirmados.');
+      return;
+    }
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((event) => {
+      const { id, ...draft } = event;
+      const result = updateEvent(id, { ...draft, status: 'Confirmado' });
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível atualizar o evento.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} evento(s) confirmado(s).`
+        : `${okCount} de ${targets.length} confirmado(s). ${firstError}`
+    );
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((event) => {
+      const result = deleteEvent(event.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar o evento.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} evento(s) eliminado(s).`
+        : `${okCount} de ${targets.length} eliminado(s). ${firstError}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
 
   const stats = useMemo(() => {
     const confirmed = events.filter((event) => event.status === 'Confirmado');
@@ -570,10 +615,29 @@ export default function Events() {
 
         {visibleEvents.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton variant="secondary" size="sm" onClick={bulkConfirm}>
+                <Check className="h-3.5 w-3.5" />
+                Confirmar
+              </DsButton>
+              <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </DsButton>
+            </DsBulkBar>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Agenda de eventos">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todos os eventos"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Evento</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Tipo</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Data e hora</th>
@@ -589,6 +653,13 @@ export default function Events() {
                       key={event.id}
                       className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
                     >
+                      <td className="w-10 px-3 py-2.5">
+                        <DsCheckbox
+                          checked={selection.selectedIds.has(event.id)}
+                          onChange={() => selection.toggle(event.id)}
+                          ariaLabel={`Selecionar ${event.title}`}
+                        />
+                      </td>
                       <td className="px-5 py-2.5">
                         <div className="min-w-[220px]">
                           <p className="truncate text-ds-label font-semibold text-ds-ink">{event.title}</p>
@@ -689,6 +760,20 @@ export default function Events() {
           </div>
         )}
       </DsCard>
+
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar eventos"
+        description={
+          <>
+            Tem a certeza de que quer eliminar <strong className="text-ds-ink">{selection.count}</strong> evento(s)?
+            Esta ação não pode ser desfeita.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       <DsDialog
         open={deleteTarget !== null}

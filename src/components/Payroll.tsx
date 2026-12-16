@@ -8,10 +8,10 @@ import {
   Clock,
   Download,
   Landmark,
-  Lock,
   Pencil,
   Plus,
   Receipt,
+  RotateCcw,
   Search,
   Settings2,
   Trash2,
@@ -20,6 +20,7 @@ import {
 import { CURRENT_PERIOD } from '../mockData';
 import {
   PAYROLL_STATUSES,
+  canReopenPayroll,
   isPayrollEditable,
   nextPayrollStatus,
   payrollNet,
@@ -46,6 +47,7 @@ import { useHr } from '../store/hr';
 import type { PayrollDraft } from '../store/hr';
 import PayrollDetail from './PayrollDetail';
 import PayrollSettings from './PayrollSettings';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsAvatar,
   DsBadge,
@@ -53,6 +55,7 @@ import {
   DsCard,
   DsCardBody,
   DsCardFooter,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -63,19 +66,15 @@ import {
 } from './ds';
 
 const STATUS_TONE: Record<PayrollStatus, 'success' | 'warning' | 'info' | 'neutral' | 'brand'> = {
-  Fechado: 'neutral',
   Pago: 'success',
   Aprovado: 'brand',
-  'Em revisão': 'info',
   Rascunho: 'warning',
 };
 
 const STATUS_ACTION_LABEL: Record<PayrollStatus, string> = {
-  Rascunho: 'Enviar para revisão',
-  'Em revisão': 'Aprovar',
+  Rascunho: 'Aprovar',
   Aprovado: 'Marcar como pago',
-  Pago: 'Fechar período',
-  Fechado: 'Fechado',
+  Pago: 'Pago',
 };
 
 interface FormValues {
@@ -424,7 +423,7 @@ function PayrollForm({
                   value={values.notes}
                   onChange={(event) => update('notes', event.target.value)}
                   rows={3}
-                  placeholder="Horas extra, ajustes, notas de processamento, etc."
+                  placeholder="Horas extra, ajustes, notas internas, etc."
                 />
               </DsField>
             </div>
@@ -542,6 +541,7 @@ export default function Payroll() {
   const [statusFilter, setStatusFilter] = useState('');
   const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
   const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
   const employeeById = useMemo(
@@ -568,13 +568,58 @@ export default function Payroll() {
     });
   }, [periodEntries, search, statusFilter]);
 
+  const selection = useTableSelection(visibleEntries, (entry) => entry.id);
+  const bulkApprovable = selection.selectedItems.filter((entry) => entry.status === 'Rascunho');
+  const bulkPayable = selection.selectedItems.filter((entry) => entry.status === 'Aprovado');
+  const bulkDeletable = selection.selectedItems.filter((entry) => isPayrollEditable(entry.status));
+
+  const bulkSetStatus = (targets: PayrollEntry[], status: PayrollStatus) => {
+    if (targets.length === 0) {
+      toast('Nenhum lançamento selecionado neste estado.');
+      return;
+    }
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((entry) => {
+      const result = setPayrollStatus(entry.id, status);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível alterar o estado.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} lançamento(s) ${status === 'Aprovado' ? 'aprovado(s)' : 'marcado(s) como pago'} (${formatPeriod(periodFilter)}).`
+        : `${okCount} de ${targets.length} atualizado(s). ${firstError}`
+    );
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    const editable = targets.filter((entry) => isPayrollEditable(entry.status));
+    let okCount = 0;
+    let firstError = '';
+    editable.forEach((entry) => {
+      const result = deletePayrollEntry(entry.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar o lançamento.';
+    });
+    const skipped = targets.length - editable.length;
+    toast(
+      skipped > 0 && okCount === 0
+        ? 'Só lançamentos em rascunho podem ser eliminados.'
+        : okCount === targets.length
+          ? `${okCount} lançamento(s) eliminado(s).`
+          : `${okCount} eliminado(s)${skipped > 0 ? `; ${skipped} ignorado(s) por não estar em rascunho` : ''}.${firstError ? ` ${firstError}` : ''}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
+
   const stats = useMemo(
     () => ({
       total: periodEntries.reduce((sum, entry) => sum + payrollNet(entry), 0),
       employees: periodEntries.length,
-      settled: periodEntries.filter(
-        (entry) => entry.status === 'Pago' || entry.status === 'Fechado'
-      ).length,
+      settled: periodEntries.filter((entry) => entry.status === 'Pago').length,
       drafts: periodEntries.filter((entry) => entry.status === 'Rascunho').length,
     }),
     [periodEntries]
@@ -589,7 +634,7 @@ export default function Payroll() {
 
   const openEdit = (entry: PayrollEntry) => {
     if (!isPayrollEditable(entry.status)) {
-      toast(`Lançamentos em estado "${entry.status}" são imutáveis.`);
+      toast('Reabra o lançamento para edição antes de alterar.');
       return;
     }
     setOrigin(view === 'detail' ? 'detail' : 'list');
@@ -606,7 +651,7 @@ export default function Payroll() {
 
   const requestDelete = (entry: PayrollEntry) => {
     if (!isPayrollEditable(entry.status)) {
-      toast(`Não é possível eliminar um lançamento em estado "${entry.status}".`);
+      toast('Reabra o lançamento para edição antes de eliminar.');
       return;
     }
     setDeleteTarget(entry);
@@ -675,9 +720,24 @@ export default function Payroll() {
     const result = setPayrollStatus(entry.id, next);
     toast(
       result.ok
-        ? `${entry.employee}: ${entry.status} → ${next}.`
+        ? entry.status === 'Rascunho'
+          ? `${entry.employee} aprovado.`
+          : `${entry.employee} marcado como pago.`
         : result.error ?? 'Não foi possível alterar o estado.'
     );
+  };
+
+  const reopen = (entry: PayrollEntry) => {
+    const result = setPayrollStatus(entry.id, 'Rascunho');
+    if (!result.ok) {
+      toast(result.error ?? 'Não foi possível reabrir o lançamento.');
+      return;
+    }
+    toast(`${entry.employee} reaberto para edição.`);
+    setOrigin(view === 'detail' ? 'detail' : 'list');
+    setEditing({ ...entry, status: 'Rascunho', approvedAt: undefined, paidAt: undefined, lockedAt: undefined });
+    setView('form');
+    window.scrollTo({ top: 0 });
   };
 
   const exportVisible = async () => {
@@ -862,6 +922,7 @@ export default function Payroll() {
           employee={selectedEmployee}
           onBack={closeDetail}
           onAdvance={() => advance(selected)}
+          onReopen={() => reopen(selected)}
           onEdit={() => openEdit(selected)}
           onDelete={() => requestDelete(selected)}
         />
@@ -874,7 +935,7 @@ export default function Payroll() {
     <div className="space-y-5">
       <DsPageHeader
         title="Folha de Pagamento"
-        description="Gere a folha por período, revise variáveis, aprove, pague e feche. Períodos fechados ficam bloqueados."
+        description="Gere a folha por período, aprove e marque como paga. Pagamentos podem ser reabertos para correção."
         actions={
           <>
             <DsButton variant="ghost" size="md" onClick={() => setView('settings')}>
@@ -904,8 +965,8 @@ export default function Payroll() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <DsStatCard label="Total líquido" value={formatMoney(stats.total)} icon={Banknote} tone="brand" hint="AOA · período selecionado" />
         <DsStatCard label="Colaboradores" value={String(stats.employees)} icon={CheckCircle2} tone="info" hint="na folha do período" />
-        <DsStatCard label="Pagos ou fechados" value={String(stats.settled)} icon={CheckCircle2} tone="success" hint="transferências concluídas" />
-        <DsStatCard label="Rascunhos" value={String(stats.drafts)} icon={Clock} tone="warning" hint="a aguardar revisão" />
+        <DsStatCard label="Pagos" value={String(stats.settled)} icon={CheckCircle2} tone="success" hint="transferências concluídas" />
+        <DsStatCard label="Rascunhos" value={String(stats.drafts)} icon={Clock} tone="warning" hint="a aguardar aprovação" />
       </div>
 
       <DsCard>
@@ -946,6 +1007,36 @@ export default function Payroll() {
 
         {visibleEntries.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton
+                variant="secondary"
+                size="sm"
+                disabled={bulkApprovable.length === 0}
+                onClick={() => bulkSetStatus(bulkApprovable, 'Aprovado')}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Aprovar rascunhos
+              </DsButton>
+              <DsButton
+                variant="secondary"
+                size="sm"
+                disabled={bulkPayable.length === 0}
+                onClick={() => bulkSetStatus(bulkPayable, 'Pago')}
+              >
+                <Banknote className="h-3.5 w-3.5" />
+                Marcar como pago
+              </DsButton>
+              <DsButton
+                variant="danger"
+                size="sm"
+                disabled={bulkDeletable.length === 0}
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar rascunhos
+              </DsButton>
+            </DsBulkBar>
+
             <div
               className="overflow-x-auto"
               tabIndex={0}
@@ -955,6 +1046,14 @@ export default function Payroll() {
               <table className="w-full text-left" aria-label="Lançamentos da folha de pagamento">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todos os lançamentos"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaborador</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Cargo</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Salário base</th>
@@ -987,6 +1086,13 @@ export default function Payroll() {
                         aria-label={`Ver detalhes da folha de ${entry.employee}`}
                         className="cursor-pointer border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft focus-visible:bg-ds-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ds-brand"
                       >
+                        <td className="w-10 px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
+                          <DsCheckbox
+                            checked={selection.selectedIds.has(entry.id)}
+                            onChange={() => selection.toggle(entry.id)}
+                            ariaLabel={`Selecionar lançamento de ${entry.employee}`}
+                          />
+                        </td>
                         <td className="px-5 py-2.5">
                           <div className="flex min-w-[200px] items-center gap-2.5">
                             <DsAvatar
@@ -1038,8 +1144,8 @@ export default function Payroll() {
                                 title={STATUS_ACTION_LABEL[entry.status]}
                                 className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                               >
-                                {entry.status === 'Aprovado' || entry.status === 'Pago' ? (
-                                  <Lock className="h-3.5 w-3.5" />
+                                {entry.status === 'Aprovado' ? (
+                                  <Banknote className="h-3.5 w-3.5" />
                                 ) : (
                                   <Check className="h-3.5 w-3.5" />
                                 )}
@@ -1054,7 +1160,7 @@ export default function Payroll() {
                             >
                               <Receipt className="h-3.5 w-3.5" />
                             </button>
-                            {editable ? (
+                            {editable && (
                               <>
                                 <button
                                   type="button"
@@ -1075,8 +1181,17 @@ export default function Payroll() {
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </>
-                            ) : (
-                              <span className="whitespace-nowrap text-ds-xs text-ds-subtle">Bloqueado</span>
+                            )}
+                            {canReopenPayroll(entry.status) && (
+                              <button
+                                type="button"
+                                onClick={() => reopen(entry)}
+                                aria-label={`Reabrir lançamento de ${entry.employee} para edição`}
+                                title="Reabrir para edição"
+                                className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-warning-soft hover:text-ds-warning-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </button>
                             )}
                           </div>
                         </td>
@@ -1139,6 +1254,20 @@ export default function Payroll() {
           </div>
         )}
       </DsCard>
+
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar rascunhos"
+        description={
+          <>
+            Eliminar <strong className="text-ds-ink">{bulkDeletable.length}</strong> lançamento(s) em rascunho? Só
+            rascunhos são eliminados. Esta ação não pode ser desfeita.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       {deleteDialog}
     </div>

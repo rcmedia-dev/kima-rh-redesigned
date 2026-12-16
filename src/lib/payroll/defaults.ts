@@ -176,7 +176,8 @@ export function createDefaultPayrollRulesVersion(
 
 
 /**
- * Nova tabela de IRT (IRPS) em vigor a partir de 1 de janeiro de 2027.
+ * Nova tabela de IRT (IRPS 2027), aplicada antecipadamente a partir de
+ * dezembro de 2026.
  *
  * A tabela publicada usa "Parcela a Abater" (PA): `IRT = RC × T − PA`.
  * O motor usa a fórmula `IRT = PF + (RC − LE) × T`, por isso cada parcela
@@ -186,7 +187,9 @@ export function createDefaultPayrollRulesVersion(
  * Ex.: escalão 2: PF = 10% × 150.000 − 15.000 = 0.
  *      escalão 3: PF = 15% × 500.000 − 40.000 = 35.000.
  */
-export const ANGOLA_IRT_2027_VERSION = 'IRPS — em vigor a partir de 1 de janeiro de 2027';
+export const ANGOLA_IRPS_EFFECTIVE_FROM = '2026-12';
+
+export const ANGOLA_IRT_2027_VERSION = 'IRPS — em vigor desde dezembro de 2026';
 
 export const ANGOLA_IRT_2027_BRACKETS: IrtBracket[] = [
   {
@@ -263,13 +266,14 @@ export function createPayrollRulesVersion2027(
   return {
     id: 'payroll-rules-2027-v1',
     version: 2,
-    name: 'IRPS 2027 — em vigor a partir de janeiro de 2027',
-    effectiveFrom: '2027-01',
+    name: 'IRPS 2027 — em vigor desde dezembro de 2026',
+    effectiveFrom: ANGOLA_IRPS_EFFECTIVE_FROM,
     active: true,
     rules: createPayrollRules2027(),
-    createdAt: '2027-01-01T00:00:00.000Z',
+    createdAt: '2026-12-01T00:00:00.000Z',
     createdBy,
-    justification: 'Nova tabela de escalões do IRPS, em vigor a partir de 1 de janeiro de 2027.',
+    justification:
+      'Nova tabela de escalões do IRPS, aplicada antecipadamente a partir de dezembro de 2026.',
   };
 }
 

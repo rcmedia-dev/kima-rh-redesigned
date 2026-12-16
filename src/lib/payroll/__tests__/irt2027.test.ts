@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { calculateAngolaTaxes, calculateIrt } from '../angolaTaxEngine';
 import {
   createDefaultPayrollRulesConfig,
+  createDefaultPayrollRulesVersion,
   createPayrollRules2027,
+  createPayrollRulesVersion2027,
 } from '../defaults';
 import { D } from '../decimal';
+import { normalizePayrollRules } from '../normalizePayrollRules';
 import { resolveRules } from '../rulesEngine';
 
 const rules2027 = createPayrollRules2027();
 
-describe('Tabela IRPS 2027 (a partir de 2027-01)', () => {
+describe('Tabela IRPS 2027 (em vigor desde 2026-12)', () => {
   it('tem 6 escalões com limite superior aberto no último', () => {
     expect(rules2027.irt.brackets).toHaveLength(6);
     expect(rules2027.irt.brackets[0].upTo).toBe(150000);
@@ -73,15 +76,102 @@ describe('Tabela IRPS 2027 (a partir de 2027-01)', () => {
     expect(result.gross - result.inssEmployee - result.irt).toBeCloseTo(496622.62, 2);
   });
 
-  it('a configuração por omissão mantém 2026 até dezembro e muda em janeiro de 2027', () => {
+  it('em novembro de 2026 ainda usa a tabela de 2026', () => {
+    const config = createDefaultPayrollRulesConfig();
+    const resolved = resolveRules({
+      config,
+      period: '2026-11',
+      category: undefined,
+      employeeId: 'x',
+    });
+    expect(resolved?.globalVersion.id).toBe('payroll-rules-2026-v1');
+
+    const result = calculateAngolaTaxes(
+      [
+        { code: 'baseSalary', amount: 450000 },
+        { code: 'mealAllowance', amount: 36000 },
+        { code: 'transportAllowance', amount: 58814 },
+      ],
+      resolved!.rules
+    );
+
+    expect(result.gross).toBe(544814);
+    expect(result.inssEmployee).toBe(16344.42);
+    expect(result.irtTaxableBase).toBe(484814);
+    expect(result.taxableIncome).toBeCloseTo(468469.58, 2);
+    expect(result.irt).toBeCloseTo(81259.22, 2);
+    expect(result.gross - result.inssEmployee - result.irt).toBeCloseTo(447210.36, 2);
+  });
+
+  it('em dezembro de 2026 já usa a tabela IRPS', () => {
+    const config = createDefaultPayrollRulesConfig();
+    const resolved = resolveRules({
+      config,
+      period: '2026-12',
+      category: undefined,
+      employeeId: 'x',
+    });
+    expect(resolved?.globalVersion.id).toBe('payroll-rules-2027-v1');
+
+    const result = calculateAngolaTaxes(
+      [
+        { code: 'baseSalary', amount: 450000 },
+        { code: 'mealAllowance', amount: 36000 },
+        { code: 'transportAllowance', amount: 58814 },
+      ],
+      resolved!.rules
+    );
+
+    expect(result.irt).toBeCloseTo(31846.96, 2);
+    expect(result.gross - result.inssEmployee - result.irt).toBeCloseTo(496622.62, 2);
+  });
+
+  it('a configuração por omissão mantém 2026 em novembro e antecipa o IRPS para dezembro', () => {
     const config = createDefaultPayrollRulesConfig();
 
+    const nov2026 = resolveRules({ config, period: '2026-11', category: undefined, employeeId: 'x' });
     const dec2026 = resolveRules({ config, period: '2026-12', category: undefined, employeeId: 'x' });
-    const jan2027 = resolveRules({ config, period: '2027-01', category: undefined, employeeId: 'x' });
 
-    expect(dec2026?.globalVersion.id).toBe('payroll-rules-2026-v1');
-    expect(dec2026?.rules.irt.brackets).toHaveLength(11);
-    expect(jan2027?.globalVersion.id).toBe('payroll-rules-2027-v1');
-    expect(jan2027?.rules.irt.brackets).toHaveLength(6);
+    expect(nov2026?.globalVersion.id).toBe('payroll-rules-2026-v1');
+    expect(nov2026?.rules.irt.brackets).toHaveLength(11);
+    expect(dec2026?.globalVersion.id).toBe('payroll-rules-2027-v1');
+    expect(dec2026?.rules.irt.brackets).toHaveLength(6);
+  });
+
+  it('migra configurações guardadas com a versão IRPS antiga em 2027-01', () => {
+    const stored = createPayrollRulesVersion2027();
+    stored.effectiveFrom = '2027-01';
+    stored.name = 'IRPS 2027 — em vigor a partir de janeiro de 2027';
+    stored.rules.irt.tableVersion = 'IRPS — em vigor a partir de 1 de janeiro de 2027';
+    const config = normalizePayrollRules({
+      versions: [createDefaultPayrollRulesVersion(), stored],
+      overrides: [],
+    });
+
+    const irps = config.versions.find((version) => version.id === 'payroll-rules-2027-v1');
+    expect(irps?.effectiveFrom).toBe('2026-12');
+    expect(irps?.name).toContain('dezembro de 2026');
+    expect(irps?.rules.irt.tableVersion).toContain('dezembro de 2026');
+    expect(
+      resolveRules({ config, period: '2026-12', category: undefined, employeeId: 'x' })?.globalVersion.id
+    ).toBe('payroll-rules-2027-v1');
+
+    const twice = normalizePayrollRules(config);
+    expect(twice.versions).toHaveLength(2);
+    expect(twice.versions.find((version) => version.id === 'payroll-rules-2027-v1')?.effectiveFrom).toBe(
+      '2026-12'
+    );
+  });
+
+  it('acrescenta a versão IRPS às configurações antigas sem duplicar versões', () => {
+    const config = normalizePayrollRules({
+      versions: [createDefaultPayrollRulesVersion()],
+      overrides: [],
+    });
+
+    expect(config.versions).toHaveLength(2);
+    expect(config.versions[1].id).toBe('payroll-rules-2027-v1');
+    expect(config.versions[1].effectiveFrom).toBe('2026-12');
+    expect(config.versions[1].version).toBe(2);
   });
 });

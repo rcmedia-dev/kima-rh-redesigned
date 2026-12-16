@@ -7,10 +7,10 @@ import type {
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-const CONTROL_BASE =
+export const CONTROL_BASE =
   'w-full rounded-ds-sm border bg-ds-surface text-ds-label text-ds-ink placeholder:text-ds-faint transition-colors focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-ring';
 
-const controlState = (invalid?: boolean) =>
+export const controlState = (invalid?: boolean) =>
   invalid ? 'border-ds-danger' : 'border-ds-line-strong focus:border-ds-brand';
 
 interface DsFieldProps {
@@ -20,6 +20,7 @@ interface DsFieldProps {
   optional?: boolean;
   hint?: string;
   error?: string;
+  badge?: ReactNode;
   className?: string;
   children: ReactNode;
 }
@@ -31,6 +32,7 @@ export function DsField({
   optional = false,
   hint,
   error,
+  badge,
   className,
   children,
 }: DsFieldProps) {
@@ -38,15 +40,18 @@ export function DsField({
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-ds-sm font-semibold text-ds-body">
-        {label}
-        {required && (
-          <span className="ml-0.5 text-ds-brand" aria-hidden="true">
-            *
-          </span>
-        )}
-        {optional && <span className="ml-1 font-medium text-ds-subtle">opcional</span>}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={htmlFor} className="text-ds-sm font-semibold text-ds-body">
+          {label}
+          {required && (
+            <span className="ml-0.5 text-ds-brand" aria-hidden="true">
+              *
+            </span>
+          )}
+          {optional && <span className="ml-1 font-medium text-ds-subtle">opcional</span>}
+        </label>
+        {badge}
+      </div>
       {children}
       {error ? (
         <span className="text-ds-xs text-ds-danger-ink">{error}</span>

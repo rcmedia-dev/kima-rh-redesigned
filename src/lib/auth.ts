@@ -29,6 +29,8 @@ export interface AuthSession {
   email: string;
   name: string;
   role: UserRole;
+  /** ID do utilizador no Supabase Auth (ligação ao colaborador). */
+  userId?: string;
   /** Identificador da empresa; isola os dados de cada conta. */
   tenantId: string;
   company: CompanyProfile;
@@ -136,7 +138,9 @@ const toSession = (
   email: string,
   name?: string,
   company?: Partial<CompanyProfile>,
-  tenantId?: string
+  tenantId?: string,
+  role: UserRole = resolveRole(),
+  userId?: string
 ): AuthSession => {
   const normalizedEmail = email.trim().toLowerCase();
   const companyName = company?.name?.trim() || name?.trim() || normalizedEmail.split('@')[0];
@@ -144,7 +148,8 @@ const toSession = (
   return {
     email: normalizedEmail,
     name: companyName,
-    role: resolveRole(),
+    role,
+    ...(userId ? { userId } : {}),
     // Remoto: ID da equipa Supabase da empresa. Local: hash determinístico.
     tenantId: tenantId?.trim() || tenantIdForEmail(normalizedEmail),
     company: {
@@ -160,46 +165,42 @@ type SupabaseUserLike = {
   email: string;
   name: string;
   user_metadata?: Record<string, unknown>;
-  prefs?: Record<string, unknown>;
   id?: string;
 };
 
 /**
- * Tenant do utilizador: preferência gravada → provisionamento → fallback.
+ * Tenant do utilizador: só a membership em `tenant_memberships`.
  *
- * Contas criadas antes da migração não têm `prefs.tenantId`; a função de
- * provisionamento é idempotente e repara-as no login. Se a função ainda não
- * estiver publicada, o tenant por omissão mantém a app a funcionar.
+ * O `tenantId` nunca é lido de `user_metadata` (o utilizador pode alterá-lo).
+ * Se o utilizador ainda não tiver membership, cai no hash determinístico do
+ * e-mail (modo local/demonstração); não se cria empresa aqui para não perder
+ * os dados antigos das contas existentes. O provisionamento só acontece no
+ * registo (signUpWithSupabase).
  */
-async function resolveSupabaseTenant(
-  user: SupabaseUserLike,
-  _company: Partial<CompanyProfile>
-): Promise<string> {
-  const meta = { ...(user.prefs ?? {}), ...(user.user_metadata ?? {}) };
-  const stored = typeof meta.tenantId === 'string' ? meta.tenantId.trim() : '';
-  if (stored) return stored;
-
-  // Contas existentes (criadas antes do provisionamento por empresa) não podem
-  // ser provisionadas aqui: isso criaria uma empresa nova e vazia e os dados
-  // antigos (guardados sob kima-demo) deixariam de aparecer. O provisionamento
-  // só acontece no registo (signUpWithSupabase). Em login, recai-se no tenant
-  // por omissão, onde vivem os dados do piloto.
+async function resolveSupabaseAccess(
+  user: SupabaseUserLike
+): Promise<{ tenantId: string; role: UserRole }> {
   try {
-    const { resolveTenantForUser } = await import('./supabase/provisioning');
-    const uid = (user as SupabaseUserLike & { id?: string }).id;
-    if (uid) {
-      const resolved = await resolveTenantForUser(uid);
-      if (resolved) return resolved;
+    const { resolveMembershipForUser } = await import('./supabase/provisioning');
+    if (user.id) {
+      const membership = await resolveMembershipForUser(user.id);
+      if (membership) {
+        return {
+          tenantId: membership.tenantId,
+          // `colaborador` entra no portal do colaborador; o resto gere o RH.
+          role: membership.role === 'colaborador' ? 'employee' : 'admin',
+        };
+      }
     }
   } catch {
     // Sem tenant resolvido: hash deterministico do e-mail (modo demo/local).
   }
-  return tenantIdForEmail(user.email);
+  return { tenantId: tenantIdForEmail(user.email), role: 'admin' };
 }
 
-/** Sessão a partir do utilizador Supabase, recuperando a empresa das preferências. */
+/** Sessão a partir do utilizador Supabase, recuperando o perfil dos metadados. */
 const sessionFromSupabaseUser = async (user: SupabaseUserLike): Promise<AuthSession> => {
-  const meta = { ...(user.prefs ?? {}), ...(user.user_metadata ?? {}) };
+  const meta = user.user_metadata ?? {};
   const read = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : '');
 
   const company = {
@@ -209,8 +210,8 @@ const sessionFromSupabaseUser = async (user: SupabaseUserLike): Promise<AuthSess
     responsibleName: read('responsibleName'),
   };
 
-  const tenantId = await resolveSupabaseTenant(user, company);
-  return toSession(user.email, user.name, company, tenantId);
+  const access = await resolveSupabaseAccess(user);
+  return toSession(user.email, user.name, company, access.tenantId, access.role, user.id);
 };
 
 // ── Armazenamento local ──────────────────────────────────────────────────────
@@ -285,7 +286,14 @@ function getLocalSession(): AuthSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (!parsed?.email) return null;
-    return toSession(parsed.email, parsed.name, parsed.company);
+    return toSession(
+      parsed.email,
+      parsed.name,
+      parsed.company,
+      parsed.tenantId,
+      parsed.role === 'employee' ? 'employee' : 'admin',
+      parsed.userId
+    );
   } catch {
     return null;
   }

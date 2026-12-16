@@ -163,18 +163,14 @@ export function NotificationProvider({
       });
 
     payroll
-      .filter(
-        (entry) =>
-          entry.period === CURRENT_PERIOD &&
-          (entry.status === 'Rascunho' || entry.status === 'Em revisão')
-      )
+      .filter((entry) => entry.period === CURRENT_PERIOD && entry.status === 'Rascunho')
       .slice(0, 3)
       .forEach((entry) => {
         next.push({
           id: `payroll-${entry.id}`,
-          title: 'Folha por processar',
-          description: `${entry.employee} ainda não foi processado em ${entry.period}.`,
-          time: 'por processar',
+          title: 'Folha por aprovar',
+          description: `${entry.employee} ainda não foi aprovado em ${entry.period}.`,
+          time: 'por aprovar',
           tab: 'payroll',
           kind: 'payroll',
         });

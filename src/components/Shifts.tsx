@@ -19,12 +19,14 @@ import {
   shiftRequiredHeadcount,
   shiftScopeEmployees,
 } from '../lib/shifts';
+import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsBadge,
   DsButton,
   DsCard,
   DsCardBody,
   DsCardFooter,
+  DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
@@ -510,6 +512,7 @@ export default function Shifts() {
   const [rosterShift, setRosterShift] = useState<Shift | null>(null);
   const [rosterDate, setRosterDate] = useState(today);
   const [assignmentEmployeeId, setAssignmentEmployeeId] = useState('');
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const visibleShifts = useMemo(() => {
@@ -526,6 +529,48 @@ export default function Shifts() {
       return matchesQuery && matchesShift && matchesStatus;
     });
   }, [shifts, search, shiftFilter, statusFilter]);
+
+  const selection = useTableSelection(visibleShifts, (shift) => shift.id);
+
+  const bulkSetStatus = (status: Shift['status']) => {
+    const targets = selection.selectedItems.filter((shift) => shift.status !== status);
+    if (targets.length === 0) {
+      toast('As escalas selecionadas já estão nesse estado.');
+      return;
+    }
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((shift) => {
+      const { id, employees: _employees, ...draft } = shift;
+      const result = updateShift(id, { ...draft, status });
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível atualizar a escala.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} escala(s) ${status === 'Ativa' ? 'ativada(s)' : 'desativada(s)'}.`
+        : `${okCount} de ${targets.length} atualizada(s). ${firstError}`
+    );
+    selection.clear();
+  };
+
+  const confirmBulkDelete = () => {
+    const targets = selection.selectedItems;
+    let okCount = 0;
+    let firstError = '';
+    targets.forEach((shift) => {
+      const result = deleteShift(shift.id);
+      if (result.ok) okCount += 1;
+      else if (!firstError) firstError = result.error ?? 'Não foi possível eliminar a escala.';
+    });
+    toast(
+      okCount === targets.length
+        ? `${okCount} escala(s) eliminada(s).`
+        : `${okCount} de ${targets.length} eliminada(s). ${firstError}`
+    );
+    setBulkDeleteOpen(false);
+    selection.clear();
+  };
 
   const stats = useMemo(() => {
     const active = shifts.filter((shift) => shift.status === 'Ativa');
@@ -778,10 +823,32 @@ export default function Shifts() {
 
         {visibleShifts.length > 0 ? (
           <>
+            <DsBulkBar count={selection.count} onClear={selection.clear}>
+              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Ativa')}>
+                <Check className="h-3.5 w-3.5" />
+                Ativar
+              </DsButton>
+              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Inativa')}>
+                Desativar
+              </DsButton>
+              <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </DsButton>
+            </DsBulkBar>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Lista de escalas">
                 <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
                   <tr>
+                    <th scope="col" className="w-10 px-3 py-2.5">
+                      <DsCheckbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.someSelected}
+                        onChange={selection.toggleAll}
+                        ariaLabel="Selecionar todas as escalas"
+                      />
+                    </th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Escala</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Turno</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Dias</th>
@@ -802,6 +869,13 @@ export default function Shifts() {
                         key={shift.id}
                         className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
                       >
+                        <td className="w-10 px-3 py-2.5">
+                          <DsCheckbox
+                            checked={selection.selectedIds.has(shift.id)}
+                            onChange={() => selection.toggle(shift.id)}
+                            ariaLabel={`Selecionar ${shift.name}`}
+                          />
+                        </td>
                         <td className="px-5 py-2.5">
                           <div className="min-w-[210px]">
                             <p className="truncate text-ds-label font-semibold text-ds-ink">{shift.name}</p>
@@ -921,6 +995,20 @@ export default function Shifts() {
           </div>
         )}
       </DsCard>
+
+      <DsBulkConfirmDialog
+        open={bulkDeleteOpen}
+        title="Eliminar escalas"
+        description={
+          <>
+            Tem a certeza de que quer eliminar <strong className="text-ds-ink">{selection.count}</strong> escala(s),
+            incluindo o roster associado? Esta ação não pode ser desfeita.
+          </>
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+      />
 
       <DsDialog
         open={rosterShift !== null}

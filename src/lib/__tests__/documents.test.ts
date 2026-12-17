@@ -58,4 +58,47 @@ describe('Recibo de pagamento', () => {
     expect(html).not.toContain('Base de cálculo');
     expect(html).not.toContain('<td>Faltas</td>');
   });
+
+  it('usa o logótipo da empresa no cabeçalho do recibo quando existe', () => {
+    let html = '';
+    const document = {
+      open: vi.fn(),
+      write: vi.fn((content: string) => {
+        html += content;
+      }),
+      close: vi.fn(),
+    };
+    vi.stubGlobal('window', {
+      open: vi.fn(() => ({ document, focus: vi.fn() })),
+    });
+
+    const entry: PayrollEntry = {
+      id: 'pay-logo',
+      employeeId: 'emp-1',
+      period: '2026-12',
+      employee: 'João Silva',
+      role: 'Engenheiro',
+      department: 'Engenharia',
+      salary: 450000,
+      allowances: 0,
+      deductions: 0,
+      overtime: 0,
+      absenceDeductions: 0,
+      status: 'Pago',
+      paidAt: '2026-12-25T08:00:00.000Z',
+      notes: '',
+    };
+
+    const opened = openPayrollReceipt(entry, {
+      company: { name: 'Kima', nif: '5000000000' } as CompanySettings,
+      logoUrl: 'https://example.supabase.co/storage/v1/object/public/media/tenant-1/logo.png',
+      employee: null,
+      payrollRules: createDefaultPayrollRulesConfig(),
+    });
+
+    expect(opened).toBe(true);
+    expect(html).toContain(
+      '<img src="https://example.supabase.co/storage/v1/object/public/media/tenant-1/logo.png"'
+    );
+  });
 });

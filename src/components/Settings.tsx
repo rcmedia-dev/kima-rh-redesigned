@@ -10,6 +10,7 @@ import { DsPageHeader } from './ds/PageHeader';
 import { DsField, DsInput, DsSelect } from './ds/Form';
 import { DsButton } from './ds/Button';
 import { APP_STATE_VERSION } from '../lib/appState';
+import { isRemoteAuth, passwordProblem } from '../lib/auth';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { AboutPanel } from './AboutPanel';
 
@@ -477,25 +478,24 @@ const SENHA_EMPTY: SenhaForm = { current: '', next: '', confirm: '' };
 function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info') => void }) {
   const [form, setForm] = useState<SenhaForm>(SENHA_EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof SenhaForm, string>>>({});
+  const [busy, setBusy] = useState(false);
+  const remote = isRemoteAuth();
 
   const set = (key: keyof SenhaForm) => (value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  function handleSave() {
+  async function handleSave() {
     const next: typeof errors = {};
 
     if (!form.current) {
       next.current = 'Indique a palavra-passe atual.';
     }
 
-    const pwOk =
-      form.next.length >= 8 &&
-      /\d/.test(form.next) &&
-      /[^a-zA-Z0-9]/.test(form.next);
-    if (!form.next || !pwOk) {
-      next.next = 'Mínimo 8 caracteres, incluindo número e símbolo.';
+    const problem = passwordProblem(form.next);
+    if (problem) {
+      next.next = problem;
     }
 
     if (!form.confirm || form.confirm !== form.next) {
@@ -507,12 +507,32 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
       return;
     }
 
-    setForm(SENHA_EMPTY);
-    setErrors({});
-    onSave(
-      'Alteração de palavra-passe indisponível: será ativada com a autenticação no servidor (Fase 1).',
-      'info'
-    );
+    if (!remote) {
+      onSave(
+        'A alteração de palavra-passe requer a autenticação no servidor, que não está configurada neste build.',
+        'info'
+      );
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { changeCurrentPassword } = await import('../lib/supabase/auth');
+      await changeCurrentPassword(form.current, form.next);
+      setForm(SENHA_EMPTY);
+      setErrors({});
+      onSave('Palavra-passe alterada com sucesso.', 'success');
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Não foi possível alterar a palavra-passe.';
+      if (message.includes('incorreta')) {
+        setErrors({ current: message });
+      } else {
+        onSave(message, 'info');
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleCancel() {
@@ -529,13 +549,15 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
         </div>
       </DsCardHeader>
 
-      <div className="flex items-start gap-2 border-b border-ds-line-soft bg-ds-warning-soft px-5 py-3 text-ds-sm text-ds-body">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-ds-warning-ink" />
-        <p>
-          A alteração de palavra-passe depende da autenticação no servidor e ainda não está ativa
-          nesta versão. Os campos abaixo validam o formato, mas não alteram a conta.
-        </p>
-      </div>
+      {!remote && (
+        <div className="flex items-start gap-2 border-b border-ds-line-soft bg-ds-warning-soft px-5 py-3 text-ds-sm text-ds-body">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-ds-warning-ink" />
+          <p>
+            Este build está em modo local (sem servidor configurado): a palavra-passe não pode ser
+            alterada.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3.5 px-5 py-5" style={{ maxWidth: 380 }}>
         <DsField
@@ -552,6 +574,7 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
             value={form.current}
             onChange={(e) => set('current')(e.target.value)}
             invalid={!!errors.current}
+            disabled={busy}
           />
         </DsField>
 
@@ -559,7 +582,7 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
           label="Nova palavra-passe"
           htmlFor="pwNew"
           required
-          hint="Mínimo 8 caracteres, incluindo número e símbolo."
+          hint="Mínimo de 8 caracteres, com letras e números."
           error={errors.next}
         >
           <DsInput
@@ -570,6 +593,7 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
             value={form.next}
             onChange={(e) => set('next')(e.target.value)}
             invalid={!!errors.next}
+            disabled={busy}
           />
         </DsField>
 
@@ -587,6 +611,7 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
             value={form.confirm}
             onChange={(e) => set('confirm')(e.target.value)}
             invalid={!!errors.confirm}
+            disabled={busy}
           />
         </DsField>
       </div>
@@ -595,12 +620,12 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
         <span className="mr-auto text-ds-xs text-ds-subtle">
           Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
         </span>
-        <DsButton variant="secondary" size="md" onClick={handleCancel}>
+        <DsButton variant="secondary" size="md" onClick={handleCancel} disabled={busy}>
           Cancelar
         </DsButton>
-        <DsButton variant="primary" size="md" onClick={handleSave}>
+        <DsButton variant="primary" size="md" onClick={() => void handleSave()} disabled={busy}>
           <Check className="h-3.5 w-3.5" />
-          Alterar palavra-passe
+          {busy ? 'A alterar…' : 'Alterar palavra-passe'}
         </DsButton>
       </div>
     </DsCard>

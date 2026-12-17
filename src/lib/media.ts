@@ -111,8 +111,10 @@ export async function saveImage(file: File, options: SaveImageOptions): Promise<
         type: isSvg ? 'image/svg+xml' : format === 'png' ? 'image/png' : 'image/jpeg',
       });
       return await uploadMediaFile(upload);
-    } catch {
-      // Sem rede ou bucket por configurar: cai para o armazenamento local.
+    } catch (error) {
+      // Sem rede ou bucket por configurar: cai para o armazenamento local,
+      // mas regista — um logótipo local/data URL não aparece no portal.
+      console.warn('[Kima RH] upload da imagem para o Storage falhou; guardada localmente.', error);
     }
   }
 

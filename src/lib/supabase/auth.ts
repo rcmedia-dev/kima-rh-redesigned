@@ -183,6 +183,33 @@ export async function requestRecoveryOTP(email: string): Promise<string> {
   return email;
 }
 
+/**
+ * Altera a palavra-passe do utilizador com sessão ativa, verificando primeiro
+ * a palavra-passe atual (re-sign-in). Lança Error com mensagem para a UI.
+ */
+export async function changeCurrentPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  assertConfigured();
+  const supabase = requireSupabase();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  if (!user?.email) throw new Error('Não foi possível confirmar a sessão atual.');
+
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: currentPassword,
+  });
+  if (signInError) throw new Error('A palavra-passe atual está incorreta.');
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw new Error(describeAuthError(error));
+}
+
 export async function completeRecoveryOTP(
   emailOrUserId: string,
   code: string,

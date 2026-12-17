@@ -202,4 +202,54 @@ describe('buildPayrollEntryDetail', () => {
     expect(detail.net).toBe(0);
     expect(detail.deductions.every((d) => Number.isFinite(d.percentOfGross))).toBe(true);
   });
+
+  it('ignora cálculo guardado quando o salário foi editado depois do cálculo', () => {
+    const staleCalculation = calculatePayroll({
+      employeeId: 'emp-1',
+      employeeName: 'João Silva',
+      period: '2026-11',
+      weeklyHours: 40,
+      dailyHours: 8,
+      earnings: [{ code: 'baseSalary', amount: 300000 }],
+      absences: [],
+      lateness: [],
+      rules,
+      ruleSetId: 'payroll-rules-2026-v1',
+      ruleVersion: 1,
+    });
+    expect(staleCalculation.gross).toBe(300000);
+
+    // Salário editado (ex.: após importação por folha) sem refazer o cálculo.
+    const entry: PayrollEntry = {
+      id: 'pay-stale',
+      employeeId: 'emp-1',
+      period: '2026-11',
+      employee: 'João Silva',
+      role: 'Engenheiro de Software',
+      department: 'Engenharia',
+      salary: 450000,
+      allowances: 30000,
+      deductions: 0,
+      overtime: 0,
+      absenceDeductions: 0,
+      status: 'Rascunho',
+      notes: '',
+      calculation: staleCalculation,
+    };
+
+    const detail = buildPayrollEntryDetail({
+      entry,
+      attendance: [],
+      shifts: [defaultShift],
+      shiftAssignments: [],
+      payrollRules: rulesConfig,
+    });
+
+    expect(detail.gross).toBe(480000);
+    expect(detail.hasDetailedCalculation).toBe(false);
+    expect(detail.net).toBe(480000);
+    const byId = Object.fromEntries(detail.earnings.map((item) => [item.id, item]));
+    expect(byId.salary.amount).toBe(450000);
+    expect(byId.allowances.amount).toBe(30000);
+  });
 });

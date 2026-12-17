@@ -918,12 +918,19 @@ export const payrollNet = (entry: {
   overtime: number;
   absenceDeductions: number;
   calculation?: PayrollCalculationResult;
-}) =>
-  entry.calculation?.net ??
-  Math.max(
+}) => {
+  const legacy = Math.max(
     entry.salary + entry.allowances + entry.overtime - entry.deductions - entry.absenceDeductions,
     0
   );
+  const calculation = entry.calculation;
+  if (!calculation) return legacy;
+  // Cálculo anterior a uma edição de salário/subsídios/horas extra: o líquido
+  // guardado já não corresponde ao lançamento, usa-se a fórmula legada.
+  const stale =
+    Math.abs(calculation.gross - (entry.salary + entry.allowances + entry.overtime)) > 1;
+  return stale ? legacy : calculation.net;
+};
 
 export const MOCK_PAYROLL: PayrollEntry[] = [
   {

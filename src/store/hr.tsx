@@ -493,6 +493,52 @@ export function HrProvider({
     };
   };
 
+  /**
+   * Reescreve um lançamento editável com o salário/subsídios atuais do
+   * funcionário, recalculando INSS/IRT/faltas e o objeto `calculation`.
+   * Sem isto, o detalhe da folha continuava a mostrar o bruto e os impostos
+   * do salário anterior (o cálculo guardado nunca era refeito).
+   */
+  const recalculateEntryForEmployee = (entry: PayrollEntry, employee: Employee): PayrollEntry => {
+    const base: PayrollEntry = {
+      ...entry,
+      employee: employee.name,
+      role: employee.role,
+      department: employee.department,
+      salary: employee.salary,
+      allowances: employeeAllowancesTotal(employee),
+    };
+    const resolved = resolveRules({
+      config: snapshotRef.current.payrollRules,
+      period: entry.period,
+      category: employee.professionalCategory,
+      employeeId: employee.id,
+    });
+    if (!resolved) return { ...base, calculation: undefined };
+    const result = calculateEntry({
+      employee,
+      period: entry.period,
+      salary: base.salary,
+      allowances: base.allowances,
+      allowanceLines: employeeAllowanceLines(employee),
+      overtime: entry.overtime,
+      rules: resolved.rules,
+      ruleSetId: resolved.globalVersion.id,
+      ruleVersion: resolved.globalVersion.version,
+      attendance: snapshotRef.current.attendance,
+      shifts: snapshotRef.current.shifts,
+      shiftAssignments: snapshotRef.current.shiftAssignments,
+      attendanceAutoDeductions: snapshotRef.current.settings.attendanceAutoDeductions !== false,
+    });
+    if (!result) return { ...base, calculation: undefined };
+    return {
+      ...base,
+      deductions: result.deductions,
+      absenceDeductions: result.absenceDeductions,
+      calculation: result.calculation,
+    };
+  };
+
   // ── Funcionários ────────────────────────────────────────────────────────────
   const addEmployee = useCallback((draft: EmployeeDraft): ActionResult => {
     const email = draft.email.trim().toLowerCase();
@@ -721,7 +767,7 @@ export function HrProvider({
             department: employee.department,
           };
           return isPayrollEditable(entry.status)
-            ? { ...base, salary: employee.salary, allowances: employeeAllowancesTotal(employee) }
+            ? recalculateEntryForEmployee(entry, employee)
             : base;
         }),
         activity: [
@@ -781,7 +827,7 @@ export function HrProvider({
           role: updated.role,
           department: updated.department,
         };
-        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: employeeAllowancesTotal(updated) } : base;
+        return isPayrollEditable(entry.status) ? recalculateEntryForEmployee(entry, updated) : base;
       });
 
       return {

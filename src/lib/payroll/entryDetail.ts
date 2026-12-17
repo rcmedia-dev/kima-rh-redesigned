@@ -502,7 +502,17 @@ export function buildPayrollEntryDetail({
   shiftAssignments,
   payrollRules,
 }: BuildPayrollEntryDetailInput): PayrollEntryDetail {
-  const calculation = entry.calculation ?? null;
+  // Cálculo guardado anterior à última alteração de salário/subsídios/horas
+  // extra: o bruto do cálculo deixa de corresponder ao lançamento. Ignorar o
+  // cálculo antigo e reconstruir o detalhe a partir dos valores atuais.
+  const storedCalculation = entry.calculation ?? null;
+  const calculation =
+    storedCalculation &&
+    Math.abs(
+      storedCalculation.gross - (entry.salary + entry.allowances + entry.overtime)
+    ) <= 1
+      ? storedCalculation
+      : null;
   const resolved = resolveRules({
     config: payrollRules,
     period: entry.period,

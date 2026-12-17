@@ -207,6 +207,8 @@ const fmtRate = (rate: number): string => `${String(Number(rate.toFixed(2))).rep
 
 const RECEIPT_CSS = `
   @page recibo { size: A4 portrait; margin: 0; }
+  .rc-sheet section{margin-top:0}
+  .rc-sheet header{border-bottom:0;padding-bottom:0}
   .rc-toolbar{max-width:210mm}
   .rc-sheet{page:recibo;width:210mm;height:297mm;background:#fff;color:#17202b;padding:10mm 10mm 8mm;margin:0 auto;box-shadow:0 4px 24px rgba(16,24,40,.12);display:flex;flex-direction:column}
   .rc-via{height:135mm;display:flex;flex-direction:column;overflow:hidden}
@@ -215,43 +217,43 @@ const RECEIPT_CSS = `
   .rc-cutlbl{position:relative;background:#fff;padding:0 10px;font-size:7.5px;font-weight:bold;letter-spacing:.22em;color:#94a3b8;text-transform:uppercase}
   .rc-scissors{position:absolute;left:0;top:50%;transform:translateY(-52%);background:#fff;padding-right:6px;font-size:12px;color:#94a3b8}
   .rc-head{display:flex;align-items:center;gap:4mm}
-  .rc-logo{width:15mm;height:15mm;border-radius:2.5mm;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;display:grid;place-items:center;font-weight:bold;font-size:19px;flex:none;overflow:hidden}
+  .rc-logo{width:13mm;height:13mm;border-radius:2.5mm;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;display:grid;place-items:center;font-weight:bold;font-size:17px;flex:none;overflow:hidden}
   .rc-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
   .rc-company{flex:1;min-width:0}
-  .rc-company h1{margin:0;font-size:14px;font-weight:bold;line-height:1.2}
+  .rc-company h1{margin:0;font-size:13.5px;font-weight:bold;line-height:1.2}
   .rc-company p{margin:1mm 0 0;font-size:9px;color:#5b6b7c;line-height:1.45}
   .rc-docid{text-align:right;flex:none}
-  .rc-docid h2{margin:0;font-size:12px;font-weight:bold;letter-spacing:.06em}
+  .rc-docid h2{margin:0;font-size:11.5px;font-weight:bold;letter-spacing:.06em}
   .rc-docid p{margin:1mm 0 0;font-size:9px;color:#5b6b7c}
   .rc-docid .rc-ref{font-weight:bold;color:#17202b}
   .rc-pill{display:inline-flex;margin-top:2mm;border-radius:999px;padding:1.2mm 3.5mm;font-size:8.5px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase}
   .rc-pill.empresa{background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff}
   .rc-pill.colaborador{border:0.3mm solid #ede9fe;background:#f5f3ff;color:#5b21b6}
-  .rc-accent{height:0.9mm;background:linear-gradient(135deg,#7c3aed,#6366f1);border-radius:999px;margin:3.5mm 0 4mm;flex:none}
-  .rc-info{display:grid;grid-template-columns:1.7fr 1fr 1.2fr 1.2fr;gap:3mm 6mm;margin:0 0 4mm}
+  .rc-accent{height:0.9mm;background:linear-gradient(135deg,#7c3aed,#6366f1);border-radius:999px;margin:3mm 0 3.5mm;flex:none}
+  .rc-info{display:grid;grid-template-columns:1.7fr 1fr 1.2fr 1.2fr;gap:2.5mm 6mm;margin:0 0 3.5mm}
   .rc-f dt{font-size:7.5px;font-weight:bold;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8}
-  .rc-f dd{margin:0.6mm 0 0;font-size:10.5px;font-weight:600;color:#17202b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rc-f dd{margin:0.6mm 0 0;font-size:10px;font-weight:600;color:#17202b;line-height:1.35;overflow-wrap:break-word}
   .rc-tables{display:flex;gap:6mm}
   .rc-tbl{flex:1}
-  .rc-tbl h3{margin:0;font-size:8px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:#5b6b7c;background:#eef2f6;border:0.25mm solid #e6ebf2;border-bottom:0;border-radius:2mm 2mm 0 0;padding:1.8mm 3mm}
+  .rc-tbl h3{margin:0;font-size:8px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:#5b6b7c;background:#eef2f6;border:0.25mm solid #e6ebf2;border-bottom:0;border-radius:2mm 2mm 0 0;padding:1.5mm 3mm}
   .rc-tbl table{width:100%;border-collapse:collapse;border:0.25mm solid #e6ebf2;border-top:0}
-  .rc-tbl td{font-size:10.5px;padding:1.7mm 3mm;border-bottom:0.25mm solid #e6ebf2;color:#334155;vertical-align:top}
+  .rc-tbl td{font-size:10px;line-height:1.35;padding:1.45mm 3mm;border-bottom:0.25mm solid #e6ebf2;color:#334155;vertical-align:top}
   .rc-tbl td.r{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#17202b;white-space:nowrap}
   .rc-tbl td.neg{color:#be123c}
   .rc-tbl td.detail{color:#5b6b7c;font-size:9.5px}
-  .rc-tbl tr.total td{border-bottom:0;border-top:0.4mm solid #cfd8e3;font-weight:bold;color:#17202b;background:#fbfcfe;padding-top:2.2mm}
+  .rc-tbl tr.total td{border-bottom:0;border-top:0.4mm solid #cfd8e3;font-weight:bold;color:#17202b;background:#fbfcfe;padding-top:1.9mm}
   .rc-tbl tr.total td.neg{color:#be123c}
-  .rc-netband{display:flex;align-items:center;justify-content:space-between;gap:6mm;background:#f5f3ff;border:0.3mm solid #ede9fe;border-radius:2.5mm;padding:3mm 4mm;margin-top:4mm}
+  .rc-netband{display:flex;align-items:center;justify-content:space-between;gap:6mm;background:#f5f3ff;border:0.3mm solid #ede9fe;border-radius:2.5mm;padding:2.6mm 3.5mm;margin-top:3.5mm}
   .rc-netband .rc-lb{margin:0;font-size:8px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:#5b21b6}
   .rc-netband .rc-sb{margin:0;font-size:8.5px;color:#5b6b7c}
   .rc-netband .rc-vl{margin:0;font-size:17px;font-weight:bold;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .rc-extenso{margin:2.5mm 0 0;font-size:9.5px;font-style:italic;color:#5b6b7c}
-  .rc-note{margin:2mm 0 0;font-size:8.5px;color:#5b6b7c;line-height:1.5}
-  .rc-signatures{display:flex;gap:14mm;margin-top:auto;padding-top:4mm}
+  .rc-extenso{margin:2mm 0 0;font-size:9.5px;font-style:italic;color:#5b6b7c;line-height:1.45}
+  .rc-note{margin:1.5mm 0 0;font-size:8.5px;color:#5b6b7c;line-height:1.5}
+  .rc-signatures{display:flex;gap:14mm;margin-top:auto;padding-top:3mm}
   .rc-signatures .rc-sig{flex:1}
   .rc-signatures .rc-line{border-top:0.35mm solid #cfd8e3;padding-top:1.8mm;font-size:9px;color:#5b6b7c;line-height:1.5}
   .rc-signatures .rc-line b{display:block;font-size:9.5px;color:#17202b;font-weight:600}
-  .rc-vfoot{display:flex;justify-content:space-between;gap:8mm;border-top:0.25mm solid #e6ebf2;margin-top:3mm;padding-top:2mm;font-size:7.5px;color:#94a3b8}
+  .rc-vfoot{display:flex;justify-content:space-between;gap:8mm;border-top:0.25mm solid #e6ebf2;margin-top:2.5mm;padding-top:1.8mm;font-size:7.5px;color:#94a3b8}
   @media print{ .rc-sheet{box-shadow:none;margin:0} }
 `;
 

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { toast } from 'sonner';
 import type { Circular } from '../mockData';
-import type { DomainSnapshot } from '../lib/db/snapshot';
+import type { AppState } from '../lib/appState';
 import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 import {
   loadCirculars,
@@ -107,8 +107,8 @@ const diffLocal = (baseline: Map<string, string>, current: Circular[]) => {
 
 interface RemoteCircularsOptions {
   ready: boolean;
-  snapshot: DomainSnapshot;
-  setSnapshot: Dispatch<SetStateAction<DomainSnapshot>>;
+  snapshot: AppState;
+  setSnapshot: Dispatch<SetStateAction<AppState>>;
 }
 
 /**
@@ -125,11 +125,18 @@ export function useRemoteCirculars({ ready, snapshot, setSnapshot }: RemoteCircu
   const pendingPushesRef = useRef(0);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const loggedErrorRef = useRef(false);
+  // Envio falhado: o baseline é reposto e o pull tenta publicar outra vez,
+  // em vez de os comunicados ficarem marcados como sincronizados.
+  const failedPushRef = useRef(false);
 
   const logSyncError = (error: unknown) => {
     if (loggedErrorRef.current) return;
     loggedErrorRef.current = true;
     console.warn('[Kima RH] sincronização dos comunicados indisponível.', error);
+    toast.error(
+      'Falha ao sincronizar com o Supabase. Os dados ficam guardados apenas neste dispositivo e serão reenviados automaticamente.',
+      { id: 'kima-sync-error', duration: 10000 }
+    );
   };
 
   useEffect(() => {
@@ -158,13 +165,45 @@ export function useRemoteCirculars({ ready, snapshot, setSnapshot }: RemoteCircu
             .then(async () => {
               await Promise.all(localOnly.map((circular) => pushCircular(circular)));
             })
-            .catch(logSyncError)
+            .catch((error) => {
+              // Deixa os comunicados locais como pendentes para nova tentativa.
+              baselineRef.current = indexOf(remote);
+              failedPushRef.current = true;
+              logSyncError(error);
+            })
             .finally(() => {
               pendingPushesRef.current -= 1;
             });
         }
       } catch (error) {
         logSyncError(error);
+        if (cancelled) return;
+
+        // Sem leitura remota, publica o que existe localmente: sem isto, uma
+        // falha de leitura impedia qualquer escrita e os dados ficavam para
+        // sempre presos neste dispositivo.
+        const local = snapshotRef.current.circulars;
+        baselineRef.current = indexOf(local);
+        // Baseline remota vazia: o primeiro pull com sucesso funde o que
+        // existir no servidor em vez de apenas registar a fotografia.
+        remoteBaselineRef.current = [];
+        initialisedRef.current = true;
+
+        if (local.length > 0) {
+          pendingPushesRef.current += 1;
+          queueRef.current = queueRef.current
+            .then(async () => {
+              await Promise.all(local.map((circular) => pushCircular(circular)));
+            })
+            .catch((pushError) => {
+              baselineRef.current = indexOf([]);
+              failedPushRef.current = true;
+              logSyncError(pushError);
+            })
+            .finally(() => {
+              pendingPushesRef.current -= 1;
+            });
+        }
       }
     })();
 
@@ -183,6 +222,7 @@ export function useRemoteCirculars({ ready, snapshot, setSnapshot }: RemoteCircu
     const { pushes, deletes } = diffLocal(baseline, current);
     if (pushes.length === 0 && deletes.length === 0) return;
 
+    const previousBaseline = baseline;
     baselineRef.current = indexOf(current);
     pendingPushesRef.current += 1;
 
@@ -191,7 +231,13 @@ export function useRemoteCirculars({ ready, snapshot, setSnapshot }: RemoteCircu
         await Promise.all(pushes.map((circular) => pushCircular(circular)));
         await Promise.all(deletes.map((id) => softDeleteCircular(id)));
       })
-      .catch(logSyncError)
+      .catch((error) => {
+        // Volta ao estado anterior: o envio é tentado de novo no próximo pull
+        // em vez de os comunicados ficarem marcados como sincronizados.
+        baselineRef.current = previousBaseline;
+        failedPushRef.current = true;
+        logSyncError(error);
+      })
       .finally(() => {
         pendingPushesRef.current -= 1;
       });
@@ -220,11 +266,39 @@ export function useRemoteCirculars({ ready, snapshot, setSnapshot }: RemoteCircu
         if (!baseline) return;
 
         const pending = diffLocal(baseline, local);
+
+        // Depois de um envio falhado, tenta publicar de novo o que ficou
+        // pendente em vez de aceitar o remoto (que não tem estas alterações).
+        if (
+          failedPushRef.current &&
+          (pending.pushes.length > 0 || pending.deletes.length > 0)
+        ) {
+          const previousBaseline = baseline;
+          baselineRef.current = indexOf(local);
+          pendingPushesRef.current += 1;
+          queueRef.current = queueRef.current
+            .then(async () => {
+              await Promise.all(pending.pushes.map((circular) => pushCircular(circular)));
+              await Promise.all(pending.deletes.map((id) => softDeleteCircular(id)));
+              failedPushRef.current = false;
+              loggedErrorRef.current = false;
+            })
+            .catch((error) => {
+              baselineRef.current = previousBaseline;
+              logSyncError(error);
+            })
+            .finally(() => {
+              pendingPushesRef.current -= 1;
+            });
+          return;
+        }
+
         if (pending.pushes.length > 0 || pending.deletes.length > 0) return;
 
         const { next, changed } = applyRemoteChanges(local, previousRemote, remote);
         remoteBaselineRef.current = remote;
         loggedErrorRef.current = false;
+        failedPushRef.current = false;
 
         if (!changed) return;
 

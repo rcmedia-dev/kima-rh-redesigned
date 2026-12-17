@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   CURRENT_PERIOD,
@@ -32,18 +32,8 @@ import {
   weekdayLabel,
   workingDaysBetween,
 } from '../lib/dates';
-import { isDesktop } from '../lib/db/client';
-import {
-  loadLocalSnapshot,
-  logError,
-  seedLocalData,
-  softDeleteEmployee as removeEmployeeFromDb,
-  softDeletePayrollEntry,
-  upsertEmployee as persistEmployee,
-  upsertPayrollEntry as persistPayrollEntry,
-} from '../lib/db/hrRepository';
-import { emptySnapshot, readSnapshot, seedSnapshot, writeSnapshot } from '../lib/db/snapshot';
-import type { DomainSnapshot, SnapshotCompany } from '../lib/db/snapshot';
+import { emptyAppState, seedAppState } from '../lib/appState';
+import type { AppState, AppCompany } from '../lib/appState';
 import {
   calculateEntry,
   employeeAllowanceLines,
@@ -165,6 +155,10 @@ export interface ExpectedShift {
 
 const ok = (id?: string): ActionResult => ({ ok: true, id });
 const fail = (error: string): ActionResult => ({ ok: false, error });
+
+const logError = (context: string) => (error: unknown) => {
+  console.error(`[Kima RH] ${context}:`, error);
+};
 
 const actor = 'Gestor de RH';
 
@@ -407,7 +401,7 @@ interface HrProviderProps {
   /** Empresa ativa; cada tenant tem o seu próprio snapshot. */
   tenantId: string;
   /** Dados da empresa, usados apenas ao arrancar um tenant novo. */
-  company?: SnapshotCompany;
+  company?: AppCompany;
   /** Identidade mostrada como autora dos comunicados. */
   authorName?: string;
   authorId?: string;
@@ -420,82 +414,20 @@ export function HrProvider({
   authorName = 'Equipa de RH',
   authorId = '',
 }: HrProviderProps) {
-  // Lido uma única vez por tenant: se existir snapshot, é a fonte de verdade;
-  // caso contrário arranca vazio (ou com a demonstração, no tenant demo) e
-  // hidrata do SQLite no desktop.
-  const [storedSnapshot] = useState<DomainSnapshot | null>(() => readSnapshot(tenantId));
-  const [snapshot, setSnapshot] = useState<DomainSnapshot>(() => {
-    if (storedSnapshot) return storedSnapshot;
-    return tenantId === DEMO_TENANT_ID ? seedSnapshot() : emptySnapshot(company);
-  });
-  const [ready, setReady] = useState(!isDesktop());
-  // Indica se este dispositivo já tinha dados próprios (snapshot ou SQLite).
-  // Serve para decidir se as configurações locais devem ser publicadas em vez
-  // de adotar as do servidor.
-  const hadLocalDataRef = useRef(Boolean(storedSnapshot));
+  // Sem snapshot local: o estado nasce vazio (ou, no tenant demo, semeado em
+  // memória) e é hidratado a partir do Supabase pelos hooks useRemote*.
+  // A BD remota é a única fonte de verdade e de persistência.
+  const [snapshot, setSnapshot] = useState<AppState>(() =>
+    tenantId === DEMO_TENANT_ID ? seedAppState() : emptyAppState(company)
+  );
+  const ready = true;
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
 
-  // Persistência: tudo no snapshot da empresa; funcionários/folha também no SQLite.
-  useEffect(() => {
-    if (!ready) return;
-    writeSnapshot(snapshot, tenantId);
-  }, [snapshot, ready, tenantId]);
-
-  // Hidratação no desktop: na primeira execução usa os dados do SQLite, se existirem.
-  useEffect(() => {
-    if (!isDesktop()) return;
-
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const local = await loadLocalSnapshot();
-        if (cancelled) return;
-
-        if (!storedSnapshot) {
-          if (local.employees.length > 0 || local.payroll.length > 0) {
-            hadLocalDataRef.current = true;
-            setSnapshot((prev) => ({
-              ...prev,
-              employees: local.employees,
-              payroll: local.payroll.map((entry) => ({
-                ...entry,
-                period: entry.period || CURRENT_PERIOD,
-              })),
-            }));
-          } else {
-            await seedLocalData(snapshotRef.current.employees, snapshotRef.current.payroll);
-          }
-        }
-      } catch (error) {
-        logError('falha ao carregar a base de dados local')(error);
-      } finally {
-        if (!cancelled) setReady(true);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [storedSnapshot]);
-
   useRemoteEmployees({ ready, snapshot, setSnapshot });
-  useRemoteOrganization({
-    ready,
-    snapshot,
-    setSnapshot,
-    tenantId,
-    hadLocalData: hadLocalDataRef.current,
-  });
-  useRemotePayrollRules({
-    ready,
-    snapshot,
-    setSnapshot,
-    tenantId,
-    hadLocalData: hadLocalDataRef.current,
-  });
+  useRemoteOrganization({ ready, snapshot, setSnapshot, tenantId });
+  useRemotePayrollRules({ ready, snapshot, setSnapshot, tenantId });
   useRemoteActivity({ ready, snapshot, setSnapshot });
   useRemoteJornada({ ready, snapshot, setSnapshot });
   useRemoteCirculars({ ready, snapshot, setSnapshot });
@@ -599,8 +531,6 @@ export function HrProvider({
       ],
     }));
 
-    void persistEmployee(employee).catch(logError('guardar funcionário'));
-    void persistPayrollEntry(entry).catch(logError('guardar lançamento'));
     // Mantém foto e restantes dados disponíveis no app do colaborador.
     void pushEmployee(employee).catch(logError('publicar funcionário'));
 
@@ -718,12 +648,8 @@ export function HrProvider({
     }));
 
     employees.forEach((employee) => {
-      void persistEmployee(employee).catch(logError('guardar funcionário importado'));
       void pushEmployee(employee).catch(logError('publicar funcionário importado'));
     });
-    entries.forEach((entry) =>
-      void persistPayrollEntry(entry).catch(logError('guardar lançamento importado'))
-    );
 
     return {
       ok: true,
@@ -808,7 +734,6 @@ export function HrProvider({
       }));
 
       updated.forEach((employee) => {
-        void persistEmployee(employee).catch(logError('guardar funcionário atualizado'));
         void pushEmployee(employee).catch(logError('publicar funcionário atualizado'));
       });
 
@@ -846,20 +771,6 @@ export function HrProvider({
       nif: draft.nif.trim(),
       phone: draft.phone.trim(),
     };
-
-    // Lançamentos atualizados: nunca reescrever o salário de períodos já pagos,
-    // aprovados ou fechados.
-    const affectedPayroll = snapshotRef.current.payroll
-      .filter((entry) => entry.employeeId === id)
-      .map((entry) => {
-        const base = {
-          ...entry,
-          employee: updated.name,
-          role: updated.role,
-          department: updated.department,
-        };
-        return isPayrollEditable(entry.status) ? { ...base, salary: updated.salary, allowances: employeeAllowancesTotal(updated) } : base;
-      });
 
     setSnapshot((prev) => {
       const payroll = prev.payroll.map((entry) => {
@@ -901,11 +812,7 @@ export function HrProvider({
       };
     });
 
-    void persistEmployee(updated).catch(logError('atualizar funcionário'));
     void pushEmployee(updated).catch(logError('publicar funcionário'));
-    affectedPayroll.forEach((entry) => {
-      void persistPayrollEntry(entry).catch(logError('sincronizar lançamento'));
-    });
 
     return ok(id);
   }, []);
@@ -922,10 +829,6 @@ export function HrProvider({
         'Não é possível eliminar: existem lançamentos pagos. Reabra-os para edição primeiro.'
       );
     }
-
-    const payrollIds = snapshotRef.current.payroll
-      .filter((entry) => entry.employeeId === id)
-      .map((entry) => entry.id);
 
     setSnapshot((prev) => {
       return {
@@ -968,11 +871,6 @@ export function HrProvider({
           ...prev.activity,
         ],
       };
-    });
-
-    void removeEmployeeFromDb(id).catch(logError('eliminar funcionário'));
-    payrollIds.forEach((payrollId) => {
-      void softDeletePayrollEntry(payrollId).catch(logError('eliminar lançamento'));
     });
 
     return ok(id);
@@ -1041,7 +939,6 @@ export function HrProvider({
       ],
     }));
 
-    void persistPayrollEntry(entry).catch(logError('guardar lançamento'));
     return ok(entry.id);
   }, []);
 
@@ -1079,7 +976,6 @@ export function HrProvider({
       ],
     }));
 
-    void persistPayrollEntry(updated).catch(logError('atualizar lançamento'));
     return ok(id);
   }, []);
 
@@ -1099,7 +995,6 @@ export function HrProvider({
       ],
     }));
 
-    void softDeletePayrollEntry(id).catch(logError('eliminar lançamento'));
     return ok(id);
   }, []);
 
@@ -1207,10 +1102,6 @@ export function HrProvider({
       ],
     }));
 
-    created.forEach((entry) => {
-      void persistPayrollEntry(entry).catch(logError('guardar lançamento gerado'));
-    });
-
     return { ok: true, created: created.length };
   }, []);
 
@@ -1297,7 +1188,6 @@ export function HrProvider({
       ],
     }));
 
-    void persistPayrollEntry(updated).catch(logError('alterar estado do lançamento'));
     return ok(id);
   }, []);
 
@@ -2474,16 +2364,6 @@ export function HrProvider({
       activity: [logEntry(`atualizou o departamento ${name}.`, 'org'), ...prev.activity],
     }));
 
-    if (renamed) {
-      snapshotRef.current.employees
-        .filter((employee) => employee.department === current.name)
-        .forEach((employee) => {
-          void persistEmployee({ ...employee, department: name }).catch(
-            logError('sincronizar departamento do funcionário')
-          );
-        });
-    }
-
     return ok(id);
   }, []);
 
@@ -2569,24 +2449,6 @@ export function HrProvider({
         : prev.payroll,
       activity: [logEntry(`atualizou o cargo ${name}.`, 'org'), ...prev.activity],
     }));
-
-    if (renamed) {
-      snapshotRef.current.employees
-        .filter((employee) => employee.role === current.name)
-        .forEach((employee) => {
-          void persistEmployee({ ...employee, role: name }).catch(
-            logError('sincronizar cargo do funcionário')
-          );
-        });
-
-      snapshotRef.current.payroll
-        .filter((entry) => entry.role === current.name)
-        .forEach((entry) => {
-          void persistPayrollEntry({ ...entry, role: name }).catch(
-            logError('sincronizar cargo do lançamento')
-          );
-        });
-    }
 
     return ok(id);
   }, []);

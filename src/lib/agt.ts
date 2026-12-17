@@ -1,4 +1,4 @@
-import { isDesktop } from './db/client';
+import { isDesktop } from './platform';
 
 /** Dados de um contribuinte devolvidos pelo Portal do Contribuinte da AGT. */
 export interface AgtCompany {

@@ -1,6 +1,6 @@
 import writeExcelFile from 'write-excel-file/browser';
 import type { Row, SheetData } from 'write-excel-file/browser';
-import { isDesktop } from './db/client';
+import { isDesktop } from './platform';
 
 export interface ExcelColumn<T> {
   header: string;

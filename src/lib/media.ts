@@ -10,7 +10,7 @@
  */
 
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { isDesktop } from './db/client';
+import { isDesktop } from './platform';
 import {
   deleteMediaFileByUrl,
   isMediaStorageConfigured,

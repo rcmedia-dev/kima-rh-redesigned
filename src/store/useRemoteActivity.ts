@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ActivityEntry } from '../mockData';
-import type { DomainSnapshot } from '../lib/db/snapshot';
+import type { AppState } from '../lib/appState';
 import {
   ACTIVITY_LIMIT,
   loadRemoteActivity,
@@ -25,8 +25,8 @@ const mergeActivity = (local: ActivityEntry[], remote: ActivityEntry[]) => {
 
 interface RemoteActivityOptions {
   ready: boolean;
-  snapshot: DomainSnapshot;
-  setSnapshot: Dispatch<SetStateAction<DomainSnapshot>>;
+  snapshot: AppState;
+  setSnapshot: Dispatch<SetStateAction<AppState>>;
 }
 
 /**

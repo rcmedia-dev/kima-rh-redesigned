@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { toast } from 'sonner';
-import type { DomainSnapshot } from '../lib/db/snapshot';
+import type { AppState } from '../lib/appState';
 import { isOwnOrigin, subscribeToCollection } from '../lib/supabase/realtime';
 import type { RealtimeCollection } from '../lib/supabase/realtime';
 import {
@@ -47,7 +47,7 @@ const stableStringify = (value: unknown): string => {
   return JSON.stringify(value);
 };
 
-const pickJornada = (snapshot: DomainSnapshot): JornadaSnapshot => ({
+const pickJornada = (snapshot: AppState): JornadaSnapshot => ({
   attendance: snapshot.attendance,
   leaveRequests: snapshot.leaveRequests,
   shifts: snapshot.shifts,
@@ -200,8 +200,8 @@ const diffLocal = (baseline: JornadaIndex, current: JornadaSnapshot) => {
 
 interface RemoteJornadaOptions {
   ready: boolean;
-  snapshot: DomainSnapshot;
-  setSnapshot: Dispatch<SetStateAction<DomainSnapshot>>;
+  snapshot: AppState;
+  setSnapshot: Dispatch<SetStateAction<AppState>>;
 }
 
 /**
@@ -219,11 +219,18 @@ export function useRemoteJornada({ ready, snapshot, setSnapshot }: RemoteJornada
   const pendingPushesRef = useRef(0);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const loggedErrorRef = useRef(false);
+  // Envio falhado: o baseline é reposto e o pull tenta publicar outra vez,
+  // em vez de marcar os registos como sincronizados.
+  const failedPushRef = useRef(false);
 
   const logSyncError = (error: unknown) => {
     if (loggedErrorRef.current) return;
     loggedErrorRef.current = true;
     console.warn('[Kima RH] sincronização da jornada indisponível.', error);
+    toast.error(
+      'Falha ao sincronizar com o Supabase. Os dados ficam guardados apenas neste dispositivo e serão reenviados automaticamente.',
+      { id: 'kima-sync-error', duration: 10000 }
+    );
   };
 
   useEffect(() => {
@@ -260,13 +267,65 @@ export function useRemoteJornada({ ready, snapshot, setSnapshot }: RemoteJornada
                 )
               );
             })
-            .catch(logSyncError)
+            .catch((error) => {
+              // Deixa os registos locais como pendentes para nova tentativa.
+              baselineRef.current = indexOf(remote);
+              failedPushRef.current = true;
+              logSyncError(error);
+            })
             .finally(() => {
               pendingPushesRef.current -= 1;
             });
         }
       } catch (error) {
         logSyncError(error);
+        if (cancelled) return;
+
+        // Sem leitura remota, publica o que existe localmente: sem isto, uma
+        // falha de leitura impedia qualquer escrita e os dados ficavam para
+        // sempre presos neste dispositivo (initialisedRef a false bloqueava
+        // também o envio de alterações seguintes).
+        const local = pickJornada(snapshotRef.current);
+        baselineRef.current = indexOf({
+          attendance: [],
+          leaveRequests: [],
+          shifts: [],
+          shiftAssignments: [],
+          events: [],
+        });
+        // Baseline remota vazia: o primeiro pull com sucesso funde o que
+        // existir no servidor em vez de apenas registar a fotografia.
+        remoteBaselineRef.current = {
+          attendance: [],
+          leaveRequests: [],
+          shifts: [],
+          shiftAssignments: [],
+          events: [],
+        };
+        initialisedRef.current = true;
+
+        const pushes = KEYS.flatMap((key) =>
+          local[key].map((record) => ({ collection: COLLECTION[key], record }))
+        );
+
+        if (pushes.length > 0) {
+          pendingPushesRef.current += 1;
+          queueRef.current = queueRef.current
+            .then(async () => {
+              await Promise.all(
+                pushes.map(({ collection, record }) =>
+                  pushJornadaRecord(collection, record)
+                )
+              );
+            })
+            .catch((pushError) => {
+              failedPushRef.current = true;
+              logSyncError(pushError);
+            })
+            .finally(() => {
+              pendingPushesRef.current -= 1;
+            });
+        }
       }
     })();
 
@@ -285,6 +344,7 @@ export function useRemoteJornada({ ready, snapshot, setSnapshot }: RemoteJornada
     const { pushes, deletes } = diffLocal(baseline, current);
     if (pushes.length === 0 && deletes.length === 0) return;
 
+    const previousBaseline = baseline;
     baselineRef.current = indexOf(current);
     pendingPushesRef.current += 1;
 
@@ -299,7 +359,13 @@ export function useRemoteJornada({ ready, snapshot, setSnapshot }: RemoteJornada
           deletes.map(({ collection, id }) => softDeleteJornada(collection, id))
         );
       })
-      .catch(logSyncError)
+      .catch((error) => {
+        // Volta ao estado anterior: o envio é tentado de novo no próximo pull
+        // em vez de os registos ficarem marcados como sincronizados.
+        baselineRef.current = previousBaseline;
+        failedPushRef.current = true;
+        logSyncError(error);
+      })
       .finally(() => {
         pendingPushesRef.current -= 1;
       });
@@ -330,11 +396,45 @@ export function useRemoteJornada({ ready, snapshot, setSnapshot }: RemoteJornada
         // Se existirem alterações locais por enviar, espera pelo push para não
         // as sobrepor com uma versão remota mais antiga.
         const pending = diffLocal(baseline, local);
+
+        // Depois de um envio falhado, tenta publicar de novo o que ficou
+        // pendente em vez de aceitar o remoto (que não tem estas alterações).
+        if (
+          failedPushRef.current &&
+          (pending.pushes.length > 0 || pending.deletes.length > 0)
+        ) {
+          const previousBaseline = baseline;
+          baselineRef.current = indexOf(local);
+          pendingPushesRef.current += 1;
+          queueRef.current = queueRef.current
+            .then(async () => {
+              await Promise.all(
+                pending.pushes.map(({ collection, record }) =>
+                  pushJornadaRecord(collection, record as never)
+                )
+              );
+              await Promise.all(
+                pending.deletes.map(({ collection, id }) => softDeleteJornada(collection, id))
+              );
+              failedPushRef.current = false;
+              loggedErrorRef.current = false;
+            })
+            .catch((error) => {
+              baselineRef.current = previousBaseline;
+              logSyncError(error);
+            })
+            .finally(() => {
+              pendingPushesRef.current -= 1;
+            });
+          return;
+        }
+
         if (pending.pushes.length > 0 || pending.deletes.length > 0) return;
 
         const { next, changed } = applyRemoteChanges(local, previousRemote, remote);
         remoteBaselineRef.current = remote;
         loggedErrorRef.current = false;
+        failedPushRef.current = false;
 
         if (!changed) return;
 

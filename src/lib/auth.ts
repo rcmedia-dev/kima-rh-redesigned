@@ -172,30 +172,56 @@ type SupabaseUserLike = {
  * Tenant do utilizador: só a membership em `tenant_memberships`.
  *
  * O `tenantId` nunca é lido de `user_metadata` (o utilizador pode alterá-lo).
- * Se o utilizador ainda não tiver membership, cai no hash determinístico do
- * e-mail (modo local/demonstração); não se cria empresa aqui para não perder
- * os dados antigos das contas existentes. O provisionamento só acontece no
- * registo (signUpWithSupabase).
+ *
+ * Utilizador autenticado **sem** membership é provisionado aqui, no primeiro
+ * login (a função `provision_company` é idempotente). Isto é indispensável:
+ * com a confirmação de e-mail ativa, o registo (`signUpWithSupabase`) não tem
+ * sessão e nunca chega a provisionar a empresa — a membership só pode nascer
+ * no login seguinte. Também cobre utilizadores criados no dashboard Supabase
+ * e contas anteriores à função de provisionamento.
+ *
+ * NUNCA cair para o hash do e-mail (`tenantIdForEmail`) neste caso: esse
+ * tenant não tem membership, a RLS devolve leituras vazias ("sem erros") e
+ * rejeita todas as escritas (42501). Os dados viviam só no localStorage e
+ * perdiam-se ao limpar o navegador/mudar de dispositivo, sem nada no
+ * Supabase. Sem tenant real, a falha tem de ser visível ao utilizador.
  */
-async function resolveSupabaseAccess(
+export async function resolveSupabaseAccess(
   user: SupabaseUserLike
 ): Promise<{ tenantId: string; role: UserRole }> {
-  try {
-    const { resolveMembershipForUser } = await import('./supabase/provisioning');
-    if (user.id) {
-      const membership = await resolveMembershipForUser(user.id);
-      if (membership) {
-        return {
-          tenantId: membership.tenantId,
-          // `colaborador` entra no portal do colaborador; o resto gere o RH.
-          role: membership.role === 'colaborador' ? 'employee' : 'admin',
-        };
-      }
-    }
-  } catch {
-    // Sem tenant resolvido: hash deterministico do e-mail (modo demo/local).
+  if (!user.id) {
+    return { tenantId: tenantIdForEmail(user.email), role: 'admin' };
   }
-  return { tenantId: tenantIdForEmail(user.email), role: 'admin' };
+
+  const { resolveMembershipForUser, provisionCompany } = await import('./supabase/provisioning');
+  const membership = await resolveMembershipForUser(user.id).catch(() => null);
+  if (membership) {
+    return {
+      tenantId: membership.tenantId,
+      // `colaborador` entra no portal do colaborador; o resto gere o RH.
+      role: membership.role === 'colaborador' ? 'employee' : 'admin',
+    };
+  }
+
+  const meta = user.user_metadata ?? {};
+  const read = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : '');
+  try {
+    const tenantId = await provisionCompany({
+      companyName: read('companyName') || user.name || 'Kima RH',
+      nif: read('companyNif'),
+      companyEmail: read('companyEmail') || user.email,
+      responsibleName: read('responsibleName'),
+    });
+    return { tenantId, role: 'admin' };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error ?? '');
+    throw new Error(
+      'Não foi possível preparar a empresa da sua conta no Supabase. ' +
+        'Sem essa preparação os dados não são guardados no servidor. ' +
+        (detail ? `(${detail})` : '') +
+        ' Verifique a ligação e tente outra vez; se persistir, confirme se as migrations de supabase/migrations foram aplicadas.'
+    );
+  }
 }
 
 /** Sessão a partir do utilizador Supabase, recuperando o perfil dos metadados. */

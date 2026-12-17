@@ -1,5 +1,12 @@
 # Implementação de Base de Dados — Kima RH (Offline-first, SQLite + Sync, Multi-tenant)
 
+> **Decisão atual (2026-12-17): sem persistência local.** O snapshot em
+> `localStorage` e o espelho SQLite da camada `src/lib/db/` foram removidos.
+> A app usa **só o Supabase** como fonte de verdade (web e desktop): o estado
+> em memória (`src/lib/appState.ts`) nasce vazio e os hooks `useRemote*`
+> hidratam-no a partir da BD. O texto abaixo é o plano histórico
+> offline-first e já não descreve o comportamento atual.
+
 > Documento de arquitetura e plano de implementação.
 > Âmbito: versão **Desktop (Tauri v2)** com **SQLite local** e sincronização com a **BD online**, e versão **Web** com a **BD online como fonte de verdade**.
 

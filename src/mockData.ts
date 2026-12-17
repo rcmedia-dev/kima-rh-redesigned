@@ -1,9 +1,9 @@
 /**
  * Modelo de domínio e dados de demonstração.
  *
- * Nota: os dados de demonstração só são usados para semear a primeira execução.
- * A partir daí, a fonte de verdade é o snapshot persistido (localStorage no web,
- * SQLite + snapshot no desktop). Ver `src/store/hr.tsx`.
+ * Nota: os dados de demonstração só são usados em memória no tenant demo.
+ * Não há persistência local: a fonte de verdade é o Supabase.
+ * Ver `src/lib/appState.ts` e `src/store/hr.tsx`.
  */
 
 import { countDays, workingDaysBetween } from './lib/dates';
@@ -875,7 +875,7 @@ export type PayrollStatus = 'Rascunho' | 'Aprovado' | 'Pago';
 
 export const PAYROLL_STATUSES: PayrollStatus[] = ['Rascunho', 'Aprovado', 'Pago'];
 
-/** Converte estados legados guardados em snapshots, SQLite ou Supabase. */
+/** Converte estados de folha legados (qualquer representação guardada no Supabase). */
 export const normalizePayrollStatus = (value: unknown): PayrollStatus => {
   switch (value) {
     case 'Pago':

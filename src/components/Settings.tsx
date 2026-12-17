@@ -9,7 +9,7 @@ import { DsCard, DsCardHeader, DsCardTitle, DsCardDescription } from './ds/Card'
 import { DsPageHeader } from './ds/PageHeader';
 import { DsField, DsInput, DsSelect } from './ds/Form';
 import { DsButton } from './ds/Button';
-import { readSnapshot } from '../lib/db/snapshot';
+import { APP_STATE_VERSION } from '../lib/appState';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { AboutPanel } from './AboutPanel';
 
@@ -99,7 +99,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
     if (!file) return;
 
     try {
-      // Guardado em ficheiro no desktop (o snapshot só recebe o caminho).
+      // Guardado em ficheiro no desktop (o estado só recebe o caminho).
       const reference = await saveImage(file, { folder: 'logo', maxSize: 512, format: 'png' });
       setForm((prev) => ({ ...prev, logoUrl: reference }));
       setErrors((prev) => ({ ...prev, logo: undefined }));
@@ -379,14 +379,45 @@ function PanelPoliticas({
 
 /* ── Dados panel ── */
 function PanelDados() {
-  const { settings, employees, payroll, attendance, leaveRequests, shifts, events, activity } =
-    useHr();
+  const {
+    settings,
+    employees,
+    payroll,
+    attendance,
+    leaveRequests,
+    shifts,
+    shiftAssignments,
+    events,
+    circulars,
+    departments,
+    roles,
+    activity,
+    payrollRules,
+    punchImports,
+  } = useHr();
 
   function handleExport() {
-    const snapshot = readSnapshot();
-    if (!snapshot) return;
+    // Backup do estado atual (sincronizado com o Supabase), montado em memória.
+    const backup = {
+      version: APP_STATE_VERSION,
+      exportedAt: new Date().toISOString(),
+      employees,
+      payroll,
+      attendance,
+      leaveRequests,
+      shifts,
+      shiftAssignments,
+      events,
+      circulars,
+      departments,
+      roles,
+      settings,
+      activity,
+      payrollRules,
+      punchImports,
+    };
 
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -402,7 +433,7 @@ function PanelDados() {
       <DsCardHeader className="border-b border-ds-line-soft">
         <div>
           <DsCardTitle>Dados e backup</DsCardTitle>
-          <DsCardDescription>Estado atual dos dados guardados neste dispositivo.</DsCardDescription>
+          <DsCardDescription>Estado atual dos dados sincronizados com o Supabase.</DsCardDescription>
         </div>
       </DsCardHeader>
 

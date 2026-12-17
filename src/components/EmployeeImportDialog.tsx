@@ -13,7 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isDesktop } from '../lib/db/client';
+import { isDesktop } from '../lib/platform';
 import { useHr } from '../store/hr';
 import type { ImportEmployeesResult } from '../store/hr';
 import { formatMoney } from '../lib/money';

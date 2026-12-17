@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { DomainSnapshot } from '../lib/db/snapshot';
+import { toast } from 'sonner';
+import type { AppState } from '../lib/appState';
 import {
   loadRemoteSnapshot,
   pushEmployee,
@@ -39,7 +40,7 @@ const stableStringify = (value: unknown): string => {
   return JSON.stringify(value) ?? 'undefined';
 };
 
-const pickEmployees = (snapshot: DomainSnapshot) => ({
+const pickEmployees = (snapshot: AppState) => ({
   employees: snapshot.employees,
   payroll: snapshot.payroll,
 });
@@ -98,8 +99,8 @@ const diffLocal = (baseline: EmployeeIndex, current: EmployeesSlice) => {
 
 interface RemoteEmployeesOptions {
   ready: boolean;
-  snapshot: DomainSnapshot;
-  setSnapshot: Dispatch<SetStateAction<DomainSnapshot>>;
+  snapshot: AppState;
+  setSnapshot: Dispatch<SetStateAction<AppState>>;
 }
 
 /**
@@ -128,6 +129,10 @@ export function useRemoteEmployees({ ready, snapshot, setSnapshot }: RemoteEmplo
     console.warn(
       '[Kima RH] sincronização de funcionários/folha falhou. Verifique a sessão Supabase e as permissões da conta na equipa.',
       error
+    );
+    toast.error(
+      'Falha ao sincronizar com o Supabase. Os dados ficam guardados apenas neste dispositivo e serão reenviados automaticamente.',
+      { id: 'kima-sync-error', duration: 10000 }
     );
   };
 

@@ -1,5 +1,5 @@
 import type { DownloadEvent, Update } from '@tauri-apps/plugin-updater';
-import { isDesktop } from './db/client';
+import { isDesktop } from './platform';
 
 /**
  * Atualizações automáticas (desktop).

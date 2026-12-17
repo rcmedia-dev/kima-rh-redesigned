@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { DomainSnapshot } from '../lib/db/snapshot';
+import type { AppState } from '../lib/appState';
 import type { PayrollRulesConfig } from '../lib/payroll/types';
 import {
   loadRemotePayrollRules,
@@ -26,31 +26,11 @@ const stableStringify = (value: unknown): string => {
   return JSON.stringify(value) ?? 'undefined';
 };
 
-const markerKeyFor = (tenantId: string) => `kima-rh-payroll-rules-synced:${tenantId}`;
-
-const readMarker = (tenantId: string): string | null => {
-  try {
-    return window.localStorage.getItem(markerKeyFor(tenantId));
-  } catch {
-    return null;
-  }
-};
-
-const writeMarker = (tenantId: string, json: string) => {
-  try {
-    window.localStorage.setItem(markerKeyFor(tenantId), json);
-  } catch {
-    // Sem armazenamento local: a próxima sessão volta a reconciliar.
-  }
-};
-
 interface RemotePayrollRulesOptions {
   ready: boolean;
-  snapshot: DomainSnapshot;
-  setSnapshot: Dispatch<SetStateAction<DomainSnapshot>>;
+  snapshot: AppState;
+  setSnapshot: Dispatch<SetStateAction<AppState>>;
   tenantId: string;
-  /** O dispositivo já tinha dados próprios antes de sincronizar. */
-  hadLocalData: boolean;
 }
 
 /**
@@ -66,7 +46,6 @@ export function useRemotePayrollRules({
   snapshot,
   setSnapshot,
   tenantId,
-  hadLocalData,
 }: RemotePayrollRulesOptions) {
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -111,22 +90,16 @@ export function useRemotePayrollRules({
         const local = snapshotRef.current.payrollRules;
         const localJson = stableStringify(local);
         const remoteJson = remote ? stableStringify(remote) : null;
-        const marker = readMarker(tenantId);
 
-        // Publica as regras locais quando ainda não há remoto, quando este
-        // dispositivo já tinha dados e nunca sincronizou, ou quando houve
-        // alterações locais desde a última sincronização.
+        // Sem snapshot local, o estado inicial só tem os defaults: o remoto
+        // vence sempre no arranque. Sem remoto, publica os defaults.
         let rules: PayrollRulesConfig = local;
         let push = false;
 
         if (!remote || !remoteJson) {
           push = true;
         } else if (remoteJson !== localJson) {
-          if (!hadLocalData || marker === localJson) {
-            rules = remote;
-          } else {
-            push = true;
-          }
+          rules = remote;
         }
 
         const json = stableStringify(rules);
@@ -140,14 +113,11 @@ export function useRemotePayrollRules({
           enqueue(
             async () => {
               await pushPayrollRules(rules);
-              writeMarker(tenantId, json);
             },
             () => {
               baselineRef.current = '';
             }
           );
-        } else if (remote && !push) {
-          writeMarker(tenantId, json);
         }
       } catch (error) {
         logSyncError(error);
@@ -160,7 +130,6 @@ export function useRemotePayrollRules({
         enqueue(
           async () => {
             await pushPayrollRules(snapshotRef.current.payrollRules);
-            writeMarker(tenantId, localJson);
           },
           () => {
             baselineRef.current = '';
@@ -172,7 +141,7 @@ export function useRemotePayrollRules({
     return () => {
       cancelled = true;
     };
-  }, [ready, setSnapshot, tenantId, hadLocalData]);
+  }, [ready, setSnapshot, tenantId]);
 
   useEffect(() => {
     if (!initialisedRef.current || !remoteEnabled) return;
@@ -189,7 +158,6 @@ export function useRemotePayrollRules({
     enqueue(
       async () => {
         await pushPayrollRules(snapshot.payrollRules);
-        writeMarker(tenantId, json);
       },
       () => {
         baselineRef.current = previous;
@@ -219,7 +187,6 @@ export function useRemotePayrollRules({
         enqueue(
           async () => {
             await pushPayrollRules(snapshotRef.current.payrollRules);
-            writeMarker(tenantId, localJson);
           },
           () => {
             baselineRef.current = previous;
@@ -238,7 +205,6 @@ export function useRemotePayrollRules({
         loggedErrorRef.current = false;
         failedRef.current = false;
         baselineRef.current = remoteJson;
-        writeMarker(tenantId, remoteJson);
         setSnapshot((prev) => ({ ...prev, payrollRules: remote }));
       } catch (error) {
         logSyncError(error);

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { toast } from 'sonner';
 import type { CompanySettings, Department, Role } from '../mockData';
-import type { DomainSnapshot } from '../lib/db/snapshot';
+import type { AppState } from '../lib/appState';
 import {
   loadRemoteOrganization,
   pushCompanySettings,
@@ -37,7 +38,7 @@ const stableStringify = (value: unknown): string => {
   return JSON.stringify(value) ?? 'undefined';
 };
 
-const pickOrg = (snapshot: DomainSnapshot) => ({
+const pickOrg = (snapshot: AppState) => ({
   departments: snapshot.departments,
   roles: snapshot.roles,
 });
@@ -91,31 +92,11 @@ const diffLocal = (baseline: OrgIndex, current: OrgSlice) => {
   return { pushes, deletes };
 };
 
-const settingsKeyFor = (tenantId: string) => `kima-rh-settings-synced:${tenantId}`;
-
-const readMarker = (tenantId: string): string | null => {
-  try {
-    return window.localStorage.getItem(settingsKeyFor(tenantId));
-  } catch {
-    return null;
-  }
-};
-
-const writeMarker = (tenantId: string, json: string) => {
-  try {
-    window.localStorage.setItem(settingsKeyFor(tenantId), json);
-  } catch {
-    // Sem armazenamento local: a próxima sessão volta a reconciliar.
-  }
-};
-
 interface RemoteOrganizationOptions {
   ready: boolean;
-  snapshot: DomainSnapshot;
-  setSnapshot: Dispatch<SetStateAction<DomainSnapshot>>;
+  snapshot: AppState;
+  setSnapshot: Dispatch<SetStateAction<AppState>>;
   tenantId: string;
-  /** O dispositivo já tinha dados próprios antes de sincronizar. */
-  hadLocalData: boolean;
 }
 
 /**
@@ -131,7 +112,6 @@ export function useRemoteOrganization({
   snapshot,
   setSnapshot,
   tenantId,
-  hadLocalData,
 }: RemoteOrganizationOptions) {
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -148,6 +128,10 @@ export function useRemoteOrganization({
     if (loggedErrorRef.current) return;
     loggedErrorRef.current = true;
     console.warn('[Kima RH] sincronização de departamentos/cargos/configurações falhou.', error);
+    toast.error(
+      'Falha ao sincronizar com o Supabase. Os dados ficam guardados apenas neste dispositivo e serão reenviados automaticamente.',
+      { id: 'kima-sync-error', duration: 10000 }
+    );
   };
 
   const enqueue = (work: () => Promise<void>, onError?: () => void) => {
@@ -183,21 +167,16 @@ export function useRemoteOrganization({
         const localSettings = snapshotRef.current.settings;
         const localJson = stableStringify(localSettings);
         const remoteJson = remote.settings ? stableStringify(remote.settings) : null;
-        const marker = readMarker(tenantId);
 
-        // Configurações: adota o servidor quando este dispositivo não tem dados
-        // próprios ou quando nada mudou localmente desde a última sincronização.
+        // Sem snapshot local, o estado inicial só tem os defaults da sessão:
+        // o remoto vence sempre no arranque. Sem remoto, publica os defaults.
         let settings = localSettings;
         let pushSettings = false;
 
         if (!remoteJson) {
           pushSettings = true;
         } else if (remote.settings && remoteJson !== localJson) {
-          if (!hadLocalData || marker === localJson) {
-            settings = remote.settings;
-          } else {
-            pushSettings = true;
-          }
+          settings = remote.settings;
         }
 
         const mergedJson = stableStringify(settings);
@@ -226,7 +205,6 @@ export function useRemoteOrganization({
               );
               if (pushSettings) {
                 await pushCompanySettings(settings);
-                writeMarker(tenantId, mergedJson);
               }
             },
             () => {
@@ -235,8 +213,6 @@ export function useRemoteOrganization({
               if (pushSettings) settingsBaselineRef.current = '';
             }
           );
-        } else if (remote.settings && settings === remote.settings) {
-          writeMarker(tenantId, mergedJson);
         }
       } catch (error) {
         logSyncError(error);
@@ -255,7 +231,6 @@ export function useRemoteOrganization({
               ...local.roles.map((role) => pushRole(role)),
               pushCompanySettings(snapshotRef.current.settings),
             ]);
-            writeMarker(tenantId, stableStringify(snapshotRef.current.settings));
           },
           () => {
             settingsBaselineRef.current = '';
@@ -267,7 +242,7 @@ export function useRemoteOrganization({
     return () => {
       cancelled = true;
     };
-  }, [ready, setSnapshot, tenantId, hadLocalData]);
+  }, [ready, setSnapshot, tenantId]);
 
   useEffect(() => {
     if (!initialisedRef.current || !remoteEnabled) return;
@@ -301,7 +276,6 @@ export function useRemoteOrganization({
         );
         if (settingsChanged) {
           await pushCompanySettings(snapshot.settings);
-          writeMarker(tenantId, settingsJson);
         }
       },
       () => {
@@ -354,7 +328,6 @@ export function useRemoteOrganization({
             );
             if (settingsPending) {
               await pushCompanySettings(snapshotRef.current.settings);
-              writeMarker(tenantId, localSettingsJson);
             }
           },
           () => {
@@ -405,7 +378,6 @@ export function useRemoteOrganization({
         if (settingsChanged && remote.settings) {
           const json = stableStringify(remote.settings);
           settingsBaselineRef.current = json;
-          writeMarker(tenantId, json);
           setSnapshot((prev) => ({ ...prev, settings: remote.settings as CompanySettings }));
         }
       } catch (error) {

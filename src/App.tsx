@@ -23,7 +23,6 @@ import { acceptInvite, inviteTokenFromLocation } from './portal/lib/supabase/inv
 import { HrProvider } from './store/hr';
 import { NotificationProvider } from './lib/notifications';
 import { useHashTab } from './lib/router';
-import { clearActiveTenant, migrateSnapshotTenant, setActiveTenant } from './lib/tenant';
 import { setRemoteTenant } from './lib/supabase/tenantContext';
 import {
   checkForUpdate,
@@ -104,12 +103,9 @@ function App() {
     const applySession = (session: AuthSession | null) => {
       if (cancelled) return;
       if (session) {
-        migrateSnapshotTenant(session.email, session.tenantId);
         setRemoteTenant(session.tenantId);
-        setActiveTenant(session.tenantId);
       } else {
         setRemoteTenant(null);
-        clearActiveTenant();
       }
       setUser(session);
     };
@@ -182,9 +178,7 @@ function App() {
   }, [user]);
 
   const enterApp = (session: AuthSession) => {
-    migrateSnapshotTenant(session.email, session.tenantId);
     setRemoteTenant(session.tenantId);
-    setActiveTenant(session.tenantId);
     setUser(session);
     setAuthEmail(session.email);
     setAuthNotice(undefined);
@@ -220,7 +214,6 @@ function App() {
   const handleLogout = async () => {
     await signOut();
     setRemoteTenant(null);
-    clearActiveTenant();
     setUser(null);
     setAuthView('login');
     setAuthNotice(undefined);

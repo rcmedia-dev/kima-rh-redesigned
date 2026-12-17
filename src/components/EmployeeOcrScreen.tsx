@@ -8,7 +8,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isDesktop } from '../lib/db/client';
+import { isDesktop } from '../lib/platform';
 import { extractBiFromFile, type OcrProgress } from '../lib/employees/ocr';
 import type { BiExtractionResult } from '../lib/employees/ocrFields';
 import { cn } from '../lib/utils';

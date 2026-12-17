@@ -213,8 +213,10 @@ export function usePortalNotifications(snapshot: PortalSnapshot | null) {
   }, [snapshot, employeeId, readyFor]);
 
   // Lembrete de ponto: uma vez por dia, depois da hora de entrada + tolerância.
+  // No modo biométrico o ponto é registado no leitor da empresa, por isso não há lembrete.
   useEffect(() => {
     if (!snapshot) return;
+    if (snapshot.pointSettings.method === 'Biométrico') return;
 
     const check = () => {
       const store = storeRef.current;

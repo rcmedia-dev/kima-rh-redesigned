@@ -402,11 +402,19 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
 
             <div className="mt-4 border-t border-ds-line-soft pt-4">
               <p className="text-ds-micro font-bold uppercase text-ds-muted">No app do colaborador</p>
-              <ol className="mt-2 space-y-1.5 text-ds-xs text-ds-muted">
-                <li>1. Abrir a aba Ponto.</li>
-                <li>2. Tocar em Ler código QR.</li>
-                <li>3. Apontar a câmara ao código apresentado aqui.</li>
-              </ol>
+              {isQrActive ? (
+                <ol className="mt-2 space-y-1.5 text-ds-xs text-ds-muted">
+                  <li>1. Abrir a aba Ponto.</li>
+                  <li>2. Tocar em Ler código QR.</li>
+                  <li>3. Apontar a câmara ao código apresentado aqui.</li>
+                </ol>
+              ) : (
+                <ol className="mt-2 space-y-1.5 text-ds-xs text-ds-muted">
+                  <li>1. O app abre no Início com um lembrete de pontualidade.</li>
+                  <li>2. A aba Ponto não é mostrada, porque o registo é feito no leitor biométrico.</li>
+                  <li>3. O RH importa os registos do leitor para a frequência.</li>
+                </ol>
+              )}
             </div>
           </DsCardBody>
         </DsCard>

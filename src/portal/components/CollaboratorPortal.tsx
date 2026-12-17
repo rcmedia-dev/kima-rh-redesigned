@@ -114,6 +114,13 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
       }
     : null;
 
+  const isBiometric = snapshot?.pointSettings.method === 'Biométrico';
+  const visibleTabs = TABS.filter((item) => !(isBiometric && item.id === 'ponto'));
+
+  useEffect(() => {
+    if (isBiometric && tab === 'ponto') setTab('inicio');
+  }, [isBiometric, tab]);
+
   const showToast = (message: string) => setToast(message);
 
   const openAgenda = (tab: 'agenda' | 'circulars' = 'agenda') => {
@@ -190,7 +197,9 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
       return;
     }
 
-    if (notification.tab) setTab(notification.tab);
+    if (notification.tab) {
+      setTab(notification.tab === 'ponto' && isBiometric ? 'inicio' : notification.tab);
+    }
   };
 
   const openPayslip = (period: string) => {
@@ -385,7 +394,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
             aria-label="Navegação principal"
             className="relative z-10 flex shrink-0 items-stretch gap-0.5 border-t border-ds-line bg-ds-surface px-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2"
           >
-            {TABS.map((item) => {
+            {visibleTabs.map((item) => {
               const active = tab === item.id;
               return (
                 <button

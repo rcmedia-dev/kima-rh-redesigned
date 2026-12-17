@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Modelo — Modo biométrico no app do colaborador</title>
+<style>
+  :root {
+    --canvas:#f4f5f9; --surface:#ffffff; --surface-muted:#fbfcfe;
+    --line:#e6e8ef; --line-soft:#f2f4f9; --line-strong:#d7dce6;
+    --ink:#0f172a; --body:#334155; --muted:#64748b; --subtle:#94a3b8;
+    --brand:#7c3aed; --brand-ink:#5b21b6; --brand-soft:#f5f3ff; --brand-tint:#ede9fe;
+    --gradient:linear-gradient(135deg,#7c3aed,#6366f1);
+    --success:#10b981; --success-ink:#047857; --success-soft:#ecfdf5;
+    --info:#3b82f6; --info-ink:#1d4ed8; --info-soft:#eff6ff;
+    --warning:#f59e0b; --warning-ink:#b45309; --warning-soft:#fffbeb;
+    --danger:#f43f5e; --danger-ink:#be123c; --danger-soft:#fff1f2;
+    --r-sm:9px; --r:12px; --r-lg:16px;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:#e9ecf3; color:var(--body); font-size:13.5px; -webkit-font-smoothing:antialiased;
+  }
+  .page { max-width:1180px; margin:0 auto; padding:28px 24px 48px; }
+  .page-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:22px; flex-wrap:wrap; }
+  .page-head h1 { margin:0; font-size:22px; color:var(--ink); letter-spacing:-.01em; }
+  .page-head p { margin:5px 0 0; color:var(--muted); font-size:13px; max-width:640px; line-height:1.5; }
+  .tag { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:11px; font-weight:700; background:var(--brand-soft); color:var(--brand-ink); border:1px solid var(--brand-tint); }
+  .cols { display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap; }
+  .phone-col { flex:0 0 auto; }
+  .phone-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px 6px; }
+  .phone {
+    width:392px; max-width:100%; height:812px; background:var(--canvas);
+    border-radius:34px; border:9px solid #111827; overflow:hidden; position:relative;
+    box-shadow:0 24px 50px -20px rgba(15,23,42,.35); display:flex; flex-direction:column;
+  }
+  .phone-head {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:14px 16px 12px; background:var(--surface); border-bottom:1px solid var(--line); flex:0 0 auto;
+  }
+  .brand-wrap { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand-mark { width:34px; height:34px; border-radius:var(--r-sm); background:var(--gradient); color:#fff; display:grid; place-items:center; font-weight:700; font-size:11px; flex:0 0 auto; }
+  .brand-name { font-size:13.5px; font-weight:600; color:var(--ink); line-height:1.2; margin:0; }
+  .brand-sub { font-size:11.5px; color:var(--muted); margin:2px 0 0; }
+  .head-actions { display:flex; align-items:center; gap:8px; }
+  .icon-btn { width:36px; height:36px; border-radius:var(--r-sm); border:1px solid var(--line); background:var(--surface); color:var(--body); display:grid; place-items:center; position:relative; }
+  .icon-btn .dot { position:absolute; top:2px; right:2px; width:8px; height:8px; border-radius:999px; background:var(--danger); border:1.5px solid #fff; }
+  .avatar { width:36px; height:36px; border-radius:999px; background:var(--brand-soft); color:var(--brand-ink); display:grid; place-items:center; font-size:12px; font-weight:600; }
+  .phone-main { flex:1; overflow-y:auto; padding:18px 16px 22px; scrollbar-width:none; }
+  .phone-main::-webkit-scrollbar { display:none; }
+
+  .micro { font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--subtle); font-weight:600; margin:0; }
+  .greeting { margin:3px 0 0; font-size:24px; font-weight:700; color:var(--ink); line-height:1.15; letter-spacing:-.015em; }
+  .role { margin:3px 0 0; font-size:13px; color:var(--muted); }
+  .top-gap { margin-bottom:18px; }
+
+  /* Cartão de lembrete (novo) */
+  .reminder {
+    position:relative; overflow:hidden; margin-bottom:14px; padding:18px;
+    border-radius:var(--r-lg); border:1px solid var(--brand-tint);
+    background:linear-gradient(160deg,#faf8ff 0%,#f0ecff 100%);
+  }
+  .reminder::after { content:""; position:absolute; right:-42px; top:-56px; width:150px; height:150px; border-radius:999px; background:rgba(124,58,237,.07); }
+  .reminder-top { display:flex; align-items:flex-start; gap:12px; position:relative; z-index:1; }
+  .rem-icon { width:42px; height:42px; border-radius:12px; background:var(--gradient); color:#fff; display:grid; place-items:center; flex:0 0 auto; box-shadow:0 10px 20px -10px rgba(124,58,237,.6); }
+  .rem-title { margin:0; font-size:16px; font-weight:700; color:var(--ink); line-height:1.25; }
+  .rem-text { margin:4px 0 0; font-size:12.5px; color:var(--body); line-height:1.45; }
+  .rem-shift { display:inline-flex; align-items:center; gap:6px; margin-top:11px; padding:6px 10px; border-radius:999px; background:#fff; border:1px solid var(--brand-tint); font-size:11.5px; font-weight:600; color:var(--brand-ink); position:relative; z-index:1; }
+  .rem-note { display:flex; align-items:center; gap:7px; margin-top:13px; padding-top:11px; border-top:1px dashed var(--brand-tint); font-size:11.5px; color:var(--muted); line-height:1.4; position:relative; z-index:1; }
+
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; }
+  .stat { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:14px; }
+  .stat-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+  .stat-label { font-size:12px; font-weight:500; color:var(--muted); }
+  .tile { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; flex:0 0 auto; }
+  .tile-brand { background:var(--brand-soft); color:var(--brand); }
+  .tile-info { background:var(--info-soft); color:var(--info-ink); }
+  .tile-success { background:var(--success-soft); color:var(--success-ink); }
+  .tile-warning { background:var(--warning-soft); color:var(--warning-ink); }
+  .stat-value { margin:5px 0 0; font-size:19px; font-weight:700; color:var(--ink); }
+  .stat-hint { margin:1px 0 0; font-size:11px; color:var(--subtle); }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:15px; margin-bottom:14px; }
+  .card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .card-title { margin:0; font-size:14px; font-weight:700; color:var(--ink); }
+  .card-sub { margin:2px 0 0; font-size:11px; color:var(--muted); }
+  .link { font-size:12px; font-weight:600; color:var(--brand-ink); display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+  .row { display:flex; align-items:center; gap:11px; padding:10px 0; border-bottom:1px solid var(--line-soft); }
+  .row:last-child { border-bottom:0; padding-bottom:0; }
+  .row-icon { width:32px; height:32px; border-radius:9px; background:var(--brand-soft); color:var(--brand); display:grid; place-items:center; flex:0 0 auto; }
+  .row-main { min-width:0; flex:1; }
+  .row-title { margin:0; font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row-sub { margin:2px 0 0; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .badge { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:999px; font-size:10.5px; font-weight:700; white-space:nowrap; }
+  .badge-info { background:var(--info-soft); color:var(--info-ink); }
+  .badge-brand { background:var(--brand-soft); color:var(--brand-ink); }
+  .badge-danger { background:var(--danger-soft); color:var(--danger-ink); }
+
+  .actions { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+  .action { display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 4px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); font-size:11px; font-weight:600; color:var(--body); text-align:center; line-height:1.25; }
+
+  .nav { display:flex; align-items:stretch; gap:2px; padding:8px 10px 14px; background:var(--surface); border-top:1px solid var(--line); flex:0 0 auto; }
+  .nav-item { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); font-size:10.5px; font-weight:500; }
+  .nav-item.active { color:var(--brand-ink); font-weight:600; }
+  .nav-ico { width:100%; max-width:58px; height:34px; border-radius:999px; display:grid; place-items:center; }
+  .nav-item.active .nav-ico { background:var(--gradient); color:#fff; box-shadow:0 6px 16px -6px rgba(124,58,237,.65); }
+
+  /* Painel lateral */
+  .side { flex:1; min-width:300px; max-width:560px; display:flex; flex-direction:column; gap:16px; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:18px; }
+  .panel h2 { margin:0 0 4px; font-size:15px; color:var(--ink); }
+  .panel p.sub { margin:0 0 14px; font-size:12px; color:var(--muted); }
+  .check { display:flex; gap:10px; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:12.5px; line-height:1.45; }
+  .check:last-child { border-bottom:0; padding-bottom:0; }
+  .check-ico { width:20px; height:20px; border-radius:999px; display:grid; place-items:center; flex:0 0 auto; margin-top:1px; font-size:11px; font-weight:700; }
+  .check-ico.ok { background:var(--success-soft); color:var(--success-ink); }
+  .check-ico.no { background:var(--danger-soft); color:var(--danger-ink); }
+  .check strong { color:var(--ink); }
+
+  /* Mini cartão desktop das instruções */
+  .desktop-mock { border:1px solid var(--line); border-radius:var(--r); padding:14px; background:var(--surface-muted); }
+  .desktop-mock .micro { margin-bottom:8px; }
+  .desktop-mock ol { margin:0; padding-left:18px; font-size:12px; color:var(--muted); line-height:1.7; }
+  .desktop-mock li::marker { color:var(--subtle); font-weight:600; }
+
+  svg { display:block; }
+  @media (max-width:900px) { .phone { margin:0 auto; } }
+</style>
+</head>
+<body>
+
+<!-- Ícones SVG reutilizáveis -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-house" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10.5V21h6v-6h6v6h6V10.5L12 3Z"/></symbol>
+  <symbol id="i-cal-check" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm11 8v9H6v-9h12Zm-7.3 6.7 5.3-5.3-1.4-1.4-3.9 3.9-1.5-1.5-1.4 1.4 2.9 2.9Z"/></symbol>
+  <symbol id="i-cal-days" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm11 8v9H6v-9h12ZM8 13h2v2H8v-2Zm3 0h2v2h-2v-2Zm3 0h2v2h-2v-2Z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6a2 2 0 0 1 2-2h12v2H5v1h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Zm14 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm-1 3v6l5 3 .9-1.6-3.9-2.3V7h-2Z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h2v16h16v2H3V3Zm5 7h2v7H8v-7Zm4-4h2v11h-2V6Zm4 3h2v8h-2V9Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2h10v4H7V2Zm-2 6h14a2 2 0 0 1 2 2v6h-4v6H7v-6H3v-6a2 2 0 0 1 2-2Zm4 8v4h6v-4H9Zm8-4a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2h8l6 6v14H6V2Zm7 1.5V9h5.5L13 3.5ZM9 12h6v2H9v-2Zm0 4h6v2H9v-2Z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4 0-7 2-7 5v2h14v-2c0-3-3-5-7-5Z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path fill="currentColor" d="M9 5.5 15.5 12 9 18.5l-1.4-1.4L12.7 12 7.6 6.9 9 5.5Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="currentColor" d="m9.2 16.6-4.3-4.3 1.5-1.5 2.8 2.8 7.4-7.4 1.5 1.5-8.9 8.9Z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 5h2v2h-2V7Zm0 4h2v6h-2v-6Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Zm-1 13-3-3 1.4-1.4L11 12.2l4.6-4.6L17 9l-6 6Z"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Modelo — Ponto pelo leitor biométrico</h1>
+      <p>Proposta para o app do colaborador quando a empresa escolhe o método <strong>Biométrico</strong>. A aba Ponto é removida e a home mostra um lembrete de pontualidade. O registo é feito no leitor biométrico e importado para a frequência.</p>
+    </div>
+    <span class="tag">Para aprovação</span>
+  </div>
+
+  <div class="cols">
+    <!-- Telemóvel -->
+    <div class="phone-col">
+      <p class="phone-label">Início · Método biométrico</p>
+      <div class="phone">
+        <header class="phone-head">
+          <div class="brand-wrap">
+            <div class="brand-mark">RH</div>
+            <div>
+              <p class="brand-name">Kima RH</p>
+              <p class="brand-sub">Empresa XYZ, Lda</p>
+            </div>
+          </div>
+          <div class="head-actions">
+            <div class="icon-btn"><svg width="18" height="18"><use href="#i-bell"/></svg><span class="dot"></span></div>
+            <div class="avatar">AM</div>
+          </div>
+        </header>
+
+        <main class="phone-main">
+          <div class="top-gap">
+            <p class="micro">Quinta-feira, 17 de dezembro</p>
+            <h2 class="greeting">Bom dia, Ana</h2>
+            <p class="role">Operadora · Produção</p>
+          </div>
+
+          <!-- NOVO: lembrete no lugar do bloco de marcação -->
+          <section class="reminder" aria-label="Lembrete de pontualidade">
+            <div class="reminder-top">
+              <div class="rem-icon"><svg width="21" height="21"><use href="#i-print"/></svg></div>
+              <div>
+                <h3 class="rem-title">Lembre-se de ser pontual</h3>
+                <p class="rem-text">Chegue a tempo e cumpra o seu horário. O seu bem-estar e o da equipa contam.</p>
+              </div>
+            </div>
+            <span class="rem-shift">
+              <svg width="13" height="13"><use href="#i-clock"/></svg>
+              Turno de hoje · 08:00 – 17:00
+            </span>
+            <p class="rem-note">
+              <svg width="14" height="14"><use href="#i-info"/></svg>
+              O registo de ponto é feito no leitor biométrico da empresa. Não precisa de marcar no app.
+            </p>
+          </section>
+
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-top"><span class="stat-label">Férias disponíveis</span><span class="tile tile-brand"><svg width="16" height="16"><use href="#i-cal-days"/></svg></span></div>
+              <p class="stat-value">12</p>
+              <p class="stat-hint">de 22 no ano</p>
+            </div>
+            <div class="stat">
+              <div class="stat-top"><span class="stat-label">Horas este mês</span><span class="tile tile-info"><svg width="16" height="16"><use href="#i-clock"/></svg></span></div>
+              <p class="stat-value">144h</p>
+              <p class="stat-hint">meta 176h</p>
+            </div>
+            <div class="stat">
+              <div class="stat-top"><span class="stat-label">Assiduidade</span><span class="tile tile-success"><svg width="16" height="16"><use href="#i-chart"/></svg></span></div>
+              <p class="stat-value">96%</p>
+              <p class="stat-hint">últimos 3 meses</p>
+            </div>
+            <div class="stat">
+              <div class="stat-top"><span class="stat-label">Próx. pagamento</span><span class="tile tile-warning"><svg width="16" height="16"><use href="#i-wallet"/></svg></span></div>
+              <p class="stat-value">25 dez</p>
+              <p class="stat-hint">a processar</p>
+            </div>
+          </div>
+
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Agenda de hoje</h3>
+                <p class="card-sub">1 compromisso</p>
+              </div>
+              <span class="link">Ver tudo <svg width="11" height="11"><use href="#i-chev"/></svg></span>
+            </div>
+            <div class="row" style="padding-top:4px">
+              <span class="row-icon"><svg width="17" height="17"><use href="#i-user"/></svg></span>
+              <div class="row-main">
+                <p class="row-title">Reunião de equipa</p>
+                <p class="row-sub">10:00 · Sala de formação</p>
+              </div>
+              <span class="badge badge-info">10:00</span>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3 class="card-title" style="margin-bottom:11px">Ações rápidas</h3>
+            <div class="actions">
+              <div class="action"><span class="tile tile-info"><svg width="17" height="17"><use href="#i-cal-days"/></svg></span>Pedir férias</div>
+              <div class="action"><span class="tile tile-success"><svg width="17" height="17"><use href="#i-wallet"/></svg></span>Ver recibo</div>
+              <div class="action"><span class="tile tile-warning"><svg width="17" height="17"><use href="#i-cal-check"/></svg></span>Ver escala</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Comunicados</h3>
+                <p class="card-sub">Publicados pelo RH</p>
+              </div>
+              <span class="link">Ver todos <svg width="11" height="11"><use href="#i-chev"/></svg></span>
+            </div>
+            <div class="row" style="padding-top:4px">
+              <span class="row-icon" style="background:var(--danger-soft);color:var(--danger-ink)"><svg width="17" height="17"><use href="#i-file"/></svg></span>
+              <div class="row-main">
+                <p class="row-title">Horário de fim de ano</p>
+                <p class="row-sub">Urgente · 15 dez</p>
+              </div>
+              <svg width="13" height="13" style="color:var(--subtle)"><use href="#i-chev"/></svg>
+            </div>
+          </section>
+        </main>
+
+        <!-- NOVO: barra sem a aba Ponto -->
+        <nav class="nav" aria-label="Navegação principal">
+          <div class="nav-item active"><span class="nav-ico"><svg width="21" height="21"><use href="#i-house"/></svg></span>Início</div>
+          <div class="nav-item"><span class="nav-ico"><svg width="21" height="21"><use href="#i-cal-check"/></svg></span>Escalas</div>
+          <div class="nav-item"><span class="nav-ico"><svg width="21" height="21"><use href="#i-cal-days"/></svg></span>Férias</div>
+          <div class="nav-item"><span class="nav-ico"><svg width="21" height="21"><use href="#i-wallet"/></svg></span>Recibos</div>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Notas -->
+    <div class="side">
+      <section class="panel">
+        <h2>O que muda no app</h2>
+        <p class="sub">Só se aplica quando a empresa tem o método Biométrico ativo.</p>
+        <div class="check"><span class="check-ico ok"><svg width="12" height="12"><use href="#i-check"/></svg></span><span><strong>Home:</strong> o bloco "Ponto de hoje" com botão de registar entrada/saída dá lugar ao cartão de lembrete de pontualidade, com o turno de hoje.</span></div>
+        <div class="check"><span class="check-ico ok"><svg width="12" height="12"><use href="#i-check"/></svg></span><span><strong>Navegação:</strong> a aba <strong>Ponto</strong> desaparece. Ficam Início, Escalas, Férias e Recibos.</span></div>
+        <div class="check"><span class="check-ico ok"><svg width="12" height="12"><use href="#i-check"/></svg></span><span><strong>Ações rápidas:</strong> "Marcar ponto" desaparece. Ficam Pedir férias, Ver recibo e Ver escala.</span></div>
+        <div class="check"><span class="check-ico ok"><svg width="12" height="12"><use href="#i-check"/></svg></span><span><strong>Notificações:</strong> as notificações que abriam a aba Ponto passam a abrir o Início.</span></div>
+        <div class="check"><span class="check-ico no"><svg width="12" height="12"><use href="#i-check" transform="rotate(45 12 12)"/></svg></span><span><strong>Sem alterações:</strong> estatísticas, agenda, férias, escalas, recibos e comunicados continuam iguais. Com o método QR Code, o app fica como está hoje.</span></div>
+      </section>
+
+      <section class="panel">
+        <h2>Configurações da frequência (desktop)</h2>
+        <p class="sub">Texto atualizado no cartão "Código de ponto", quando o método é Biométrico.</p>
+        <div class="desktop-mock">
+          <p class="micro">No app do colaborador</p>
+          <ol>
+            <li>O app abre no Início com um lembrete de pontualidade.</li>
+            <li>A aba Ponto não é mostrada, porque o registo é feito no leitor biométrico.</li>
+            <li>O RH importa os registos do leitor para a frequência.</li>
+          </ol>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -40,6 +40,7 @@ export function PortalHome({
   onPunch,
 }: PortalHomeProps) {
   const record = data.todayRecord;
+  const isBiometric = data.pointSettings.method === 'Biométrico';
   const hasEntry = Boolean(record?.entry);
   const hasExit = Boolean(record?.exit);
   const statusLabel = hasExit ? 'Ponto concluído' : hasEntry ? 'Em turno' : 'Fora de serviço';
@@ -121,12 +122,18 @@ export function PortalHome({
     },
   ];
 
-  const quickActions = [
-    { icon: 'fa-clock', tone: 'brand' as const, label: 'Marcar ponto', onClick: () => onNavigate('ponto') },
-    { icon: 'fa-calendar-days', tone: 'info' as const, label: 'Pedir férias', onClick: onOpenLeave },
-    { icon: 'fa-wallet', tone: 'success' as const, label: 'Ver recibo', onClick: () => onNavigate('recibos') },
-    { icon: 'fa-calendar-check', tone: 'warning' as const, label: 'Ver escala', onClick: () => onNavigate('escalas') },
-  ];
+  const quickActions = isBiometric
+    ? [
+        { icon: 'fa-calendar-days', tone: 'info' as const, label: 'Pedir férias', onClick: onOpenLeave },
+        { icon: 'fa-wallet', tone: 'success' as const, label: 'Ver recibo', onClick: () => onNavigate('recibos') },
+        { icon: 'fa-calendar-check', tone: 'warning' as const, label: 'Ver escala', onClick: () => onNavigate('escalas') },
+      ]
+    : [
+        { icon: 'fa-clock', tone: 'brand' as const, label: 'Marcar ponto', onClick: () => onNavigate('ponto') },
+        { icon: 'fa-calendar-days', tone: 'info' as const, label: 'Pedir férias', onClick: onOpenLeave },
+        { icon: 'fa-wallet', tone: 'success' as const, label: 'Ver recibo', onClick: () => onNavigate('recibos') },
+        { icon: 'fa-calendar-check', tone: 'warning' as const, label: 'Ver escala', onClick: () => onNavigate('escalas') },
+      ];
 
   const firstName = data.employee.name.trim().split(/\s+/)[0] ?? data.employee.name;
 
@@ -168,6 +175,34 @@ export function PortalHome({
         </p>
       </div>
 
+      {isBiometric ? (
+        <div className="relative mb-3.5 overflow-hidden rounded-ds-lg border border-ds-brand-tint bg-ds-brand-soft p-[18px]">
+          <div className="pointer-events-none absolute -right-[42px] -top-[56px] h-[150px] w-[150px] rounded-full bg-ds-brand/[0.07]" />
+          <div className="relative z-[1] flex items-start gap-3">
+            <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-ds bg-ds-brand-gradient text-white shadow-[0_10px_20px_-10px_rgba(124,58,237,0.6)]">
+              <MdIcon name="fa-fingerprint" className="text-[21px]" />
+            </span>
+            <div>
+              <h3 className="text-[16px] font-bold leading-tight text-ds-ink">
+                Lembre-se de ser pontual
+              </h3>
+              <p className="mt-1 text-[12.5px] leading-snug text-ds-body">
+                Chegue a tempo e cumpra o seu horário. O seu bem-estar e o da equipa contam.
+              </p>
+            </div>
+          </div>
+          {todayShift && (
+            <span className="relative z-[1] mt-3 inline-flex items-center gap-1.5 rounded-full border border-ds-brand-tint bg-ds-surface px-2.5 py-1.5 text-[11.5px] font-semibold text-ds-brand-ink">
+              <MdIcon name="fa-clock" className="text-[12px]" />
+              Turno de hoje · {todayShift.startTime} – {todayShift.endTime}
+            </span>
+          )}
+          <p className="relative z-[1] mt-3 flex items-start gap-2 border-t border-dashed border-ds-brand-tint pt-2.5 text-[11.5px] leading-snug text-ds-muted">
+            <MdIcon name="fa-circle-info" className="mt-0.5 text-[13px]" />
+            O registo de ponto é feito no leitor biométrico da empresa. Não precisa de marcar no app.
+          </p>
+        </div>
+      ) : (
       <div className="relative mb-3.5 overflow-hidden rounded-ds-lg bg-ds-brand-gradient p-[18px] text-white">
         <div className="pointer-events-none absolute -right-[54px] -top-[74px] h-[184px] w-[184px] rounded-full bg-white/[0.08]" />
         <div className="relative z-[1]">
@@ -222,6 +257,7 @@ export function PortalHome({
           </button>
         </div>
       </div>
+      )}
 
       <div className="mb-3.5 grid grid-cols-2 gap-3">
         {quickStats.map((stat) => (
@@ -282,7 +318,7 @@ export function PortalHome({
 
       <div className="mb-3.5 rounded-ds-lg border border-ds-line bg-ds-surface p-4">
         <h3 className="mb-3 text-ds-heading text-ds-ink">Ações rápidas</h3>
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className={cn('grid gap-2.5', isBiometric ? 'grid-cols-3' : 'grid-cols-4')}>
           {quickActions.map((action) => (
             <button
               key={action.label}

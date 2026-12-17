@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { MdIcon } from '../components/portalUi';
+import { AlertCircle, ArrowRight, KeyRound, Lock } from 'lucide-react';
+import AuthLayout from '../../components/auth/AuthLayout';
+import AuthField from '../../components/auth/AuthField';
+import { passwordProblem } from '../../lib/auth';
+import { cn } from '../../lib/utils';
 import {
   describeInviteError,
   extractInviteToken,
@@ -13,12 +17,18 @@ interface ActivateAccountProps {
   onActivate: (input: { token: string; password: string }) => Promise<void>;
 }
 
+interface FormErrors {
+  token?: string;
+  password?: string;
+  confirm?: string;
+}
+
 export function ActivateAccount({ onBack, onActivate }: ActivateAccountProps) {
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -26,211 +36,173 @@ export function ActivateAccount({ onBack, onActivate }: ActivateAccountProps) {
     if (fromLink) setToken(fromLink);
   }, []);
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
+  const clearFieldError = (field: keyof FormErrors) => {
+    setFormError(null);
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError(null);
+
+    const nextErrors: FormErrors = {};
     const code = extractInviteToken(token);
+
     if (!code) {
-      setError('Indique o código de convite recebido do RH.');
-      return;
+      nextErrors.token = 'Indique o código de convite recebido do RH.';
     }
-    if (password.length < 8) {
-      setError('A palavra-passe deve ter pelo menos 8 caracteres.');
-      return;
-    }
-    if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
-      setError('A palavra-passe deve incluir letras e números.');
-      return;
+    const problem = passwordProblem(password);
+    if (problem) {
+      nextErrors.password = problem;
     }
     if (password !== confirm) {
-      setError('As palavras-passe não coincidem.');
-      return;
+      nextErrors.confirm = 'As palavras-passe não coincidem.';
     }
 
-    setBusy(true);
-    setError(null);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
+    setBusy(true);
     try {
       await onActivate({ token: code, password });
     } catch (submitError) {
-      setError(describeInviteError(submitError));
+      setFormError(describeInviteError(submitError));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-[100dvh] bg-ds-canvas">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[520px] flex-col">
-        <main
-          className="flex-1 overflow-y-auto px-[18px] pb-[calc(64px+env(safe-area-inset-bottom))] pt-[calc(32px+env(safe-area-inset-top))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{
-            paddingBottom:
-              'calc(64px + env(safe-area-inset-bottom) + var(--ds-kb-inset, 0px))',
-          }}
-        >
-          <header className="flex items-center gap-3 pb-4 pt-2">
+    <AuthLayout
+      title="Ative a sua conta"
+      subtitle="Use o código ou o link que recebeu do RH e defina a sua palavra-passe para entrar no portal do colaborador."
+      footer={
+        <div className="mt-6 space-y-2">
+          <p className="text-ds-sm text-ds-muted">
+            Já ativou a conta?{' '}
             <button
               type="button"
               onClick={onBack}
-              aria-label="Voltar ao início de sessão"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ds-surface-muted text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+              className="rounded font-semibold text-ds-brand-ink transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ds-ring"
             >
-              <MdIcon name="fa-arrow-left" className="text-[18px]" />
+              Iniciar sessão
             </button>
-            <div className="min-w-0">
-              <p className="text-[16px] font-semibold leading-tight text-ds-ink">Kima RH</p>
-              <p className="mt-px text-[11px] text-ds-muted">Ativar conta</p>
-            </div>
-          </header>
-
-          <section className="relative overflow-hidden rounded-[24px] bg-ds-brand p-5 text-ds-on-brand">
-            <div className="pointer-events-none absolute -right-[54px] -top-[74px] h-[184px] w-[184px] rounded-full bg-white/[0.08]" />
-            <span className="relative z-[1] block text-[11px] font-semibold uppercase tracking-[0.07em] text-ds-on-brand/80">
-              Convite do RH
-            </span>
-            <h1 className="relative z-[1] mt-2 text-[25px] font-semibold leading-[1.15] tracking-[-0.3px]">
-              Ative a sua conta
-              <br />
-              do portal.
-            </h1>
-            <p className="relative z-[1] mt-2 max-w-[300px] text-[13px] leading-[1.5] text-ds-on-brand/80">
-              Use o código ou o link que recebeu do RH e defina a sua palavra-passe.
-            </p>
-          </section>
-
-          <div className="mx-0.5 mb-4 mt-6">
-            <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ds-ink">
-              Código de convite
-            </h2>
-            <p className="mt-1 text-[13px] leading-snug text-ds-muted">
-              Pode colar o link completo ou apenas o código.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} noValidate>
-            {!supabaseConfigured && (
-              <p className="mb-4 rounded-[12px] bg-ds-warning-soft px-3 py-2 text-[11.5px] leading-relaxed text-ds-warning-ink">
-                Este build não tem o servidor configurado (VITE_SUPABASE_URL e
-                VITE_SUPABASE_PUBLISHABLE_KEY).
-              </p>
-            )}
-
-            <label htmlFor="inviteToken" className="mb-3.5 block">
-              <span className="mx-0.5 mb-[7px] block text-[12px] font-semibold text-ds-body">
-                Código ou link
-              </span>
-              <span className="relative flex min-h-14 items-center rounded-[16px] border border-transparent bg-ds-surface-muted transition-colors focus-within:border-ds-brand focus-within:bg-ds-surface">
-                <MdIcon
-                  name="fa-key"
-                  className="pointer-events-none absolute left-4 text-[18px] text-ds-subtle"
-                />
-                <textarea
-                  id="inviteToken"
-                  value={token}
-                  onChange={(event) => setToken(event.target.value)}
-                  placeholder="kima-rh://invite?token=…"
-                  rows={2}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  className="min-h-14 w-full resize-none rounded-[16px] border-0 bg-transparent py-4 pl-[46px] pr-4 text-[14px] leading-snug text-ds-ink outline-none placeholder:text-ds-faint"
-                />
-              </span>
-            </label>
-
-            <label htmlFor="invitePassword" className="mb-3.5 block">
-              <span className="mx-0.5 mb-[7px] block text-[12px] font-semibold text-ds-body">
-                Palavra-passe
-              </span>
-              <span className="relative flex h-14 items-center rounded-[16px] border border-transparent bg-ds-surface-muted transition-colors focus-within:border-ds-brand focus-within:bg-ds-surface">
-                <MdIcon
-                  name="fa-lock"
-                  className="pointer-events-none absolute left-4 text-[18px] text-ds-subtle"
-                />
-                <input
-                  id="invitePassword"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Mínimo 8 caracteres"
-                  className="h-full w-full rounded-[16px] border-0 bg-transparent pl-[46px] pr-14 text-[15px] text-ds-ink outline-none placeholder:text-ds-faint"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
-                  aria-pressed={showPassword}
-                  className="absolute right-1.5 grid h-11 w-11 place-items-center rounded-full text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
-                >
-                  <MdIcon
-                    name={showPassword ? 'fa-eye-slash' : 'fa-eye'}
-                    className="text-[18px]"
-                  />
-                </button>
-              </span>
-            </label>
-
-            <label htmlFor="inviteConfirm" className="mb-3.5 block">
-              <span className="mx-0.5 mb-[7px] block text-[12px] font-semibold text-ds-body">
-                Confirmar palavra-passe
-              </span>
-              <span className="relative flex h-14 items-center rounded-[16px] border border-transparent bg-ds-surface-muted transition-colors focus-within:border-ds-brand focus-within:bg-ds-surface">
-                <MdIcon
-                  name="fa-lock"
-                  className="pointer-events-none absolute left-4 text-[18px] text-ds-subtle"
-                />
-                <input
-                  id="inviteConfirm"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={confirm}
-                  onChange={(event) => setConfirm(event.target.value)}
-                  placeholder="Repita a palavra-passe"
-                  className="h-full w-full rounded-[16px] border-0 bg-transparent pl-[46px] pr-4 text-[15px] text-ds-ink outline-none placeholder:text-ds-faint"
-                />
-              </span>
-            </label>
-
-            <p className="mx-0.5 mb-[18px] mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ds-muted">
-              <MdIcon name="fa-shield-halved" className="text-[12px] text-ds-subtle" />
-              Use pelo menos 8 caracteres, com letras e números. O RH nunca vê a sua palavra-passe.
-            </p>
-
-            {error && (
-              <p
-                role="alert"
-                className="mb-4 rounded-[12px] bg-ds-danger-soft px-3 py-2 text-[12px] leading-relaxed text-ds-danger-ink"
-              >
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="flex h-[52px] w-full items-center justify-center gap-[9px] rounded-full bg-ds-brand text-[15px] font-semibold text-ds-on-brand transition-[filter,transform] hover:brightness-105 active:scale-[0.995] disabled:pointer-events-none disabled:opacity-85"
-            >
-              {busy ? (
-                <>
-                  <MdIcon name="fa-spinner" className="animate-spin text-[17px]" />
-                  A ativar…
-                </>
-              ) : (
-                <>
-                  Ativar conta
-                  <MdIcon name="fa-circle-check" className="text-[17px]" />
-                </>
-              )}
-            </button>
-          </form>
-
-          <p className="mt-5 px-1.5 text-center text-[11px] leading-relaxed text-ds-subtle">
+          </p>
+          <p className="text-ds-xs text-ds-subtle">
             O convite é válido por 7 dias e só pode ser usado uma vez.
           </p>
-        </main>
-      </div>
-    </div>
+        </div>
+      }
+    >
+      <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+        {!supabaseConfigured && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-ds-sm border border-ds-warning/30 bg-ds-warning-soft px-3 py-2 text-ds-xs text-ds-warning-ink"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Este build não tem o servidor configurado (NEXT_PUBLIC_SUPABASE_URL e
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).
+            </span>
+          </p>
+        )}
+
+        <AuthField
+          id="invite-token"
+          label="Código ou link"
+          icon={KeyRound}
+          autoComplete="off"
+          placeholder="kima-rh://invite?token=…"
+          value={token}
+          onChange={(value) => {
+            setToken(value);
+            clearFieldError('token');
+          }}
+          error={errors.token}
+          hint="Pode colar o link completo ou apenas o código."
+          disabled={busy}
+        />
+
+        <AuthField
+          id="invite-password"
+          label="Palavra-passe"
+          icon={Lock}
+          type="password"
+          autoComplete="new-password"
+          placeholder="••••••••"
+          value={password}
+          onChange={(value) => {
+            setPassword(value);
+            clearFieldError('password');
+            if (errors.confirm) clearFieldError('confirm');
+          }}
+          error={errors.password}
+          hint="Mínimo de 8 caracteres, com letras e números. O RH nunca vê a sua palavra-passe."
+          disabled={busy}
+        />
+
+        <AuthField
+          id="invite-confirm"
+          label="Confirmar palavra-passe"
+          icon={Lock}
+          type="password"
+          autoComplete="new-password"
+          placeholder="••••••••"
+          value={confirm}
+          onChange={(value) => {
+            setConfirm(value);
+            clearFieldError('confirm');
+          }}
+          error={errors.confirm}
+          disabled={busy}
+        />
+
+        {formError && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-ds-sm border border-ds-danger/30 bg-ds-danger-soft px-3 py-2 text-ds-xs text-ds-danger-ink"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{formError}</span>
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={busy}
+          className={cn(
+            'group inline-flex h-11 w-full items-center justify-center gap-2 rounded-ds-sm bg-ds-brand-gradient text-ds-label font-semibold text-white',
+            'transition-[filter] hover:brightness-110 active:brightness-95 focus-visible:ring-2 focus-visible:ring-ds-ring',
+            'disabled:cursor-wait disabled:opacity-70'
+          )}
+        >
+          {busy ? (
+            <>
+              <svg
+                className="h-4 w-4 animate-spin text-white"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                />
+              </svg>
+              A ativar...
+            </>
+          ) : (
+            <>
+              Ativar conta
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </>
+          )}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

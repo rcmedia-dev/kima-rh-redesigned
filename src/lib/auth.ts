@@ -334,22 +334,39 @@ function clearLocalSession() {
 }
 
 /**
+ * Tenant fictício derivado do e-mail (fallback histórico em `tenantIdForEmail`).
+ * Em modo remoto esse tenant nunca tem membership: aceitá-lo de uma sessão
+ * guardada faz todas as sincronizações falharem na RLS em silêncio.
+ */
+export const isHashTenantId = (tenantId: string): boolean =>
+  /^empresa-[0-9a-f]{16}$/.test(tenantId.trim());
+
+/**
  * Restaura a sessão ativa: consulta o Supabase quando configurado,
  * ou lê a sessão guardada localmente.
  *
  * Em modo remoto, uma falha de rede/renovação não limpa a sessão: se o
- * Supabase não confirmar nada, cai para a sessão guardada localmente.
+ * Supabase não confirmar nada, cai para a sessão guardada localmente —
+ * EXCEPTO se essa sessão tiver um tenant fictício (hash do e-mail), caso em
+ * que é descartada e a app volta ao login para resolver o tenant real a
+ * partir da membership. A sessão local é re-gravada com o tenant resolvido
+ * sempre que o Supabase confirma o utilizador.
  */
 export async function restoreSession(): Promise<AuthSession | null> {
   if (remoteEnabled) {
     try {
       const { getSessionUser } = await supabaseAuth();
       const user = await getSessionUser();
-      if (user) return await sessionFromSupabaseUser(user);
+      if (user) {
+        const session = await sessionFromSupabaseUser(user);
+        saveLocalSession(session);
+        return session;
+      }
     } catch {
       // Sem confirmação do Supabase: usar a sessão guardada, se existir.
       const local = getLocalSession();
-      if (local) return local;
+      if (local && !isHashTenantId(local.tenantId)) return local;
+      if (local) return null;
       throw new Error('Não foi possível confirmar a sessão. Verifique a ligação e tente outra vez.');
     }
     // Sem utilizador confirmado nem guardado: não há sessão.

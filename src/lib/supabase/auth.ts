@@ -28,6 +28,19 @@ const toUser = (u: { id: string; email?: string; user_metadata?: Record<string, 
 export async function getSessionUser(): Promise<SupabaseUser | null> {
   if (!SUPABASE_CONFIGURED) return null;
   const supabase = requireSupabase();
+
+  // Último recurso antes de devolver o utilizador guardado (token possivelmente
+  // expirado): uma tentativa explícita de renovar a sessão. Sem isto, uma aba
+  // com o refresh token já rodado noutra aba resolvia o tenant a partir de um
+  // access token morto e caía para a sessão local antiga.
+  const tryRefresh = async (): Promise<SupabaseUser | null> => {
+    try {
+      const { data } = await supabase.auth.refreshSession();
+      return data.session?.user ? toUser(data.session.user) : null;
+    } catch {
+      return null;
+    }
+  };
   // getSession devolve a sessão guardada, mesmo sem rede. Só um erro com
   // sessão presente indica falha de rede/renovação: tentamos de novo antes
   // de declarar "sem sessão", para um refresh nunca deslogar por engano.
@@ -39,13 +52,15 @@ export async function getSessionUser(): Promise<SupabaseUser | null> {
           await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
           continue;
         }
-        // Falha persistente: não apagar a sessão guardada.
-        return storedSessionUser();
+        // Falha persistente: tentar renovar antes de usar o guardado.
+        return (await tryRefresh()) ?? storedSessionUser();
       }
       if (data.session?.user) return toUser(data.session.user);
       // Sem sessão em memória: pode estar só guardada (refresh/renovação).
       const stored = storedSessionUser();
       if (!stored) return null;
+      const refreshed = await tryRefresh();
+      if (refreshed) return refreshed;
       // Confirma no servidor; em falha de rede mantém o utilizador guardado.
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError) return stored;
@@ -55,10 +70,10 @@ export async function getSessionUser(): Promise<SupabaseUser | null> {
         await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
         continue;
       }
-      return storedSessionUser();
+      return (await tryRefresh()) ?? storedSessionUser();
     }
   }
-  return storedSessionUser();
+  return (await tryRefresh()) ?? storedSessionUser();
 }
 
 /** Utilizador guardado no localStorage pelo Supabase (último recurso). */

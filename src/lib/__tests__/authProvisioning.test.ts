@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../supabase/provisioning', () => mocks);
 
-import { resolveSupabaseAccess } from '../auth';
+import { isHashTenantId, resolveSupabaseAccess } from '../auth';
 
 const owner = {
   id: 'user-1',
@@ -69,5 +69,14 @@ describe('resolveSupabaseAccess', () => {
 
     expect(result.tenantId).toMatch(/^empresa-/);
     expect(mocks.provisionCompany).not.toHaveBeenCalled();
+  });
+});
+
+describe('isHashTenantId', () => {
+  it('reconhece o tenant fictício derivado do e-mail', () => {
+    expect(isHashTenantId('empresa-811c9dc501000193')).toBe(true);
+    expect(isHashTenantId('tenant-17ea90b8-07d5-4be2-9b56-aeadf81ffc0a')).toBe(false);
+    expect(isHashTenantId('demo')).toBe(false);
+    expect(isHashTenantId('')).toBe(false);
   });
 });

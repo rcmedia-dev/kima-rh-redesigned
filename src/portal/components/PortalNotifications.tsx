@@ -67,7 +67,7 @@ export function PortalNotifications({
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-[18px] border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
+        <p className="rounded-ds-lg border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
           Sem notificações de momento. Pedidos aprovados, comunicados, eventos e lembretes de
           ponto aparecem aqui.
         </p>
@@ -89,10 +89,10 @@ export function PortalNotifications({
                     onOpen(notification);
                   }
                 }}
-                className="flex cursor-pointer gap-3 rounded-[18px] border border-ds-line bg-ds-surface p-3.5 transition-colors active:bg-ds-surface-muted"
+                className="flex cursor-pointer gap-3 rounded-ds-lg border border-ds-line bg-ds-surface p-3.5 transition-colors active:bg-ds-surface-muted"
               >
                 <span
-                  className={`grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[13px] ${meta.className}`}
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm ${meta.className}`}
                 >
                   <MdIcon name={meta.icon} className="text-[17px]" />
                 </span>

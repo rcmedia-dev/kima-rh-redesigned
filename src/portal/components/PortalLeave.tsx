@@ -53,7 +53,7 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
         description="Consulte o seu saldo e faça os pedidos de ausência."
       />
 
-      <div className="rounded-[20px] border border-ds-line bg-ds-surface p-4">
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-4">
         <div className="flex items-start justify-between gap-2.5">
           <div>
             <span className="text-[10.5px] font-bold uppercase tracking-[0.03em] text-ds-muted">
@@ -71,7 +71,7 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
 
         <div className="mt-[15px] h-2 overflow-hidden rounded-full bg-ds-line-soft">
           <span
-            className="block h-full rounded-full bg-ds-brand"
+            className="block h-full rounded-full bg-ds-brand-gradient"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -81,15 +81,15 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
         </div>
       </div>
 
-      <div className="mb-3 mt-4 flex gap-1 rounded-full bg-ds-surface-muted p-1">
+      <div className="mb-3 mt-4 flex gap-0.5 rounded-ds-sm border border-ds-line-strong bg-ds-surface-muted p-[3px]">
         {FILTERS.map((item) => (
           <button
             key={item.value}
             type="button"
             onClick={() => setFilter(item.value)}
             className={cn(
-              'h-[38px] flex-1 rounded-full border border-transparent text-[12px] font-semibold text-ds-muted transition-colors',
-              filter === item.value && 'bg-ds-brand text-white'
+              'h-[32px] flex-1 rounded-[7px] border border-transparent text-ds-sm font-semibold text-ds-muted transition-colors',
+              filter === item.value && 'border-ds-brand-tint bg-ds-surface text-ds-brand-ink'
             )}
           >
             {item.label}
@@ -98,7 +98,7 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-[20px] border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
+        <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
           Sem pedidos neste filtro.
         </p>
       ) : (
@@ -108,10 +108,10 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
             return (
               <div
                 key={request.id}
-                className="rounded-[20px] border border-ds-line bg-ds-surface p-4"
+                className="rounded-ds-lg border border-ds-line bg-ds-surface p-4"
               >
                 <div className="flex items-start gap-3">
-                  <IconTile tone={meta.tone} className="h-[38px] w-[38px] rounded-[13px]">
+                  <IconTile tone={meta.tone}>
                     <MdIcon name={meta.icon} className="text-[18px]" />
                   </IconTile>
                   <div className="min-w-0 flex-1">

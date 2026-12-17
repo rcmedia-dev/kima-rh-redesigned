@@ -31,13 +31,13 @@ export type PortalBadgeTone =
   | 'live';
 
 const BADGE_TONES: Record<PortalBadgeTone, string> = {
-  neutral: 'bg-ds-surface-muted text-ds-muted',
-  brand: 'bg-ds-brand-soft text-ds-brand-ink',
-  success: 'bg-ds-success-soft text-ds-success-ink',
-  warning: 'bg-ds-warning-soft text-ds-warning-ink',
-  danger: 'bg-ds-danger-soft text-ds-danger-ink',
-  info: 'bg-ds-info-soft text-ds-info-ink',
-  live: 'border-white/30 bg-white/20 text-white',
+  neutral: 'border border-ds-line bg-ds-surface-muted text-ds-muted',
+  brand: 'border border-ds-brand-tint bg-ds-brand-soft text-ds-brand-ink',
+  success: 'border border-transparent bg-ds-success-soft text-ds-success-ink',
+  warning: 'border border-transparent bg-ds-warning-soft text-ds-warning-ink',
+  danger: 'border border-transparent bg-ds-danger-soft text-ds-danger-ink',
+  info: 'border border-transparent bg-ds-info-soft text-ds-info-ink',
+  live: 'border border-white/30 bg-white/20 text-white',
 };
 
 interface PortalBadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -61,7 +61,7 @@ export function PortalBadge({
       )}
       {...props}
     >
-      {dot && <span className="h-[5px] w-[5px] rounded-full bg-current" />}
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
   );
@@ -71,15 +71,15 @@ type PortalButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type PortalButtonSize = 'sm' | 'md' | 'lg';
 
 const BUTTON_VARIANTS: Record<PortalButtonVariant, string> = {
-  primary: 'bg-ds-brand text-white hover:brightness-105',
+  primary: 'bg-ds-brand-gradient text-white hover:brightness-110',
   secondary:
-    'border border-ds-line-strong bg-ds-surface text-ds-body hover:border-ds-line-strong hover:bg-ds-surface-muted',
-  ghost: 'bg-ds-brand-soft text-ds-brand-ink hover:brightness-[0.98]',
+    'border border-ds-line-strong bg-ds-surface text-ds-body hover:border-ds-brand/40 hover:bg-ds-brand-soft hover:text-ds-brand-ink',
+  ghost: 'text-ds-brand-ink hover:bg-ds-brand-soft',
   danger: 'bg-ds-danger-soft text-ds-danger-ink',
 };
 
 const BUTTON_SIZES: Record<PortalButtonSize, string> = {
-  sm: 'h-9 px-4 text-[13px]',
+  sm: 'h-10 px-4 text-[13px]',
   md: 'h-11 px-5 text-[14px]',
   lg: 'h-12 px-5 text-[14px]',
 };
@@ -102,7 +102,7 @@ export function PortalButton({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent font-semibold transition-[filter,background-color,border-color] disabled:pointer-events-none disabled:opacity-55',
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-ds border border-transparent font-semibold transition-[filter,background-color,border-color] focus-visible:ring-2 focus-visible:ring-ds-ring disabled:pointer-events-none disabled:opacity-55',
         BUTTON_SIZES[size],
         BUTTON_VARIANTS[variant],
         block && 'w-full',
@@ -132,7 +132,7 @@ export function IconTile({ tone = 'brand', className, children, ...props }: Icon
   return (
     <span
       className={cn(
-        'grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[13px]',
+        'grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm',
         ICON_TONES[tone],
         className
       )}
@@ -152,7 +152,7 @@ interface SectionHeadProps {
 export function SectionHead({ title, hint, action }: SectionHeadProps) {
   return (
     <div className="mx-0.5 mb-3 mt-6 flex items-center justify-between gap-2.5">
-      <h2 className="text-[16px] font-semibold text-ds-ink">{title}</h2>
+      <h2 className="text-ds-heading text-ds-ink">{title}</h2>
       {action ?? (hint ? <span className="text-[11.5px] text-ds-muted">{hint}</span> : null)}
     </div>
   );
@@ -166,8 +166,8 @@ interface PageHeadProps {
 export function PageHead({ title, description }: PageHeadProps) {
   return (
     <div className="mb-4 mt-2">
-      <h1 className="text-[24px] font-semibold tracking-[-0.3px] text-ds-ink">{title}</h1>
-      <p className="mt-1 text-[13px] leading-normal text-ds-muted">{description}</p>
+      <h1 className="text-ds-display text-ds-ink">{title}</h1>
+      <p className="mt-1 text-ds-body text-ds-muted">{description}</p>
     </div>
   );
 }
@@ -180,7 +180,7 @@ interface PortalSwitchProps {
 
 export function PortalSwitch({ checked, onChange, label }: PortalSwitchProps) {
   return (
-    <label className="relative h-[26px] w-11 shrink-0 cursor-pointer">
+    <label className="relative h-[22px] w-[38px] shrink-0 cursor-pointer">
       <input
         type="checkbox"
         checked={checked}
@@ -188,8 +188,8 @@ export function PortalSwitch({ checked, onChange, label }: PortalSwitchProps) {
         aria-label={label}
         className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
       />
-      <span className="block h-[26px] w-11 rounded-full bg-ds-line-strong transition-colors peer-checked:bg-ds-brand peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ds-brand" />
-      <span className="pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-[18px]" />
+      <span className="block h-[22px] w-[38px] rounded-full bg-ds-line-strong transition-colors peer-checked:bg-ds-brand peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ds-brand" />
+      <span className="pointer-events-none absolute left-[3px] top-[3px] h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-4" />
     </label>
   );
 }
@@ -212,14 +212,14 @@ export function PortalSheet({ open, onClose, labelledBy, children }: PortalSheet
         if (event.target === event.currentTarget) onClose();
       }}
       className={cn(
-        'absolute inset-0 z-[70] flex items-end bg-[#322f37]/40 transition-opacity duration-200',
+        'absolute inset-0 z-[70] flex items-end bg-[rgba(15,23,42,0.45)] transition-opacity duration-200',
         open ? 'opacity-100' : 'pointer-events-none opacity-0'
       )}
       style={{ bottom: 'var(--ds-kb-inset, 0px)' }}
     >
       <div
         className={cn(
-          'max-h-[90%] w-full overflow-y-auto overscroll-contain rounded-t-[28px] bg-ds-surface px-5 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2.5 transition-transform duration-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          'max-h-[90%] w-full overflow-y-auto overscroll-contain rounded-t-ds-xl bg-ds-surface px-5 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2.5 transition-transform duration-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
           open ? 'translate-y-0' : 'translate-y-full'
         )}
       >
@@ -248,7 +248,7 @@ const EVENT_TONES: Record<CalendarEvent['type'], PortalBadgeTone> = {
 
 export function EventRow({ event, showDate = false }: { event: CalendarEvent; showDate?: boolean }) {
   return (
-    <div className="flex items-start gap-3 rounded-[18px] border border-ds-line bg-ds-surface p-3.5">
+    <div className="flex items-start gap-3 rounded-ds-lg border border-ds-line bg-ds-surface p-3.5">
       <div className="w-[42px] shrink-0 pt-px text-[13px] font-bold tabular-nums text-ds-ink">
         {event.startTime}
         <small className="mt-0.5 block text-[10px] font-medium text-ds-subtle">

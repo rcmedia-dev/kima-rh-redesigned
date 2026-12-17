@@ -98,13 +98,13 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
       />
 
       {scanError && (
-        <div className="mb-3 flex items-start gap-2 rounded-[16px] border border-ds-danger-soft bg-ds-danger-soft px-3.5 py-3 text-[11.5px] leading-relaxed text-ds-danger-ink">
+        <div className="mb-3 flex items-start gap-2 rounded-ds border border-ds-danger-soft bg-ds-danger-soft px-3.5 py-3 text-[11.5px] leading-relaxed text-ds-danger-ink">
           <MdIcon name="fa-triangle-exclamation" className="mt-0.5 text-[14px]" />
           <span>{scanError}</span>
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-[28px] border border-ds-line bg-ds-surface px-[18px] py-[22px] text-center">
+      <div className="relative overflow-hidden rounded-ds-lg border border-ds-line bg-ds-surface px-[18px] py-[22px] text-center">
         <PortalBadge tone={hasEntry ? 'success' : 'neutral'} dot>
           {statusLabel}
         </PortalBadge>
@@ -129,7 +129,7 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
               hasExit
                 ? 'bg-ds-success'
                 : isQr
-                  ? 'bg-ds-brand hover:scale-[1.02]'
+                  ? 'bg-ds-brand-gradient hover:scale-[1.02]'
                   : 'bg-ds-line-strong'
             )}
           >
@@ -186,7 +186,7 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
       )}
 
       <SectionHead title="Hoje" hint={formatWeekdayShortDate(data.today)} />
-      <div className="rounded-[20px] border border-ds-line bg-ds-surface px-4 py-2">
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-2">
         {steps.map((step, index) => {
           const isCurrent = index === currentStep;
           return (
@@ -223,7 +223,7 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
       </div>
 
       <SectionHead title="Resumo da semana" hint="40h previstas" />
-      <div className="rounded-[20px] border border-ds-line bg-ds-surface px-3.5 pb-3 pt-4">
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-3.5 pb-3 pt-4">
         <div className="flex items-end justify-between gap-2.5">
           {week.map((day) => {
             const height = day.minutes > 0 ? Math.min(100, Math.round((day.minutes / 480) * 100)) : 8;
@@ -233,7 +233,7 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
                   <span
                     className={cn(
                       'min-h-2 w-full max-w-[26px] rounded-b-[4px] rounded-t-[7px]',
-                      day.today ? 'bg-ds-brand' : 'bg-ds-brand-tint'
+                      day.today ? 'bg-ds-brand-gradient' : 'bg-ds-brand-tint'
                     )}
                     style={{ height: `${height}%` }}
                   />
@@ -258,11 +258,11 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
 
       <SectionHead title="Histórico" hint="Últimos dias" />
       {history.length === 0 ? (
-        <p className="rounded-[20px] border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
+        <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
           Ainda não existem registos de ponto.
         </p>
       ) : (
-        <div className="rounded-[20px] border border-ds-line bg-ds-surface px-4 py-2">
+        <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-2">
           {history.map((item) => {
             const tone =
               item.status === 'Presente'

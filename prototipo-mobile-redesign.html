@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kima RH — Redesign Mobile (protótipo para aprovação)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── Tokens do desktop (tailwind.config.js + index.css) aplicados ao mobile ── */
+:root{
+  --canvas:#f4f5f9; --surface:#fff; --surface-muted:#fbfcfe; --rail:#1e293b;
+  --line:#e6e8ef; --line-soft:#f2f4f9; --line-strong:#d7dce6;
+  --ink:#0f172a; --body:#334155; --muted:#64748b; --subtle:#94a3b8; --faint:#a3aec0;
+  --brand:#7c3aed; --brand-strong:#6d28d9; --brand-ink:#5b21b6; --brand-soft:#f5f3ff; --brand-tint:#ede9fe; --indigo:#6366f1;
+  --grad:linear-gradient(135deg,#7c3aed,#6366f1);
+  --success:#10b981; --success-ink:#047857; --success-soft:#ecfdf5;
+  --info:#3b82f6; --info-ink:#1d4ed8; --info-soft:#eff6ff;
+  --warning:#f59e0b; --warning-ink:#b45309; --warning-soft:#fffbeb;
+  --danger:#f43f5e; --danger-ink:#be123c; --danger-soft:#fff1f2;
+  --ring:rgba(124,58,237,.14);
+  --r-sm:9px;   /* botões, icon-tiles, segmented interno */
+  --r:12px;     /* cards internos, inputs, botões mobile (porte touch) */
+  --r-lg:16px;  /* cards principais, sheets de detalhe */
+  --r-xl:20px;  /* bottom sheets */
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--canvas);color:var(--body);font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:13.5px;line-height:1.55;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
+h1,h2,h3,h4,p{margin:0}
+.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.s{width:16px;height:16px}.ic.xs{width:14px;height:14px}
+.num{font-variant-numeric:tabular-nums}
+
+/* ── Palco de apresentação ─────────────────────────────────── */
+.stage{max-width:1180px;margin:0 auto;padding:28px 20px 48px;display:grid;grid-template-columns:320px 1fr;gap:36px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:1fr;justify-items:center}}
+.side h1{font-size:25px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+.side .sub{margin-top:6px;font-size:13.5px;color:var(--muted)}
+.side .brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.logo{width:36px;height:36px;border-radius:var(--r-sm);background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px}
+.side .brand b{display:block;color:var(--ink);font-size:15px;line-height:1.2}
+.side .brand span{display:block;font-size:11.5px;color:var(--muted)}
+.panel-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;margin-top:16px}
+.panel-card h3{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.panel-card p,.panel-card li{font-size:12.5px;color:var(--muted)}
+.panel-card ul{margin:0;padding-left:17px}
+.panel-card li{margin:3px 0}
+.panel-card li b{color:var(--body)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--brand-tint);background:var(--brand-soft);color:var(--brand-ink);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600}
+.scr-nav{display:grid;gap:4px;margin-top:4px}
+.scr-nav button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:9px 11px;border-radius:var(--r-sm);font-size:13px;color:var(--body);transition:background .15s}
+.scr-nav button:hover{background:var(--brand-soft);color:var(--brand-ink)}
+.scr-nav button.on{background:var(--grad);color:#fff;font-weight:600}
+.scr-nav .ic{width:17px;height:17px}
+.try{background:var(--brand-soft);border:1px solid var(--brand-tint);border-radius:var(--r-lg);padding:14px 16px;margin-top:16px;font-size:12.5px;color:var(--brand-ink)}
+.try b{display:block;margin-bottom:4px}
+
+/* ── Moldura do telemóvel ──────────────────────────────────── */
+.phone-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.phone{position:relative;width:min(400px,100%);height:min(844px,94vh);background:var(--canvas);border-radius:44px;border:1px solid var(--line-strong);box-shadow:0 24px 60px -24px rgba(15,23,42,.35),0 0 0 10px #0f172a;overflow:hidden;display:flex;flex-direction:column}
+.phone[data-theme="dark"]{--canvas:#0b1120;--surface:#0f172a;--surface-muted:#111c30;--line:#243044;--line-soft:#1b2638;--line-strong:#334155;--ink:#f8fafc;--body:#cbd5e1;--muted:#94a3b8;--subtle:#64748b;--faint:#475569;--brand:#8b5cf6;--brand-ink:#c4b5fd;--brand-soft:#1e1b4b;--brand-tint:#2e1065;--success-ink:#6ee7b7;--success-soft:#052e22;--info-ink:#93c5fd;--info-soft:#0c2340;--warning-ink:#fcd34d;--warning-soft:#2c1f06;--danger-ink:#fda4af;--danger-soft:#3b0d18;--indigo:#818cf8}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:24px;border-radius:999px;background:#0f172a;z-index:60}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:12px 26px 4px;font-size:12px;font-weight:700;color:var(--ink);flex:none}
+.statusbar .sic{display:flex;gap:5px;align-items:center}
+.apphead{display:flex;align-items:center;gap:10px;padding:10px 16px 12px;border-bottom:1px solid var(--line);background:var(--surface);flex:none}
+.apphead .logo{width:34px;height:34px;font-size:11px}
+.apphead b{display:block;color:var(--ink);font-size:13.5px;line-height:1.2}
+.apphead span{display:block;font-size:11.5px;color:var(--muted)}
+.iconbtn{position:relative;width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--body);transition:background .15s,color .15s;flex:none}
+.iconbtn:hover{background:var(--brand-soft);color:var(--brand-ink)}
+.iconbtn .bdg{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.avatar{width:36px;height:36px;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
+.avatar:active{transform:scale(.96)}
+
+/* ── Ecrãs ─────────────────────────────────────────────────── */
+.screens{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;padding:18px 16px 20px;opacity:0;transform:translateX(14px);pointer-events:none;transition:opacity .22s,transform .22s;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen.active{opacity:1;transform:none;pointer-events:auto}
+.micro{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--subtle)}
+.greet{font-size:25px;line-height:1.15;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin-top:2px}
+.greet-sub{font-size:13.5px;color:var(--muted);margin-top:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;margin-bottom:14px}
+.card-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-t{font-size:16px;font-weight:700;color:var(--ink)}
+.card-d{font-size:11.5px;color:var(--muted);margin-top:1px}
+.ghost{color:var(--brand-ink);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border-radius:var(--r-sm);white-space:nowrap}
+.ghost:hover{background:var(--brand-soft)}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;border:1px solid var(--line);background:var(--surface-muted);color:var(--muted);padding:2px 10px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge .dot{width:6px;height:6px;border-radius:999px;background:currentColor}
+.badge.success{border-color:transparent;background:var(--success-soft);color:var(--success-ink)}
+.badge.warning{border-color:transparent;background:var(--warning-soft);color:var(--warning-ink)}
+.badge.danger{border-color:transparent;background:var(--danger-soft);color:var(--danger-ink)}
+.badge.info{border-color:transparent;background:var(--info-soft);color:var(--info-ink)}
+.badge.brand{border-color:var(--brand-tint);background:var(--brand-soft);color:var(--brand-ink)}
+.badge.onbrand{background:rgba(255,255,255,.16);border-color:transparent;color:#fff}
+
+/* hero ponto (gradiente desktop) */
+.hero{background:var(--grad);border-radius:var(--r-lg);color:#fff;padding:18px;margin-bottom:14px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;width:190px;height:190px;border-radius:999px;background:rgba(255,255,255,.08);right:-60px;top:-80px}
+.hero .micro{color:rgba(255,255,255,.82)}
+.hero .big{font-size:25px;font-weight:700;margin-top:2px}
+.hero .sub{font-size:12.5px;color:rgba(255,255,255,.82)}
+.pbar{height:8px;border-radius:999px;background:rgba(255,255,255,.22);margin:14px 0 12px;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:999px;background:#fff;transition:width .6s}
+.hrows{display:grid;gap:7px;position:relative;z-index:1}
+.hrow{display:flex;align-items:center;justify-content:space-between;font-size:12.5px}
+.hrow .l{display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r);font-size:13px;font-weight:600;transition:filter .15s,background .15s;height:44px;padding:0 18px}
+.btn.primary{background:var(--grad);color:#fff;width:100%}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.light{background:#fff;color:var(--brand-ink);width:100%;position:relative;z-index:1}
+.btn.light:hover{filter:brightness(.97)}
+.btn.outline{border:1px solid var(--line-strong);background:var(--surface);color:var(--body);width:100%}
+.btn.outline:hover{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-ink)}
+.btn.danger-ghost{color:var(--danger-ink);width:100%}
+.btn.danger-ghost:hover{background:var(--danger-soft)}
+
+/* stats (padrão DsStatCard) */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px}
+.stat .top{display:flex;align-items:flex-start;justify-content:space-between}
+.tile{width:32px;height:32px;border-radius:var(--r-sm);display:grid;place-items:center}
+.tile.brand{background:var(--brand-soft);color:var(--brand)}
+.tile.success{background:var(--success-soft);color:var(--success)}
+.tile.warning{background:var(--warning-soft);color:var(--warning)}
+.tile.info{background:var(--info-soft);color:var(--info)}
+.tile .ic{width:16px;height:16px}
+.stat .lb{font-size:12.5px;font-weight:500;color:var(--muted);margin-top:10px}
+.stat .vl{font-size:22px;line-height:1.25;font-weight:700;color:var(--ink);margin-top:1px}
+.stat .ht{font-size:11.5px;color:var(--subtle)}
+
+/* linhas / listas */
+.row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line-soft)}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row .t{font-size:13.5px;font-weight:600;color:var(--ink)}
+.row .d{font-size:11.5px;color:var(--muted)}
+.tap{cursor:pointer;border-radius:var(--r-sm)}
+.tap:active{background:var(--brand-soft)}
+
+/* ações rápidas */
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 4px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font-size:11px;font-weight:600;color:var(--body)}
+.quick button:active{background:var(--brand-soft)}
+.quick .tile{width:36px;height:36px;border-radius:var(--r-sm)}
+
+/* tab bar (estilo desktop: pill ativa brand-soft) */
+.tabbar{flex:none;display:flex;gap:2px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;border-radius:var(--r);font-size:10.5px;font-weight:600;color:var(--subtle);transition:background .15s,color .15s}
+.tabbar button .ic{width:21px;height:21px}
+.tabbar button.on{background:var(--brand-soft);color:var(--brand-ink)}
+.tabbar button:active{transform:scale(.96)}
+
+/* ponto */
+.clock{text-align:center;padding:8px 0 4px}
+.clock .time{font-size:44px;font-weight:700;letter-spacing:-.02em;color:var(--ink);line-height:1.1}
+.clock .d{font-size:12.5px;color:var(--muted)}
+.bigbtnwrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 0 6px}
+.bigbtn{width:132px;height:132px;border-radius:999px;background:var(--grad);color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px -12px rgba(124,58,237,.55);transition:transform .12s}
+.bigbtn:active{transform:scale(.96)}
+.bigbtn .ic{width:46px;height:46px;stroke-width:1.6}
+.bigbtn.done{background:var(--success)}
+.bigbtn-l{font-size:13px;font-weight:600;color:var(--ink)}
+.bigbtn-s{font-size:11.5px;color:var(--muted);margin-top:-6px}
+.steps{display:grid;gap:0}
+.step{display:flex;gap:12px;padding:10px 2px;align-items:flex-start}
+.step .sd{width:30px;height:30px;border-radius:999px;border:1.5px solid var(--line-strong);display:grid;place-items:center;color:var(--subtle);flex:none;background:var(--surface)}
+.step.done .sd{background:var(--success-soft);border-color:transparent;color:var(--success-ink)}
+.step.now .sd{border-color:var(--brand);color:var(--brand-ink);background:var(--brand-soft)}
+.step .t{font-size:13.5px;font-weight:600;color:var(--ink)}
+.step .d{font-size:11.5px;color:var(--muted)}
+.step .bdg{margin-left:auto}
+.chart{display:flex;align-items:flex-end;gap:10px;height:118px;padding:8px 4px 0}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.chart .bar{width:100%;max-width:34px;border-radius:7px 7px 4px 4px;background:var(--line-strong)}
+.chart .col.today .bar{background:var(--grad)}
+.chart .lb{font-size:11px;color:var(--subtle);font-weight:600}
+.chart .col.today .lb{color:var(--brand-ink)}
+
+/* segmented (DsSegmented) */
+.seg{display:flex;gap:2px;padding:3px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface-muted);margin-bottom:14px}
+.seg button{flex:1;height:32px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--brand-ink);border:1px solid var(--brand-tint);box-shadow:none;color:var(--brand-ink)}
+.progress{height:8px;border-radius:999px;background:var(--line-soft);overflow:hidden;margin:12px 0 8px}
+.progress i{display:block;height:100%;background:var(--grad);border-radius:999px}
+
+/* escalas */
+.shift-hero{background:var(--surface);border:1px solid var(--brand-tint);border-radius:var(--r-lg);padding:16px;margin-bottom:14px}
+.shift-hero .hrs{font-size:25px;font-weight:700;color:var(--ink);margin:4px 0}
+.kvrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+
+/* recibos */
+.liq{font-size:28px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--muted)}
+.kv .v{font-weight:600;color:var(--ink);text-align:right}
+.kv .v.neg{color:var(--danger-ink)}
+.kv.total{border-top:1px solid var(--line);margin-top:4px;padding-top:12px}
+.kv.total .k,.kv.total .v{font-size:14px;font-weight:700;color:var(--ink)}
+
+/* perfil */
+.phead{background:var(--grad);border-radius:var(--r-lg);color:#fff;padding:20px 16px;text-align:center;margin-bottom:14px;position:relative;overflow:hidden}
+.phead::after{content:"";position:absolute;width:170px;height:170px;border-radius:999px;background:rgba(255,255,255,.08);left:-50px;top:-70px}
+.phead .avatar{width:76px;height:76px;font-size:24px;margin:0 auto;background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.35);position:relative;z-index:1}
+.phead h2{font-size:18px;font-weight:700;margin-top:10px;position:relative;z-index:1}
+.phead p{font-size:12.5px;color:rgba(255,255,255,.82);position:relative;z-index:1}
+.phead .kvrow{justify-content:center;position:relative;z-index:1}
+.switch{width:38px;height:22px;border-radius:999px;background:var(--line-strong);position:relative;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:999px;background:#fff;transition:transform .2s}
+.switch.on{background:var(--brand)}
+.switch.on::after{transform:translateX(16px)}
+
+/* overlays / sheets */
+.overlay{position:absolute;inset:0;z-index:40;display:none}
+.overlay.open{display:block}
+.scr{position:absolute;inset:0;background:var(--canvas);display:flex;flex-direction:column;animation:slidein .25s ease}
+@keyframes slidein{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
+.scr-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface);flex:none}
+.scr-h .t{font-size:15px;font-weight:700;color:var(--ink);flex:1}
+.scr-b{flex:1;overflow-y:auto;padding:16px;scrollbar-width:none}
+.scr-b::-webkit-scrollbar{display:none}
+.backdrop{position:absolute;inset:0;background:rgba(15,23,42,.45);opacity:0;transition:opacity .25s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;background:var(--surface);border-radius:var(--r-xl) var(--r-xl) 0 0;border-top:1px solid var(--line);transform:translateY(105%);transition:transform .28s cubic-bezier(.32,.72,.24,1);display:flex;flex-direction:column}
+.overlay.open .backdrop{opacity:1}
+.overlay.open .sheet{transform:none}
+.handle{width:40px;height:4px;border-radius:999px;background:var(--line-strong);margin:10px auto 2px;flex:none}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:10px 18px 4px;flex:none}
+.sheet-h .t{font-size:16px;font-weight:700;color:var(--ink)}
+.sheet-b{overflow-y:auto;padding:10px 18px calc(18px + env(safe-area-inset-bottom));scrollbar-width:none}
+.sheet-b::-webkit-scrollbar{display:none}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--body);margin-bottom:6px}
+.inp{width:100%;min-height:40px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:8px 12px;outline:none}
+.inp:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--ring)}
+textarea.inp{min-height:76px;resize:none}
+.frow2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.typechips{display:flex;flex-wrap:wrap;gap:8px}
+.typechips button{border:1px solid var(--line-strong);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface)}
+.typechips button.on{background:var(--brand-soft);border-color:var(--brand-tint);color:var(--brand-ink)}
+.ferr{display:none;margin-bottom:12px;border:1px solid rgba(244,63,94,.3);background:var(--danger-soft);color:var(--danger-ink);border-radius:var(--r-sm);padding:9px 12px;font-size:11.5px}
+.ferr.show{display:block}
+.unread{width:8px;height:8px;border-radius:999px;background:var(--brand);flex:none}
+.paper{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 18px}
+.paper p{font-size:13.5px;line-height:1.65;color:var(--body);margin-bottom:12px}
+.paper h3{font-size:16px;font-weight:700;color:var(--ink);margin:16px 0 6px}
+.qrwrap{position:absolute;inset:0;background:#0f172a;color:#fff;display:flex;flex-direction:column;align-items:center;padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+.viewfinder{position:relative;width:230px;height:230px;margin:auto}
+.viewfinder .c{position:absolute;width:44px;height:44px;border:3px solid #a78bfa}
+.c.tl{top:0;left:0;border-right:0;border-bottom:0;border-radius:10px 0 0 0}
+.c.tr{top:0;right:0;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+.c.bl{bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 10px}
+.c.br{bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 10px 0}
+.scanline{position:absolute;left:14px;right:14px;height:2px;background:#a78bfa;box-shadow:0 0 12px #a78bfa;animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{from{top:18px}to{top:208px}}
+.qrdone{display:none;text-align:center;margin:auto}
+.qrdone .ok{width:72px;height:72px;border-radius:999px;background:var(--success-soft);color:var(--success-ink);display:grid;place-items:center;margin:0 auto 14px}
+.qrdone .ok .ic{width:32px;height:32px}
+.toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,16px);background:#0f172a;color:#fff;border-radius:999px;padding:10px 16px;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:80;max-width:88%;text-align:center;box-shadow:0 12px 28px -10px rgba(15,23,42,.5)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.empty{text-align:center;padding:28px 12px;color:var(--muted);font-size:12.5px}
+.loggedout{position:absolute;inset:0;background:var(--canvas);z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.loggedout.open{display:flex}
+.hint{font-size:12.5px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+
+<!-- Ícones (traço, estilo lucide usado no desktop) -->
+<svg width="0" height="0" style="display:none">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-calcheck" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 18h5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v2M10 2v2M14 2v2"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="i-act" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-palmtree" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/></symbol>
+</svg>
+
+<div class="stage">
+  <!-- Painel lateral de apresentação -->
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">RH</div>
+      <div><b>Kima RH</b><span>Portal do colaborador · Mobile</span></div>
+    </div>
+    <h1>Redesign mobile com o estilo do desktop</h1>
+    <p class="sub">Protótipo navegável para aprovação. O telemóvel é interativo: usa os separadores, regista o ponto, abre o pedido de férias, o detalhe do recibo e liga o tema escuro no perfil.</p>
+
+    <div class="panel-card">
+      <h3>Tokens do desktop aplicados</h3>
+      <p>Mesma paleta e escala da app de gestão, com portes adaptados ao toque:</p>
+      <div class="chips">
+        <span class="chip">Cards raio 16px</span><span class="chip">Botões/inputs 12px</span><span class="chip">Tiles 9px</span>
+        <span class="chip">Sheets 20px</span><span class="chip">Gradiente #7c3aed → #6366f1</span><span class="chip">Badges pill ds</span><span class="chip">Inter / escala ds</span>
+      </div>
+      <ul style="margin-top:10px">
+        <li><b>Cards flat</b> com borda de 1px (<i>line</i>), sem sombras — como o <i>DsCard</i>.</li>
+        <li>Botões primários em gradiente, altura 44px (porte touch).</li>
+        <li>Badges de estado com <i>dot</i> e tons suaves (success/warning/info/brand).</li>
+        <li>Segmented control igual ao <i>DsSegmented</i> (férias, agenda).</li>
+      </ul>
+    </div>
+
+    <div class="panel-card">
+      <h3>Ecrãs</h3>
+      <div class="scr-nav" id="scrNav">
+        <button data-go="home" class="on"><svg class="ic"><use href="#i-home"/></svg>Início</button>
+        <button data-go="ponto"><svg class="ic"><use href="#i-clock"/></svg>Ponto</button>
+        <button data-go="escalas"><svg class="ic"><use href="#i-calcheck"/></svg>Escalas</button>
+        <button data-go="ferias"><svg class="ic"><use href="#i-cal"/></svg>Férias e licenças</button>
+        <button data-go="recibos"><svg class="ic"><use href="#i-wallet"/></svg>Recibos</button>
+        <button data-go="perfil"><svg class="ic"><use href="#i-user"/></svg>Meu perfil</button>
+      </div>
+    </div>
+
+    <div class="try"><b>Experimentar:</b> registar pausa/saída no Ponto (ou ler o QR), enviar um pedido de férias, descarregar um recibo (.txt real) e alternar o tema escuro no Perfil.</div>
+  </aside>
+
+  <!-- Telemóvel -->
+  <div class="phone-wrap">
+    <div class="phone" id="phone" data-theme="light">
+      <div class="notch"></div>
+      <div class="statusbar">
+        <span class="num">9:41</span>
+        <span class="sic">
+          <svg class="ic xs" style="width:15px;height:15px"><use href="#i-signal"/></svg>
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+          <svg viewBox="0 0 28 12" style="width:24px;height:12px"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.5" fill="currentColor"/><rect x="23.5" y="3.5" width="3" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+
+      <header class="apphead">
+        <div class="logo">RH</div>
+        <div style="flex:1;min-width:0"><b>Kima RH</b><span>TechServis, Lda</span></div>
+        <button class="iconbtn" id="btnNotif" aria-label="Notificações">
+          <svg class="ic" style="width:19px;height:19px"><use href="#i-bell"/></svg>
+          <span class="bdg" id="notifBadge">3</span>
+        </button>
+        <button class="avatar" id="btnAvatar" aria-label="Meu perfil">AM</button>
+      </header>
+
+      <main class="screens">
+        <!-- INÍCIO -->
+        <section class="screen active" id="s-home">
+          <p class="micro">Terça-feira, 16 de dezembro</p>
+          <h2 class="greet">Bom dia, Ana</h2>
+          <p class="greet-sub">Assim vai o seu dia na TechServis.</p>
+
+          <div class="hero" style="margin-top:16px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;position:relative;z-index:1">
+              <div><p class="micro">Ponto de hoje</p><p class="big num" id="worked">05:24:10</p><p class="sub">trabalhados · turno até às 17:00</p></div>
+              <span class="badge onbrand"><span class="dot"></span>Em turno</span>
+            </div>
+            <div class="pbar"><i id="dayBar" style="width:56%"></i></div>
+            <div class="hrows">
+              <div class="hrow"><span class="l"><svg class="ic s"><use href="#i-check"/></svg>Entrada · 08:00</span><span class="badge success">Registado</span></div>
+              <div class="hrow" id="homeBreak"><span class="l"><svg class="ic s"><use href="#i-coffee"/></svg>Pausa · 13:00–14:00</span><span class="badge warning">Pendente</span></div>
+              <div class="hrow"><span class="l"><svg class="ic s"><use href="#i-logout"/></svg>Saída · 17:00</span><span class="badge warning">Pendente</span></div>
+            </div>
+            <button class="btn light" data-go="ponto" style="margin-top:14px">Registar no ponto<svg class="ic s"><use href="#i-chev"/></svg></button>
+          </div>
+
+          <div class="stats">
+            <div class="stat"><div class="top"><span class="lb" style="margin:0">Férias disponíveis</span><span class="tile brand"><svg class="ic"><use href="#i-cal"/></svg></span></div><p class="vl num">14 dias</p><p class="ht">de 22 no ano</p></div>
+            <div class="stat"><div class="top"><span class="lb" style="margin:0">Horas este mês</span><span class="tile info"><svg class="ic"><use href="#i-clock"/></svg></span></div><p class="vl num">128h</p><p class="ht">meta 176h</p></div>
+            <div class="stat"><div class="top"><span class="lb" style="margin:0">Assiduidade</span><span class="tile success"><svg class="ic"><use href="#i-act"/></svg></span></div><p class="vl num">96%</p><p class="ht">últimos 3 meses</p></div>
+            <div class="stat"><div class="top"><span class="lb" style="margin:0">Próx. pagamento</span><span class="tile warning"><svg class="ic"><use href="#i-wallet"/></svg></span></div><p class="vl num">25 dez</p><p class="ht">412 500 Kz estimados</p></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Agenda de hoje</h3><p class="card-d">2 compromissos</p></div><button class="ghost" id="btnAgenda">Ver tudo<svg class="ic xs"><use href="#i-chev"/></svg></button></div>
+            <div class="row"><span class="tile brand"><svg class="ic"><use href="#i-user"/></svg></span><div class="grow"><p class="t">Reunião de equipa RH</p><p class="d">10:00 · Sala de reuniões 2</p></div><span class="badge info">10:00</span></div>
+            <div class="row"><span class="tile warning"><svg class="ic"><use href="#i-file"/></svg></span><div class="grow"><p class="t">Entrega de relatórios de assiduidade</p><p class="d">16:30 · Direção</p></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Ações rápidas</h3></div></div>
+            <div class="quick">
+              <button data-go="ponto"><span class="tile brand"><svg class="ic"><use href="#i-clock"/></svg></span>Marcar ponto</button>
+              <button id="qaLeave"><span class="tile info"><svg class="ic"><use href="#i-cal"/></svg></span>Pedir férias</button>
+              <button data-go="recibos"><span class="tile success"><svg class="ic"><use href="#i-wallet"/></svg></span>Ver recibo</button>
+              <button data-go="escalas"><span class="tile warning"><svg class="ic"><use href="#i-calcheck"/></svg></span>Ver escala</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Comunicados</h3><p class="card-d">Publicados pelo RH</p></div><button class="ghost" id="btnAllCirc">Ver todos<svg class="ic xs"><use href="#i-chev"/></svg></button></div>
+            <div class="row tap" data-circular="0"><span class="tile brand"><svg class="ic"><use href="#i-file"/></svg></span><div class="grow"><p class="t">Horário especial de fim de ano</p><p class="d">Geral · hoje</p></div><svg class="ic s" style="color:var(--subtle)"><use href="#i-chev"/></svg></div>
+            <div class="row tap" data-circular="1"><span class="tile info"><svg class="ic"><use href="#i-shield"/></svg></span><div class="grow"><p class="t">Nova política de ponto biométrico</p><p class="d">Frequência · ontem</p></div><svg class="ic s" style="color:var(--subtle)"><use href="#i-chev"/></svg></div>
+          </div>
+        </section>
+
+        <!-- PONTO -->
+        <section class="screen" id="s-ponto">
+          <p class="micro">Frequência</p>
+          <h2 class="greet" style="font-size:22px">Ponto</h2>
+          <div class="clock">
+            <p class="time num" id="clock">09:41:23</p>
+            <p class="d">terça-feira, 16 de dezembro de 2026</p>
+          </div>
+
+          <div class="bigbtnwrap">
+            <button class="bigbtn" id="bigBtn" aria-label="Registar ponto"><svg class="ic"><use href="#i-coffee" id="bigBtnIcon"/></svg></button>
+            <p class="bigbtn-l" id="bigBtnLabel">Iniciar pausa</p>
+            <p class="bigbtn-s" id="bigBtnSub">A pausa conta 60 minutos do seu dia</p>
+          </div>
+
+          <div style="display:flex;gap:8px;margin:6px 0 14px">
+            <span class="badge brand" style="flex:1;justify-content:center;padding:7px 10px"><svg class="ic xs"><use href="#i-scan"/></svg>Método QR Code</span>
+            <button class="btn outline" id="btnQr" style="width:auto;flex:1;height:36px"><svg class="ic s"><use href="#i-scan"/></svg>Ler QR</button>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Passos do dia</h3></div><span class="badge info" id="stepCount">1 de 4 registados</span></div>
+            <div class="steps" id="steps">
+              <div class="step done" data-step="0"><span class="sd"><svg class="ic s"><use href="#i-check"/></svg></span><div><p class="t">Entrada</p><p class="d">08:00 · Escala Normal</p></div><span class="badge success bdg">Registado</span></div>
+              <div class="step now" data-step="1"><span class="sd"><svg class="ic s"><use href="#i-coffee"/></svg></span><div><p class="t">Início da pausa</p><p class="d">Prevista para as 13:00</p></div><span class="badge warning bdg">Pendente</span></div>
+              <div class="step" data-step="2"><span class="sd"><svg class="ic s"><use href="#i-clock"/></svg></span><div><p class="t">Fim da pausa</p><p class="d">60 minutos após o início</p></div><span class="badge bdg">Pendente</span></div>
+              <div class="step" data-step="3"><span class="sd"><svg class="ic s"><use href="#i-logout"/></svg></span><div><p class="t">Saída</p><p class="d">Prevista para as 17:00</p></div><span class="badge bdg">Pendente</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Esta semana</h3><p class="card-d">Horas trabalhadas por dia · meta 40h</p></div><span class="badge brand">34,5h</span></div>
+            <div class="chart">
+              <div class="col"><div class="bar" style="height:78%"></div><span class="lb">Seg</span></div>
+              <div class="col"><div class="bar" style="height:88%"></div><span class="lb">Ter</span></div>
+              <div class="col"><div class="bar" style="height:62%"></div><span class="lb">Qua</span></div>
+              <div class="col"><div class="bar" style="height:92%"></div><span class="lb">Qui</span></div>
+              <div class="col today"><div class="bar" style="height:48%"></div><span class="lb">Sex</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Histórico recente</h3></div></div>
+            <div class="row"><div class="grow"><p class="t">Seg, 15 de dezembro</p><p class="d">08:00 – 17:02 · pausa 60 min</p></div><span class="badge success"><span class="dot"></span>Presente</span></div>
+            <div class="row"><div class="grow"><p class="t">Sex, 12 de dezembro</p><p class="d">08:14 – 17:00 · atraso de 14 min</p></div><span class="badge warning"><span class="dot"></span>Atraso</span></div>
+            <div class="row"><div class="grow"><p class="t">Qui, 11 de dezembro</p><p class="d">Dia de férias aprovado</p></div><span class="badge info"><span class="dot"></span>Férias</span></div>
+          </div>
+        </section>
+
+        <!-- ESCALAS -->
+        <section class="screen" id="s-escalas">
+          <p class="micro">Planeamento</p>
+          <h2 class="greet" style="font-size:22px">Escalas</h2>
+          <p class="greet-sub">Definidas pelo RH · só leitura</p>
+
+          <div class="shift-hero" style="margin-top:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="micro" style="color:var(--brand-ink)">Hoje · Escala Normal</span><span class="badge success"><span class="dot"></span>Ativa</span></div>
+            <p class="hrs num">08:00 – 17:00</p>
+            <p style="font-size:12.5px;color:var(--muted)">Segunda a sexta · tolerância de 15 minutos</p>
+            <div class="kvrow">
+              <span class="badge brand"><svg class="ic xs"><use href="#i-coffee"/></svg>Pausa 60 min</span>
+              <span class="badge neutral"><svg class="ic xs"><use href="#i-brief"/></svg>Departamento de RH</span>
+              <span class="badge neutral"><svg class="ic xs"><use href="#i-clock"/></svg>9h / dia</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Próximos dias</h3></div></div>
+            <div id="shiftList"></div>
+          </div>
+          <p class="hint" style="margin-top:2px">Precisa de trocar um turno? Fale com o RH — as escalas são geridas no painel.</p>
+        </section>
+
+        <!-- FÉRIAS -->
+        <section class="screen" id="s-ferias">
+          <p class="micro">Ausências</p>
+          <h2 class="greet" style="font-size:22px">Férias e licenças</h2>
+
+          <div class="card" style="margin-top:16px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div><p class="micro">Saldo de férias 2026</p><p style="margin-top:4px"><span style="font-size:28px;font-weight:700;color:var(--ink)" class="num">14</span> <span style="color:var(--muted)">dias disponíveis</span></p></div>
+              <span class="tile brand"><svg class="ic"><use href="#i-palmtree"/></svg></span>
+            </div>
+            <div class="progress"><i style="width:64%"></i></div>
+            <p style="font-size:11.5px;color:var(--muted)">8 de 22 dias já gozados este ano</p>
+            <button class="btn primary" id="btnNewLeave" style="margin-top:12px"><svg class="ic s"><use href="#i-cal"/></svg>Novo pedido</button>
+          </div>
+
+          <div class="seg" id="leaveSeg">
+            <button data-f="all" class="on">Todos</button>
+            <button data-f="Pendente">Pendentes</button>
+            <button data-f="Aprovada">Aprovados</button>
+          </div>
+
+          <div id="leaveList">
+            <div class="card" data-status="Pendente">
+              <div style="display:flex;gap:10px;align-items:flex-start">
+                <span class="tile warning"><svg class="ic"><use href="#i-palmtree"/></svg></span>
+                <div style="flex:1;min-width:0"><p class="card-t" style="font-size:14px">Férias de verão</p><p class="card-d">22 dez – 29 dez · 6 dias úteis</p><p style="font-size:12.5px;color:var(--muted);margin-top:4px">“Viagem à família no Lubango.”</p></div>
+                <span class="badge warning"><span class="dot"></span>Pendente</span>
+              </div>
+            </div>
+            <div class="card" data-status="Aprovada">
+              <div style="display:flex;gap:10px;align-items:flex-start">
+                <span class="tile success"><svg class="ic"><use href="#i-calcheck"/></svg></span>
+                <div style="flex:1;min-width:0"><p class="card-t" style="font-size:14px">Licença médica</p><p class="card-d">3 nov – 5 nov · 3 dias</p><p style="font-size:12.5px;color:var(--muted);margin-top:4px">Consulta e repouso.</p></div>
+                <span class="badge success"><span class="dot"></span>Aprovada</span>
+              </div>
+            </div>
+            <div class="card" data-status="Aprovada">
+              <div style="display:flex;gap:10px;align-items:flex-start">
+                <span class="tile success"><svg class="ic"><use href="#i-palmtree"/></svg></span>
+                <div style="flex:1;min-width:0"><p class="card-t" style="font-size:14px">Férias</p><p class="card-d">11 dez – 12 dez · 2 dias úteis</p></div>
+                <span class="badge success"><span class="dot"></span>Aprovada</span>
+              </div>
+            </div>
+          </div>
+          <p class="empty" id="leaveEmpty" style="display:none">Sem pedidos neste filtro.</p>
+        </section>
+
+        <!-- RECIBOS -->
+        <section class="screen" id="s-recibos">
+          <p class="micro">Folha de pagamento</p>
+          <h2 class="greet" style="font-size:22px">Recibos</h2>
+
+          <div class="card" style="margin-top:16px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div><p class="micro">Mais recente · Novembro 2026</p><p class="liq num" style="margin-top:4px">412 500 <span style="font-size:15px;color:var(--muted)">Kz</span></p><p style="font-size:11.5px;color:var(--muted)">valor líquido recebido</p></div>
+              <span class="badge success"><span class="dot"></span>Pago</span>
+            </div>
+            <div style="margin-top:10px">
+              <div class="kv"><span class="k">Salário base</span><span class="v num">380 000 Kz</span></div>
+              <div class="kv"><span class="k">Subsídios</span><span class="v num">+52 500 Kz</span></div>
+              <div class="kv"><span class="k">Horas extra</span><span class="v num">+18 000 Kz</span></div>
+              <div class="kv"><span class="k">Descontos (IRT/INSS)</span><span class="v neg num">−35 200 Kz</span></div>
+              <div class="kv"><span class="k">Faltas/atrasos</span><span class="v neg num">−2 800 Kz</span></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+              <button class="btn outline" id="btnDlTop" style="width:auto;flex:1"><svg class="ic s"><use href="#i-download"/></svg>Descarregar</button>
+              <button class="btn primary" id="btnDetailTop" style="width:auto;flex:1.4">Ver detalhe</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Histórico</h3></div></div>
+            <div id="slipList"></div>
+          </div>
+        </section>
+
+        <!-- PERFIL -->
+        <section class="screen" id="s-perfil">
+          <div class="phead">
+            <div class="avatar">AM</div>
+            <h2>Ana Beatriz Mendes</h2>
+            <p>Assistente Administrativa · RH</p>
+            <div class="kvrow">
+              <span class="badge onbrand"><span class="dot"></span>Ativa</span>
+              <span class="badge onbrand">Efetiva</span>
+              <span class="badge onbrand">Luanda</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Dados pessoais</h3><p class="card-d">Só o RH pode alterar</p></div></div>
+            <div class="kv"><span class="k">E-mail</span><span class="v">ana.mendes@techservis.ao</span></div>
+            <div class="kv"><span class="k">Telefone</span><span class="v num">+244 923 456 789</span></div>
+            <div class="kv"><span class="k">NIF</span><span class="v num">5001234567</span></div>
+            <div class="kv"><span class="k">Admissão</span><span class="v">4 jan 2024</span></div>
+            <div class="kv"><span class="k">Nº funcionário</span><span class="v num">RH-0042</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Preferências</h3></div></div>
+            <div class="row"><span class="tile brand"><svg class="ic"><use href="#i-moon"/></svg></span><div class="grow"><p class="t">Tema escuro</p><p class="d">Aplica já neste protótipo</p></div><button class="switch" id="swDark" aria-label="Tema escuro"></button></div>
+            <div class="row"><span class="tile info"><svg class="ic"><use href="#i-bell"/></svg></span><div class="grow"><p class="t">Notificações</p><p class="d">Comunicados, ponto e folha</p></div><button class="switch on" id="swNotif" aria-label="Notificações"></button></div>
+            <div class="row"><span class="tile success"><svg class="ic"><use href="#i-act"/></svg></span><div class="grow"><p class="t">Resumo semanal</p><p class="d">Horas e assiduidade às segundas</p></div><button class="switch on" aria-label="Resumo semanal"></button></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3 class="card-t">Sessão</h3></div></div>
+            <button class="btn danger-ghost" id="btnLogout"><svg class="ic s"><use href="#i-logout"/></svg>Terminar sessão</button>
+          </div>
+          <p class="hint">Kima RH · Portal do colaborador v2.0</p>
+        </section>
+      </main>
+
+      <nav class="tabbar" id="tabbar">
+        <button data-tab="home" class="on"><svg class="ic"><use href="#i-home"/></svg>Início</button>
+        <button data-tab="ponto"><svg class="ic"><use href="#i-clock"/></svg>Ponto</button>
+        <button data-tab="escalas"><svg class="ic"><use href="#i-calcheck"/></svg>Escalas</button>
+        <button data-tab="ferias"><svg class="ic"><use href="#i-cal"/></svg>Férias</button>
+        <button data-tab="recibos"><svg class="ic"><use href="#i-wallet"/></svg>Recibos</button>
+      </nav>
+
+      <!-- Notificações (ecrã cheio) -->
+      <div class="overlay" id="ovNotif">
+        <div class="scr">
+          <div class="scr-h">
+            <button class="iconbtn" data-close aria-label="Voltar"><svg class="ic"><use href="#i-back"/></svg></button>
+            <span class="t">Notificações</span>
+            <button class="ghost" id="btnReadAll">Marcar como lidas</button>
+          </div>
+          <div class="scr-b">
+            <p class="micro" id="notifCount" style="margin-bottom:8px">3 não lidas</p>
+            <div id="notifList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Leitor de comunicado -->
+      <div class="overlay" id="ovCircular">
+        <div class="scr">
+          <div class="scr-h">
+            <button class="iconbtn" data-close aria-label="Voltar"><svg class="ic"><use href="#i-back"/></svg></button>
+            <span class="t" id="circCat" style="flex:none"></span>
+            <span class="badge brand" style="margin-left:auto">Comunicado</span>
+          </div>
+          <div class="scr-b">
+            <h2 id="circTitle" style="font-size:22px;font-weight:700;color:var(--ink);line-height:1.25"></h2>
+            <p id="circMeta" style="font-size:12.5px;color:var(--muted);margin:6px 0 14px"></p>
+            <div class="paper" id="circBody"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scanner QR -->
+      <div class="overlay" id="ovQr">
+        <div class="qrwrap">
+          <div style="align-self:flex-start;display:flex;align-items:center;gap:10px">
+            <button class="iconbtn" id="btnQrClose" style="color:#fff" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button>
+            <b style="font-size:15px">Ler código QR</b>
+          </div>
+          <div class="viewfinder" id="viewfinder">
+            <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+            <span class="scanline"></span>
+          </div>
+          <p style="font-size:13px;color:rgba(255,255,255,.75);text-align:center;max-width:250px">Aponte a câmara para o código QR do ponto da empresa.</p>
+          <button class="btn light" id="btnQrCancel" style="width:auto;padding:0 26px;margin-top:16px">Cancelar</button>
+          <div class="qrdone" id="qrDone">
+            <div class="ok"><svg class="ic"><use href="#i-check"/></svg></div>
+            <p style="font-size:16px;font-weight:700">Código lido</p>
+            <p style="font-size:12.5px;color:rgba(255,255,255,.75);margin-top:4px" id="qrDoneSub">Registo confirmado.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sheet: Novo pedido -->
+      <div class="overlay" id="ovLeave">
+        <div class="backdrop" data-close></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-h"><span class="t">Novo pedido</span><button class="iconbtn" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="sheet-b">
+            <form id="leaveForm" novalidate>
+              <p class="ferr" id="leaveErr" role="alert"></p>
+              <div class="field"><label>Tipo de ausência</label>
+                <div class="typechips" id="leaveTypes">
+                  <button type="button" class="on" data-t="Férias">Férias</button>
+                  <button type="button" data-t="Licença médica">Licença médica</button>
+                  <button type="button" data-t="Pessoal">Pessoal</button>
+                  <button type="button" data-t="Outro">Outro</button>
+                </div>
+              </div>
+              <div class="frow2">
+                <div class="field"><label for="lfStart">Início</label><input class="inp" type="date" id="lfStart" value="2026-12-22"></div>
+                <div class="field"><label for="lfEnd">Fim</label><input class="inp" type="date" id="lfEnd" value="2026-12-29"></div>
+              </div>
+              <div class="field"><label for="lfWhy">Motivo (opcional)</label><textarea class="inp" id="lfWhy" placeholder="Ex.: viagem à família"></textarea></div>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="btn outline" data-close style="flex:1">Cancelar</button>
+                <button type="submit" class="btn primary" style="flex:1.4">Enviar pedido</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sheet: Detalhe do recibo -->
+      <div class="overlay" id="ovSlip">
+        <div class="backdrop" data-close></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-h"><span class="t" id="slipTitle">Recibo</span><button class="iconbtn" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="sheet-b">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span class="micro">Valor líquido</span><span class="badge success" id="slipBadge"><span class="dot"></span>Pago</span>
+            </div>
+            <p class="liq num" id="slipLiq"></p>
+            <div id="slipRows" style="margin-top:10px"></div>
+            <button class="btn primary" id="btnSlipDl" style="margin-top:16px"><svg class="ic s"><use href="#i-download"/></svg>Descarregar recibo (.txt)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sheet: Agenda -->
+      <div class="overlay" id="ovAgenda">
+        <div class="backdrop" data-close></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-h"><span class="t">Agenda</span><button class="iconbtn" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="sheet-b">
+            <div class="seg" id="agendaSeg" style="margin-top:6px">
+              <button data-a="events" class="on">Eventos</button>
+              <button data-a="circs">Comunicados</button>
+            </div>
+            <div id="agendaEvents">
+              <div class="row"><span class="tile brand"><svg class="ic"><use href="#i-user"/></svg></span><div class="grow"><p class="t">Reunião de equipa RH</p><p class="d">Hoje · 10:00 – 11:00 · Sala 2</p></div></div>
+              <div class="row"><span class="tile warning"><svg class="ic"><use href="#i-file"/></svg></span><div class="grow"><p class="t">Entrega de relatórios</p><p class="d">Hoje · 16:30 · Direção</p></div></div>
+              <div class="row"><span class="tile success"><svg class="ic"><use href="#i-cal"/></svg></span><div class="grow"><p class="t">Almoço de Natal da empresa</p><p class="d">Sex, 19 dez · 12:30 · Restaurante Miramar</p></div></div>
+            </div>
+            <div id="agendaCircs" style="display:none">
+              <div class="row tap" data-circular="0"><span class="tile brand"><svg class="ic"><use href="#i-file"/></svg></span><div class="grow"><p class="t">Horário especial de fim de ano</p><p class="d">Geral · hoje</p></div></div>
+              <div class="row tap" data-circular="1"><span class="tile info"><svg class="ic"><use href="#i-shield"/></svg></span><div class="grow"><p class="t">Nova política de ponto biométrico</p><p class="d">Frequência · ontem</p></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sheet: Terminar sessão -->
+      <div class="overlay" id="ovLogout">
+        <div class="backdrop" data-close></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-h"><span class="t">Terminar sessão?</span><button class="iconbtn" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="sheet-b">
+            <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Vai sair do portal do colaborador neste dispositivo. Os seus dados continuam guardados no Supabase.</p>
+            <div style="display:flex;gap:8px">
+              <button class="btn outline" data-close style="flex:1">Cancelar</button>
+              <button class="btn" id="btnDoLogout" style="flex:1.4;background:var(--danger);color:#fff">Terminar sessão</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sessão terminada -->
+      <div class="loggedout" id="loggedOut">
+        <div class="logo" style="width:52px;height:52px;font-size:15px;border-radius:12px;margin-bottom:16px">RH</div>
+        <h2 style="font-size:22px;font-weight:700;color:var(--ink)">Sessão terminada</h2>
+        <p style="font-size:13.5px;color:var(--muted);margin:6px 0 20px;max-width:270px">Obrigado, Ana. Até já!</p>
+        <button class="btn primary" id="btnLoginAgain" style="width:auto;padding:0 28px">Entrar outra vez</button>
+      </div>
+
+      <div class="toast" id="toast"><svg class="ic s" style="color:#34d399"><use href="#i-check"/></svg><span id="toastMsg"></span></div>
+    </div>
+    <p class="hint">Protótipo interativo — toca nos separadores, cartões e botões do telemóvel.</p>
+  </div>
+</div>
+
+<script>
+const $ = (s, c=document) => c.querySelector(s);
+const $$ = (s, c=document) => [...c.querySelectorAll(s)];
+const phone = $('#phone');
+
+/* ── Navegação por ecrãs ── */
+function showScreen(name){
+  $$('.screen').forEach(el => el.classList.toggle('active', el.id === 's-' + name));
+  $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $$('#scrNav button').forEach(b => b.classList.toggle('on', b.dataset.go === name));
+  const scr = $('#s-' + name);
+  if (scr) scr.scrollTop = 0;
+  closeOverlays();
+}
+$$('#tabbar button').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.tab)));
+$$('#scrNav button').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.go)));
+$$('[data-go]').forEach(b => { if (b.closest('#scrNav')) return; b.addEventListener('click', () => showScreen(b.dataset.go)); });
+$('#btnAvatar').addEventListener('click', () => showScreen('perfil'));
+
+/* ── Toast ── */
+let toastTimer;
+function toast(msg){
+  $('#toastMsg').textContent = msg;
+  const t = $('#toast');
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ── Overlays / sheets ── */
+function openOverlay(id){ closeOverlays(); $('#' + id).classList.add('open'); }
+function closeOverlays(){ $$('.overlay').forEach(o => o.classList.remove('open')); }
+$$('[data-close]').forEach(el => el.addEventListener('click', closeOverlays));
+
+/* ── Relógio e tempo trabalhado ── */
+setInterval(() => {
+  const now = new Date();
+  const p = n => String(n).padStart(2, '0');
+  $('#clock').textContent = `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+}, 1000);
+let workedSec = 5*3600 + 24*60 + 10;
+setInterval(() => {
+  workedSec++;
+  const p = n => String(n).padStart(2, '0');
+  $('#worked').textContent = `${p(Math.floor(workedSec/3600))}:${p(Math.floor(workedSec/60)%60)}:${p(workedSec%60)}`;
+  $('#dayBar').style.width = Math.min(100, workedSec / (9*3600) * 100) + '%';
+}, 1000);
+
+/* ── Ponto: máquina de estados entrada→pausa→fim→saída ── */
+const punchFlow = [
+  { label:'Iniciar pausa', sub:'A pausa conta 60 minutos do seu dia', icon:'#i-coffee', msg:'Pausa iniciada. Bom descanso!' },
+  { label:'Terminar pausa', sub:'Registe o fim da pausa de 60 minutos', icon:'#i-clock', msg:'Pausa terminada. Bom trabalho!' },
+  { label:'Registar saída', sub:'Último registo do dia', icon:'#i-logout', msg:'Saída registada. Até amanhã, Ana!' },
+  { label:'Dia concluído', sub:'Todos os registos feitos por hoje', icon:'#i-check', msg:'O seu dia já está completo.' },
+];
+let punchIdx = 0;
+function advancePunch(){
+  if (punchIdx >= punchFlow.length - 1) { toast(punchFlow[punchIdx].msg); return; }
+  const stepEl = $(`.step[data-step="${punchIdx + 1}"]`);
+  if (stepEl){
+    stepEl.classList.remove('now'); stepEl.classList.add('done');
+    stepEl.querySelector('.sd').innerHTML = '<svg class="ic s"><use href="#i-check"/></svg>';
+    const bdg = stepEl.querySelector('.bdg');
+    bdg.className = 'badge success bdg'; bdg.innerHTML = '<span class="dot"></span>Registado';
+    const d = stepEl.querySelector('.d');
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    if (punchIdx === 0) d.textContent = 'Hoje às ' + hh;
+    if (punchIdx === 1) d.textContent = 'Pausa de 60 min concluída às ' + hh;
+    if (punchIdx === 2) d.textContent = 'Hoje às ' + hh + ' · turno completo';
+  }
+  const next = $(`.step[data-step="${punchIdx + 2}"]`);
+  if (next){ next.classList.add('now'); const b = next.querySelector('.bdg'); b.className = 'badge warning bdg'; b.innerHTML = '<span class="dot"></span>Pendente'; }
+  punchIdx++;
+  $('#stepCount').textContent = `${punchIdx + 1} de 4 registados`;
+  const f = punchFlow[punchIdx];
+  $('#bigBtnLabel').textContent = f.label;
+  $('#bigBtnSub').textContent = f.sub;
+  $('#bigBtnIcon').setAttribute('href', f.icon);
+  if (punchIdx === punchFlow.length - 1) $('#bigBtn').classList.add('done');
+  if (punchIdx === 1){
+    const hb = $('#homeBreak');
+    hb.innerHTML = '<span class="l"><svg class="ic s"><use href="#i-check"/></svg>Pausa · registada</span><span class="badge success">Registado</span>';
+  }
+  toast(f.msg || 'Registo efetuado.');
+}
+$('#bigBtn').addEventListener('click', advancePunch);
+
+/* ── QR scanner (simulado) ── */
+let qrTimer;
+function openQr(){
+  $('#qrDone').style.display = 'none';
+  $('#viewfinder').style.display = 'block';
+  openOverlay('ovQr');
+  clearTimeout(qrTimer);
+  qrTimer = setTimeout(() => {
+    $('#viewfinder').style.display = 'none';
+    $('#qrDone').style.display = 'block';
+    $('#qrDoneSub').textContent = punchFlow[punchIdx].label + ' registado por QR.';
+    setTimeout(() => { closeOverlays(); advancePunch(); }, 1100);
+  }, 2200);
+}
+function cancelQr(){ clearTimeout(qrTimer); closeOverlays(); }
+$('#btnQr').addEventListener('click', openQr);
+$('#btnQrClose').addEventListener('click', cancelQr);
+$('#btnQrCancel').addEventListener('click', cancelQr);
+
+/* ── Escalas: próximos 7 dias ── */
+const shiftDays = [
+  ['Hoje', '16 dez', 'Escala Normal', '08:00 – 17:00', true],
+  ['Quarta-feira', '17 dez', 'Escala Normal', '08:00 – 17:00'],
+  ['Quinta-feira', '18 dez', 'Escala Normal', '08:00 – 17:00'],
+  ['Sexta-feira', '19 dez', 'Escala Normal', '08:00 – 17:00'],
+  ['Sábado', '20 dez', 'Folga', '', true],
+  ['Domingo', '21 dez', 'Folga', '', true],
+  ['Segunda-feira', '22 dez', 'Escala Normal', '08:00 – 17:00'],
+];
+$('#shiftList').innerHTML = shiftDays.map(([wd, dt, nm, hrs, folga]) => `
+  <div class="row" ${wd === 'Hoje' ? 'style="background:var(--brand-soft);border-radius:12px;padding-left:10px;padding-right:10px;border:1px solid var(--brand-tint)"' : ''}>
+    <span class="tile ${folga ? '' : 'brand'}" ${folga ? 'style="background:var(--surface-muted);color:var(--subtle)"' : ''}><svg class="ic"><use href="#i-calcheck"/></svg></span>
+    <div class="grow"><p class="t">${wd} <span style="color:var(--subtle);font-weight:500">· ${dt}</span></p><p class="d">${nm}${hrs ? ' · ' + hrs : ''}</p></div>
+    ${folga ? '<span class="badge neutral"><span class="dot"></span>Livre</span>' : '<span class="badge brand">Turno</span>'}
+  </div>`).join('');
+
+/* ── Férias: filtro + novo pedido ── */
+$$('#leaveSeg button').forEach(b => b.addEventListener('click', () => {
+  $$('#leaveSeg button').forEach(x => x.classList.toggle('on', x === b));
+  const f = b.dataset.f;
+  let visible = 0;
+  $$('#leaveList .card').forEach(card => {
+    const show = f === 'all' || card.dataset.status === f;
+    card.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  $('#leaveEmpty').style.display = visible ? 'none' : 'block';
+}));
+$('#btnNewLeave').addEventListener('click', () => openOverlay('ovLeave'));
+$('#qaLeave').addEventListener('click', () => { showScreen('ferias'); setTimeout(() => openOverlay('ovLeave'), 60); });
+let leaveType = 'Férias';
+$$('#leaveTypes button').forEach(b => b.addEventListener('click', () => {
+  $$('#leaveTypes button').forEach(x => x.classList.toggle('on', x === b));
+  leaveType = b.dataset.t;
+}));
+$('#leaveForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const start = $('#lfStart').value, end = $('#lfEnd').value, why = $('#lfWhy').value.trim();
+  const err = $('#leaveErr');
+  if (!start || !end || end < start) {
+    err.textContent = 'Indique um período válido (fim não pode ser anterior ao início).';
+    err.classList.add('show');
+    return;
+  }
+  err.classList.remove('show');
+  const days = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
+  const fmt = d => new Date(d + 'T00:00:00').toLocaleDateString('pt-PT', { day:'numeric', month:'short' });
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.status = 'Pendente';
+  card.innerHTML = `<div style="display:flex;gap:10px;align-items:flex-start">
+    <span class="tile warning"><svg class="ic"><use href="#i-cal"/></svg></span>
+    <div style="flex:1;min-width:0"><p class="card-t" style="font-size:14px">${leaveType}</p>
+    <p class="card-d">${fmt(start)} – ${fmt(end)} · ${days} dia${days > 1 ? 's' : ''}</p>
+    ${why ? `<p style="font-size:12.5px;color:var(--muted);margin-top:4px">“${why}”</p>` : ''}</div>
+    <span class="badge warning"><span class="dot"></span>Pendente</span></div>`;
+  const list = $('#leaveList');
+  list.prepend(card);
+  closeOverlays();
+  $$('#leaveSeg button')[1].click();
+  toast('Pedido enviado ao RH.');
+});
+
+/* ── Recibos ── */
+const slips = [
+  { period:'Novembro 2026', liq:'412 500 Kz', badge:'Pago', cls:'success', rows:[['Salário base','380 000 Kz'],['Subsídio de transporte','22 500 Kz'],['Subsídio de alimentação','30 000 Kz'],['Horas extra','+18 000 Kz'],['Desconto IRT','−24 800 Kz','neg'],['Desconto INSS (3%)','−10 400 Kz','neg'],['Falta (1 dia)','−2 800 Kz','neg']], file:'recibo-nov-2026' },
+  { period:'Outubro 2026', liq:'405 900 Kz', badge:'Pago', cls:'success', rows:[['Salário base','380 000 Kz'],['Subsídios','52 500 Kz'],['Horas extra','+9 600 Kz'],['Descontos (IRT/INSS)','−36 200 Kz','neg']], file:'recibo-out-2026' },
+  { period:'Setembro 2026', liq:'398 100 Kz', badge:'Pago', cls:'success', rows:[['Salário base','380 000 Kz'],['Subsídios','52 500 Kz'],['Descontos (IRT/INSS)','−34 400 Kz','neg']], file:'recibo-set-2026' },
+];
+function renderSlips(){
+  $('#slipList').innerHTML = slips.map((s, i) => `
+    <div class="row tap" data-slip="${i}">
+      <span class="tile success"><svg class="ic"><use href="#i-wallet"/></svg></span>
+      <div class="grow"><p class="t">${s.period}</p><p class="d">Recibo de vencimento</p></div>
+      <span class="num" style="font-weight:700;color:var(--ink)">${s.liq}</span>
+      <svg class="ic s" style="color:var(--subtle)"><use href="#i-chev"/></svg>
+    </div>`).join('');
+  $$('#slipList [data-slip]').forEach(el => el.addEventListener('click', () => openSlip(+el.dataset.slip)));
+}
+let currentSlip = 0;
+function openSlip(i){
+  currentSlip = i;
+  const s = slips[i];
+  $('#slipTitle').textContent = 'Recibo · ' + s.period;
+  $('#slipLiq').textContent = s.liq;
+  $('#slipBadge').className = 'badge ' + s.cls;
+  $('#slipBadge').innerHTML = '<span class="dot"></span>' + s.badge;
+  $('#slipRows').innerHTML = s.rows.map(([k, v, c]) => `<div class="kv"><span class="k">${k}</span><span class="v ${c || ''} num">${v}</span></div>`).join('')
+    + `<div class="kv total"><span class="k">Valor líquido</span><span class="v num">${s.liq}</span></div>`;
+  openOverlay('ovSlip');
+}
+function downloadSlip(s){
+  const txt = `KIMA RH — RECIBO DE VENCIMENTO\n${s.period}\n${'='.repeat(38)}\n` +
+    s.rows.map(([k, v]) => `${k.padEnd(24)} ${v}`).join('\n') +
+    `\n${'-'.repeat(38)}\nValor líquido: ${s.liq}\nEstado: ${s.badge}\n`;
+  const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = s.file + '.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 800);
+  toast('Recibo descarregado.');
+}
+$('#btnDetailTop').addEventListener('click', () => openSlip(0));
+$('#btnDlTop').addEventListener('click', () => downloadSlip(slips[0]));
+$('#btnSlipDl').addEventListener('click', () => downloadSlip(slips[currentSlip]));
+renderSlips();
+
+/* ── Notificações ── */
+const notifs = [
+  { icon:'#i-cal', tile:'warning', text:'O seu pedido de férias foi aprovado', when:'há 2h', unread:true, go:'ferias' },
+  { icon:'#i-file', tile:'brand', text:'Novo comunicado: Horário especial de fim de ano', when:'hoje, 08:15', unread:true, go:'circular:0' },
+  { icon:'#i-clock', tile:'success', text:'Entrada registada às 08:00', when:'hoje, 08:00', unread:true, go:'ponto' },
+  { icon:'#i-wallet', tile:'info', text:'Recibo de novembro disponível', when:'ontem', unread:false, go:'recibos' },
+];
+function renderNotifs(){
+  const unread = notifs.filter(n => n.unread).length;
+  $('#notifBadge').style.display = unread ? '' : 'none';
+  $('#notifBadge').textContent = unread;
+  $('#notifCount').textContent = unread ? `${unread} não lida${unread > 1 ? 's' : ''}` : 'Tudo lido';
+  $('#notifList').innerHTML = notifs.length ? notifs.map((n, i) => `
+    <div class="card" style="padding:12px 14px;margin-bottom:10px">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <span class="tile ${n.tile}"><svg class="ic"><use href="${n.icon}"/></svg></span>
+        <div style="flex:1;min-width:0"><p style="font-size:13px;font-weight:${n.unread ? 700 : 500};color:var(--ink)">${n.text}</p><p style="font-size:11.5px;color:var(--muted);margin-top:2px">${n.when}</p></div>
+        ${n.unread ? '<span class="unread" style="margin-top:6px"></span>' : ''}
+        <button class="iconbtn" data-dismiss="${i}" aria-label="Dispensar" style="width:30px;height:30px"><svg class="ic s"><use href="#i-x"/></svg></button>
+      </div>
+    </div>`).join('') : '<p class="empty">Sem notificações.</p>';
+  $$('#notifList .card').forEach((el, i) => el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-dismiss]')) return;
+    notifs[i].unread = false; renderNotifs(); closeOverlays();
+    const go = notifs[i].go;
+    if (go.startsWith('circular:')) openCircular(+go.split(':')[1]);
+    else showScreen(go);
+  }));
+  $$('#notifList [data-dismiss]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    notifs.splice(+b.dataset.dismiss, 1);
+    renderNotifs(); toast('Notificação dispensada.');
+  }));
+}
+$('#btnNotif').addEventListener('click', () => openOverlay('ovNotif'));
+$('#btnReadAll').addEventListener('click', () => { notifs.forEach(n => n.unread = false); renderNotifs(); toast('Todas marcadas como lidas.'); });
+renderNotifs();
+
+/* ── Comunicados ── */
+const circulars = [
+  { cat:'Geral', title:'Horário especial de fim de ano', meta:'Equipa de RH · hoje, 08:15 · Geral', body:`<p>Caras e caros colaboradores,</p><p>Informamos que, por ocasião das festividades de fim de ano, o horário de funcionamento da empresa será ajustado nos seguintes termos:</p><h3>24 e 31 de dezembro</h3><p>Encerramento antecipado às <b>13:00</b>. Os registos de ponto destes dias devem refletir a saída antecipada autorizada.</p><h3>25 de dezembro e 1 de janeiro</h3><p>Dias de feriado obrigatório — a empresa encerra.</p><p>Os pedidos de férias para este período devem ser submetidos até <b>19 de dezembro</b>, através do portal, para garantirmos a cobertura das equipas.</p><p>Obrigado pela colaboração e boas festas!</p>` },
+  { cat:'Frequência', title:'Nova política de ponto biométrico', meta:'Equipa de RH · ontem · Frequência', body:`<p>Caras e caros colaboradores,</p><p>A partir de <b>janeiro de 2027</b>, o registo de ponto passará a ser feito exclusivamente por biometria nos terminais das instalações, mantendo-se o método QR Code como alternativa temporária durante o primeiro trimestre.</p><h3>O que deve fazer</h3><p>Dirija-se ao RH para registar a sua impressão digital até dia <b>30 de dezembro</b>. O processo demora cerca de dois minutos.</p><p>Em caso de dúvidas, fale com a equipa de RH.</p>` },
+];
+function openCircular(i){
+  const c = circulars[i];
+  $('#circCat').textContent = c.cat;
+  $('#circTitle').textContent = c.title;
+  $('#circMeta').textContent = c.meta;
+  $('#circBody').innerHTML = c.body;
+  openOverlay('ovCircular');
+}
+$$('[data-circular]').forEach(el => el.addEventListener('click', () => openCircular(+el.dataset.circular)));
+$('#btnAllCirc').addEventListener('click', () => openOverlay('ovAgenda'));
+$('#btnAgenda').addEventListener('click', () => openOverlay('ovAgenda'));
+
+/* ── Agenda: segmented ── */
+$$('#agendaSeg button').forEach(b => b.addEventListener('click', () => {
+  $$('#agendaSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $('#agendaEvents').style.display = b.dataset.a === 'events' ? '' : 'none';
+  $('#agendaCircs').style.display = b.dataset.a === 'circs' ? '' : 'none';
+}));
+
+/* ── Perfil: switches, tema, sessão ── */
+function wireSwitch(id, fn){
+  const el = $(id);
+  el.addEventListener('click', () => { el.classList.toggle('on'); fn(el.classList.contains('on')); });
+}
+wireSwitch('#swDark', on => {
+  phone.dataset.theme = on ? 'dark' : 'light';
+  toast(on ? 'Tema escuro ativado.' : 'Tema claro ativado.');
+});
+wireSwitch('#swNotif', on => toast(on ? 'Notificações ativadas.' : 'Notificações silenciadas.'));
+$$('#s-perfil .switch').forEach(sw => { if (sw.id !== 'swDark' && sw.id !== 'swNotif') sw.addEventListener('click', () => { sw.classList.toggle('on'); toast('Preferência guardada.'); }); });
+$('#btnLogout').addEventListener('click', () => openOverlay('ovLogout'));
+$('#btnDoLogout').addEventListener('click', () => { closeOverlays(); $('#loggedOut').classList.add('open'); });
+$('#btnLoginAgain').addEventListener('click', () => { $('#loggedOut').classList.remove('open'); showScreen('home'); toast('Sessão iniciada. Bem-vinda de volta, Ana!'); });
+</script>
+</body>
+</html>

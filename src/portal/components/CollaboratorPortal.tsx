@@ -216,7 +216,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
     return (
       <div className={cn(dark && 'dark')}>
         <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-ds-canvas">
-          <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-ds-brand text-[14px] font-semibold text-white">
+          <div className="grid h-12 w-12 place-items-center rounded-ds bg-ds-brand-gradient text-[14px] font-semibold text-white">
             RH
           </div>
           <div className="flex items-center gap-1.5">
@@ -240,7 +240,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
     return (
       <div className={cn(dark && 'dark')}>
         <div className="flex min-h-[100dvh] items-center justify-center bg-ds-canvas p-6">
-          <div className="w-full max-w-sm rounded-ds-xl border border-ds-line bg-ds-surface p-6 text-center">
+          <div className="w-full max-w-sm rounded-ds-lg border border-ds-line bg-ds-surface p-6 text-center">
             <h1 className="text-[20px] font-semibold text-ds-ink">
               {error ? 'Sem ligação aos dados' : 'Conta sem colaborador associado'}
             </h1>
@@ -283,10 +283,10 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 <img
                   src={branding.logoUrl}
                   alt={branding.name}
-                  className="h-10 w-10 shrink-0 rounded-[12px] bg-ds-surface-muted object-contain p-1"
+                  className="h-10 w-10 shrink-0 rounded-ds bg-ds-surface-muted object-contain p-1"
                 />
               ) : (
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-ds-brand text-[13px] font-semibold tracking-[-0.01em] text-white">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-ds-sm bg-ds-brand-gradient text-[13px] font-semibold tracking-[-0.01em] text-white">
                   RH
                 </div>
               )}
@@ -302,7 +302,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 type="button"
                 aria-label="Notificações"
                 onClick={() => setSheet('notifications')}
-                className="relative grid h-10 w-10 place-items-center rounded-full bg-ds-surface-muted text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+                className="relative grid h-10 w-10 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
               >
                 <MdIcon name="fa-bell" className="text-[21px]" />
                 {portalNotifications.unreadCount > 0 && (
@@ -403,8 +403,8 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 >
                   <span
                     className={cn(
-                      'grid h-[30px] w-full max-w-[58px] place-items-center rounded-full transition-colors',
-                      active && 'bg-ds-brand-tint'
+                      'grid h-[34px] w-full max-w-[58px] place-items-center rounded-full transition-all',
+                      active && 'bg-ds-brand-gradient text-white shadow-[0_6px_16px_-6px_rgba(124,58,237,0.65)]'
                     )}
                   >
                     <MdIcon name={item.icon} className="text-[22px]" />
@@ -426,7 +426,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
             role="status"
             aria-live="polite"
             className={cn(
-              'absolute bottom-[92px] left-1/2 z-[80] flex max-w-[calc(100%_-_32px)] -translate-x-1/2 items-center gap-2 rounded-[16px] bg-[#322f37] px-[18px] py-[13px] text-[13px] font-medium text-white transition-all duration-200',
+              'absolute bottom-[92px] left-1/2 z-[80] flex max-w-[calc(100%_-_32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-ds-ink px-[18px] py-[13px] text-[13px] font-medium text-white shadow-lg transition-all duration-200',
               toast ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
             )}
           >

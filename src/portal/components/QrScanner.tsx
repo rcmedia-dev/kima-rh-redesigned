@@ -112,7 +112,7 @@ export function QrScanner({ onResult, onClose }: QrScannerProps) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#0f172a]">
       <div className="flex items-center justify-between px-4 pb-2 pt-[calc(14px+env(safe-area-inset-top))] text-white">
         <div>
           <p className="text-[15px] font-semibold">Ler código QR</p>

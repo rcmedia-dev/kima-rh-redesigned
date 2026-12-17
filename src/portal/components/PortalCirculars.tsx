@@ -26,7 +26,7 @@ export function CircularCard({ circular, onOpen }: CircularCardProps) {
     <button
       type="button"
       onClick={() => onOpen(circular)}
-      className="flex w-full items-start gap-3 rounded-[18px] border border-ds-line bg-ds-surface p-3.5 text-left transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft"
+      className="flex w-full items-start gap-3 rounded-ds-lg border border-ds-line bg-ds-surface p-3.5 text-left transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft"
     >
       <IconTile tone={circular.category === 'Urgente' ? 'danger' : 'brand'}>
         <MdIcon name="fa-bullhorn" className="text-[19px]" />
@@ -70,7 +70,7 @@ export function CircularsSheet({ open, onClose, circulars, onOpenCircular }: Cir
 
       <div className="flex flex-col gap-2">
         {circulars.length === 0 ? (
-          <p className="rounded-[18px] border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
+          <p className="rounded-ds-lg border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
             Sem comunicados de momento.
           </p>
         ) : (
@@ -136,7 +136,7 @@ export function CircularReader({ circular, onClose, loadBody }: CircularReaderPr
           type="button"
           onClick={onClose}
           aria-label="Voltar aos comunicados"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ds-surface-muted text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
         >
           <MdIcon name="fa-arrow-left" className="text-[18px]" />
         </button>
@@ -156,7 +156,7 @@ export function CircularReader({ circular, onClose, loadBody }: CircularReaderPr
             <p className="text-[12px] text-ds-muted">A carregar comunicado…</p>
           </div>
         ) : error ? (
-          <div className="rounded-[20px] border border-ds-line bg-ds-surface p-5 text-center">
+          <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-5 text-center">
             <IconTile tone="danger" className="mx-auto">
               <MdIcon name="fa-triangle-exclamation" className="text-[19px]" />
             </IconTile>
@@ -181,7 +181,7 @@ export function CircularReader({ circular, onClose, loadBody }: CircularReaderPr
             </PortalButton>
           </div>
         ) : (
-          <article className="circular-reader-paper mx-auto w-full max-w-[760px] rounded-[20px] bg-white px-6 py-7 text-[#1f2937]">
+          <article className="circular-reader-paper mx-auto w-full max-w-[760px] rounded-ds-lg bg-white px-6 py-7 text-[#1f2937]">
             <div className="mb-5 border-b border-[#e5e7eb] pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="rounded-full bg-[#f3f0fa] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5b21b6]">

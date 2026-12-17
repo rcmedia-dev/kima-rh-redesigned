@@ -45,10 +45,10 @@ export function PortalShifts({ data }: PortalShiftsProps) {
         description="Consulte o seu turno de hoje e os próximos dias."
       />
 
-      <div className="relative overflow-hidden rounded-[24px] border border-ds-line bg-ds-surface p-[18px]">
+      <div className="relative overflow-hidden rounded-ds-lg border border-ds-line bg-ds-surface p-[18px]">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <IconTile tone="brand" className="h-[42px] w-[42px] rounded-[14px]">
+            <IconTile tone="brand" className="h-10 w-10 rounded-ds-sm">
               <MdIcon name="fa-clock" className="text-[20px]" />
             </IconTile>
             <div className="min-w-0">
@@ -71,7 +71,7 @@ export function PortalShifts({ data }: PortalShiftsProps) {
         {todayShift ? (
           <>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-[14px] bg-ds-surface-muted px-2.5 py-2.5">
+              <div className="rounded-ds bg-ds-surface-muted px-2.5 py-2.5">
                 <span className="block text-[10px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
                   Horário
                 </span>
@@ -79,7 +79,7 @@ export function PortalShifts({ data }: PortalShiftsProps) {
                   {todayShift.startTime} – {todayShift.endTime}
                 </strong>
               </div>
-              <div className="rounded-[14px] bg-ds-surface-muted px-2.5 py-2.5">
+              <div className="rounded-ds bg-ds-surface-muted px-2.5 py-2.5">
                 <span className="block text-[10px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
                   Pausa
                 </span>
@@ -87,7 +87,7 @@ export function PortalShifts({ data }: PortalShiftsProps) {
                   {todayShift.breakMinutes} min
                 </strong>
               </div>
-              <div className="rounded-[14px] bg-ds-surface-muted px-2.5 py-2.5">
+              <div className="rounded-ds bg-ds-surface-muted px-2.5 py-2.5">
                 <span className="block text-[10px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
                   Tolerância
                 </span>
@@ -110,20 +110,20 @@ export function PortalShifts({ data }: PortalShiftsProps) {
             </div>
           </>
         ) : (
-          <p className="mt-3 rounded-[14px] bg-ds-surface-muted px-3 py-2.5 text-[11.5px] text-ds-muted">
+          <p className="mt-3 rounded-ds bg-ds-surface-muted px-3 py-2.5 text-[11.5px] text-ds-muted">
             Não tem nenhum turno previsto para hoje.
           </p>
         )}
       </div>
 
       <SectionHead title="Próximos dias" hint="7 dias" />
-      <div className="rounded-[20px] border border-ds-line bg-ds-surface px-4 py-1">
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-1">
         {upcoming.map(({ date, shift }) => (
           <div
             key={date}
             className="flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0"
           >
-            <div className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[13px] bg-ds-brand-soft text-[10px] font-bold uppercase text-ds-brand-ink">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm bg-ds-brand-soft text-[10px] font-bold uppercase text-ds-brand-ink">
               {weekdayLabel(date)}
             </div>
             <div className="min-w-0 flex-1">

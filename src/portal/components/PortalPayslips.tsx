@@ -30,7 +30,7 @@ export function PortalPayslips({ data, onOpenPayslip, onDownload }: PortalPaysli
           title="Recibos"
           description="Consulte e descarregue os seus vencimentos."
         />
-        <p className="rounded-[20px] border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
+        <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
           Ainda não existem recibos disponíveis.
         </p>
       </div>
@@ -46,7 +46,7 @@ export function PortalPayslips({ data, onOpenPayslip, onDownload }: PortalPaysli
         description="Consulte e descarregue os seus vencimentos."
       />
 
-      <div className="rounded-[20px] border border-ds-line bg-ds-surface p-[18px]">
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-[18px]">
         <div className="flex items-center justify-between gap-2.5">
           <h3 className="text-[14px] font-semibold text-ds-ink">{periodLabel(current.period)}</h3>
           <PayrollStatusBadge status={current.status} />
@@ -87,7 +87,7 @@ export function PortalPayslips({ data, onOpenPayslip, onDownload }: PortalPaysli
       {history.length > 0 && (
         <>
           <SectionHead title="Histórico" hint={current.period.slice(0, 4)} />
-          <div className="rounded-[20px] border border-ds-line bg-ds-surface px-4 py-2">
+          <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-2">
             {history.map((entry) => (
               <button
                 key={entry.id}

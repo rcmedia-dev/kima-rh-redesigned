@@ -17,7 +17,7 @@ import {
 import { periodLabel } from './portalUtils';
 
 const FIELD_INPUT =
-  'h-12 w-full rounded-[12px] border border-ds-line-strong bg-ds-surface px-3 text-[14px] text-ds-ink transition-colors focus:border-ds-brand focus:outline-none';
+  'h-12 w-full rounded-ds border border-ds-line-strong bg-ds-surface px-3 text-[14px] text-ds-ink transition-colors focus:border-ds-brand focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-ring';
 
 interface LeaveSheetProps {
   open: boolean;
@@ -141,7 +141,7 @@ export function LeaveSheet({ open, onClose, onSubmit }: LeaveSheetProps) {
         </div>
 
         {error && (
-          <p className="mb-3 rounded-[10px] bg-ds-danger-soft px-3 py-2 text-[11.5px] font-medium text-ds-danger-ink">
+          <p className="mb-3 rounded-ds-sm bg-ds-danger-soft px-3 py-2 text-[11.5px] font-medium text-ds-danger-ink">
             {error}
           </p>
         )}
@@ -255,7 +255,7 @@ export function AgendaSheet({
         Compromissos e comunicados da equipa.
       </p>
 
-      <div className="mb-4 inline-flex gap-0.5 rounded-full bg-ds-surface-muted p-[3px]">
+      <div className="mb-4 inline-flex gap-0.5 rounded-ds-sm border border-ds-line-strong bg-ds-surface-muted p-[3px]">
         {([
           { id: 'agenda', label: 'Eventos' },
           { id: 'circulars', label: 'Comunicados' },
@@ -265,9 +265,9 @@ export function AgendaSheet({
             type="button"
             onClick={() => setTab(option.id)}
             className={cn(
-              'h-8 rounded-full px-4 text-[12px] font-semibold transition-colors',
+              'h-[30px] rounded-[7px] border border-transparent px-4 text-ds-sm font-semibold transition-colors',
               tab === option.id
-                ? 'bg-ds-surface text-ds-brand-ink shadow-sm'
+                ? 'border-ds-brand-tint bg-ds-surface text-ds-brand-ink'
                 : 'text-ds-muted'
             )}
           >
@@ -279,14 +279,14 @@ export function AgendaSheet({
       <div className="flex flex-col gap-2">
         {tab === 'agenda' ? (
           sorted.length === 0 ? (
-            <p className="rounded-[18px] border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
+            <p className="rounded-ds-lg border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
               Sem compromissos agendados.
             </p>
           ) : (
             sorted.map((event) => <EventRow key={event.id} event={event} showDate />)
           )
         ) : circulars.length === 0 ? (
-          <p className="rounded-[18px] border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
+          <p className="rounded-ds-lg border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
             Sem comunicados de momento.
           </p>
         ) : (

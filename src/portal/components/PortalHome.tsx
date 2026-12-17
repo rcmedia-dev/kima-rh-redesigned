@@ -77,13 +77,13 @@ export function PortalHome({
     <div>
       <div className="mb-[18px] mt-2">
         <p className="text-[14px] text-ds-muted">{greeting(now)}</p>
-        <h1 className="mt-0.5 text-[28px] font-semibold leading-[1.1] tracking-[-0.5px] text-ds-ink">
+        <h1 className="mt-0.5 text-ds-display text-ds-ink">
           {data.employee.name}
         </h1>
         <p className="mt-1.5 text-[12px] text-ds-muted">{formatLongDate(now)}</p>
       </div>
 
-      <div className="relative overflow-hidden rounded-[24px] bg-ds-brand p-5 text-white">
+      <div className="relative overflow-hidden rounded-ds-lg bg-ds-brand-gradient p-5 text-white">
         <div className="pointer-events-none absolute -right-[52px] -top-[72px] h-[184px] w-[184px] rounded-full bg-white/[0.08]" />
         <div className="pointer-events-none absolute -bottom-[60px] -left-[30px] h-[130px] w-[130px] rounded-full bg-white/[0.06]" />
 
@@ -111,7 +111,7 @@ export function PortalHome({
           ].map((row) => (
             <div
               key={row.label}
-              className="flex flex-col gap-0.5 rounded-[14px] bg-white/[0.14] px-2.5 py-[9px]"
+              className="flex flex-col gap-0.5 rounded-ds bg-white/[0.14] px-2.5 py-[9px]"
             >
               <span className="text-[10.5px] text-white/75">{row.label}</span>
               <strong className="text-[14px] font-semibold tabular-nums">{row.value}</strong>
@@ -124,7 +124,7 @@ export function PortalHome({
           onClick={onPunch}
           disabled={hasExit}
           className={cn(
-            'relative z-[1] mt-[15px] flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-[14px] font-semibold text-ds-brand-ink transition-colors hover:bg-white/90',
+            'relative z-[1] mt-[15px] flex h-12 w-full items-center justify-center gap-2 rounded-ds bg-white text-[14px] font-semibold text-ds-brand-ink transition-colors hover:bg-white/90',
             hasExit && 'cursor-default opacity-85'
           )}
         >
@@ -140,13 +140,13 @@ export function PortalHome({
         {quickStats.map((stat) => (
           <div
             key={stat.label}
-            className="flex items-center gap-2.5 rounded-[18px] border border-ds-line bg-ds-surface p-[13px]"
+            className="flex items-center gap-2.5 rounded-ds-lg border border-ds-line bg-ds-surface p-[13px]"
           >
             <IconTile tone={stat.tone}>
               <MdIcon name={stat.icon} className="text-[22px]" />
             </IconTile>
             <div className="min-w-0">
-              <strong className="block text-[18px] font-semibold leading-none tabular-nums text-ds-ink">
+              <strong className="block text-ds-title tabular-nums text-ds-ink">
                 {stat.value}
               </strong>
               <small className="mt-0.5 block text-[11px] text-ds-muted">{stat.label}</small>
@@ -161,7 +161,7 @@ export function PortalHome({
           <button
             type="button"
             onClick={onOpenAgenda}
-            className="text-[13px] font-semibold text-ds-brand"
+            className="text-[13px] font-semibold text-ds-brand-ink"
           >
             Ver tudo
           </button>
@@ -169,7 +169,7 @@ export function PortalHome({
       />
       <div className="flex flex-col gap-2">
         {agendaEvents.length === 0 ? (
-          <p className="rounded-[18px] border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
+          <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
             Sem compromissos agendados.
           </p>
         ) : (
@@ -184,9 +184,9 @@ export function PortalHome({
             key={action.label}
             type="button"
             onClick={action.onClick}
-            className="flex min-h-[92px] flex-col items-center gap-[7px] rounded-[18px] border border-ds-line bg-ds-surface px-[5px] py-[13px] transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft"
+            className="flex min-h-[92px] flex-col items-center gap-[7px] rounded-ds-lg border border-ds-line bg-ds-surface px-[5px] py-[13px] transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-ds-brand-soft text-ds-brand">
+            <span className="grid h-10 w-10 place-items-center rounded-ds bg-ds-brand-soft text-ds-brand">
               <MdIcon name={action.icon} className="text-[22px]" />
             </span>
             <span className="text-center text-[11px] font-semibold leading-tight text-ds-body">
@@ -202,7 +202,7 @@ export function PortalHome({
           <button
             type="button"
             onClick={onOpenCirculars}
-            className="text-[13px] font-semibold text-ds-brand"
+            className="text-[13px] font-semibold text-ds-brand-ink"
           >
             Ver todos
           </button>
@@ -210,7 +210,7 @@ export function PortalHome({
       />
       <div className="flex flex-col gap-2">
         {circulars.length === 0 ? (
-          <p className="rounded-[18px] border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
+          <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
             Sem comunicados de momento.
           </p>
         ) : (

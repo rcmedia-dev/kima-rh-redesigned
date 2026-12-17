@@ -33,11 +33,11 @@ function InfoItem({ icon, label, value, className }: InfoItemProps) {
   return (
     <div
       className={cn(
-        'flex min-w-0 items-start gap-[9px] rounded-[14px] bg-ds-surface-muted p-2.5',
+        'flex min-w-0 items-start gap-[9px] rounded-ds bg-ds-surface-muted p-2.5',
         className
       )}
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-ds-surface text-[16px] text-ds-brand">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-ds-sm bg-ds-surface text-[16px] text-ds-brand">
         <MdIcon name={icon} className="text-[16px]" />
       </span>
       <div className="min-w-0">
@@ -81,9 +81,9 @@ export function PortalProfile({
 
       <section
         aria-label="Identificação do colaborador"
-        className="overflow-hidden rounded-[24px] border border-ds-line bg-ds-surface"
+        className="overflow-hidden rounded-ds-lg border border-ds-line bg-ds-surface"
       >
-        <div className="relative h-[92px] overflow-hidden bg-ds-brand">
+        <div className="relative h-[92px] overflow-hidden bg-ds-brand-gradient">
           <span className="pointer-events-none absolute -right-[30px] -top-[64px] h-[168px] w-[168px] rounded-full bg-white/[0.08]" />
           <span className="pointer-events-none absolute -bottom-[74px] -left-[46px] h-[150px] w-[150px] rounded-full bg-white/[0.06]" />
           <span className="absolute left-4 top-3.5 z-[1] text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ds-on-brand-soft">
@@ -99,7 +99,7 @@ export function PortalProfile({
 
         <div className="relative flex flex-col items-center px-4 pb-[18px] text-center">
           <div className="relative -mt-[42px] rounded-full bg-ds-surface p-1">
-            <div className="grid h-[84px] w-[84px] place-items-center overflow-hidden rounded-full bg-ds-brand text-[27px] font-semibold tracking-[-0.02em] text-ds-on-brand">
+            <div className="grid h-[84px] w-[84px] place-items-center overflow-hidden rounded-full bg-ds-brand-gradient text-[27px] font-semibold tracking-[-0.02em] text-ds-on-brand">
               {employee.photoUrl ? (
                 <img
                   src={employee.photoUrl}
@@ -141,7 +141,7 @@ export function PortalProfile({
 
       <section
         aria-label="Dados pessoais"
-        className="grid grid-cols-2 gap-2 rounded-[20px] border border-ds-line bg-ds-surface p-3"
+        className="grid grid-cols-2 gap-2 rounded-ds-lg border border-ds-line bg-ds-surface p-3"
       >
         <InfoItem
           icon="fa-envelope"
@@ -167,10 +167,10 @@ export function PortalProfile({
 
       <section
         aria-label="Preferências"
-        className="rounded-[20px] border border-ds-line bg-ds-surface px-3.5 py-0.5"
+        className="rounded-ds-lg border border-ds-line bg-ds-surface px-3.5 py-0.5"
       >
         <div className="flex items-center gap-3 border-b border-ds-line-soft py-3.5">
-          <IconTile tone="neutral" className="h-9 w-9 rounded-[12px]">
+          <IconTile tone="neutral" className="h-9 w-9 rounded-ds-sm">
             <MdIcon name="fa-moon" className="text-[17px]" />
           </IconTile>
           <div className="min-w-0 flex-1">
@@ -183,7 +183,7 @@ export function PortalProfile({
         </div>
 
         <div className="flex items-center gap-3 py-3.5">
-          <IconTile tone="neutral" className="h-9 w-9 rounded-[12px]">
+          <IconTile tone="neutral" className="h-9 w-9 rounded-ds-sm">
             <MdIcon name="fa-bell" className="text-[17px]" />
           </IconTile>
           <div className="min-w-0 flex-1">
@@ -206,7 +206,7 @@ export function PortalProfile({
 
       <section
         aria-label="Sessão"
-        className="rounded-[20px] border border-ds-line bg-ds-surface p-4"
+        className="rounded-ds-lg border border-ds-line bg-ds-surface p-4"
       >
         <div className="flex items-start gap-2.5">
           <MdIcon name="fa-shield-halved" className="mt-0.5 text-[15px] text-ds-subtle" />
@@ -245,10 +245,10 @@ export function PortalProfile({
           onClick={(event) => {
             if (event.target === event.currentTarget) setConfirmLogout(false);
           }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#322f37]/[0.42] p-6"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(15,23,42,0.45)] p-6"
         >
-          <div className="w-full max-w-[320px] rounded-[28px] bg-ds-surface p-[22px]">
-            <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-ds-danger-soft text-[20px] text-ds-danger-ink">
+          <div className="w-full max-w-[320px] rounded-ds-lg bg-ds-surface p-[22px]">
+            <span className="grid h-11 w-11 place-items-center rounded-ds bg-ds-danger-soft text-[20px] text-ds-danger-ink">
               <MdIcon name="fa-arrow-right-from-bracket" className="text-[20px]" />
             </span>
             <h2
@@ -265,14 +265,14 @@ export function PortalProfile({
               <button
                 type="button"
                 onClick={() => setConfirmLogout(false)}
-                className="h-11 rounded-full px-4 text-[13px] font-semibold text-ds-brand-ink transition-colors hover:bg-ds-brand-soft"
+                className="h-11 rounded-ds px-4 text-[13px] font-semibold text-ds-brand-ink transition-colors hover:bg-ds-brand-soft"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={onLogout}
-                className="h-11 rounded-full bg-ds-danger px-4 text-[13px] font-semibold text-white transition-[filter] hover:brightness-105"
+                className="h-11 rounded-ds bg-ds-danger px-4 text-[13px] font-semibold text-white transition-[filter] hover:brightness-105"
               >
                 Terminar
               </button>

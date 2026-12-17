@@ -8,9 +8,8 @@ import {
   PayrollStatusBadge,
   PayslipBreakdown,
   PortalButton,
-  SectionHead,
 } from './portalUi';
-import { formatShortDate, periodLabel } from './portalUtils';
+import { periodLabel } from './portalUtils';
 
 interface PortalPayslipsProps {
   data: PortalData;
@@ -26,10 +25,7 @@ export function PortalPayslips({ data, onOpenPayslip, onDownload }: PortalPaysli
   if (!current) {
     return (
       <div>
-        <PageHead
-          title="Recibos"
-          description="Consulte e descarregue os seus vencimentos."
-        />
+        <PageHead eyebrow="Folha de pagamento" title="Recibos" />
         <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
           Ainda não existem recibos disponíveis.
         </p>
@@ -41,25 +37,21 @@ export function PortalPayslips({ data, onOpenPayslip, onDownload }: PortalPaysli
 
   return (
     <div>
-      <PageHead
-        title="Recibos"
-        description="Consulte e descarregue os seus vencimentos."
-      />
+      <PageHead eyebrow="Folha de pagamento" title="Recibos" />
 
-      <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-[18px]">
-        <div className="flex items-center justify-between gap-2.5">
-          <h3 className="text-[14px] font-semibold text-ds-ink">{periodLabel(current.period)}</h3>
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+        <div className="flex items-start justify-between gap-2.5">
+          <div>
+            <span className="text-ds-micro uppercase text-ds-subtle">
+              Mais recente · {periodLabel(current.period)}
+            </span>
+            <strong className="mt-1 block text-[28px] font-bold leading-none tracking-[-0.01em] tabular-nums text-ds-ink">
+              {formatMoney(net)}{' '}
+              <small className="text-[15px] font-medium tracking-normal text-ds-muted">AOA</small>
+            </strong>
+            <p className="mt-1 text-[11.5px] text-ds-muted">valor líquido recebido</p>
+          </div>
           <PayrollStatusBadge status={current.status} />
-        </div>
-
-        <div className="mt-4">
-          <span className="text-[10.5px] font-bold uppercase tracking-[0.03em] text-ds-muted">
-            Valor líquido
-          </span>
-          <strong className="mt-1 block text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ds-ink">
-            {formatMoney(net)}{' '}
-            <small className="text-[12px] font-medium tracking-normal text-ds-muted">AOA</small>
-          </strong>
         </div>
 
         <PayslipBreakdown entry={current} />
@@ -68,56 +60,47 @@ export function PortalPayslips({ data, onOpenPayslip, onDownload }: PortalPaysli
           <PortalButton
             variant="secondary"
             className="flex-1"
-            onClick={() => onOpenPayslip(current.period)}
-          >
-            <MdIcon name="fa-eye" className="text-[16px]" />
-            Ver detalhe
-          </PortalButton>
-          <PortalButton
-            variant="primary"
-            className="flex-1"
             onClick={() => onDownload(current.period)}
           >
             <MdIcon name="fa-download" className="text-[16px]" />
             Descarregar
           </PortalButton>
+          <PortalButton
+            variant="primary"
+            className="flex-[1.4]"
+            onClick={() => onOpenPayslip(current.period)}
+          >
+            Ver detalhe
+          </PortalButton>
         </div>
       </div>
 
       {history.length > 0 && (
-        <>
-          <SectionHead title="Histórico" hint={current.period.slice(0, 4)} />
-          <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-2">
-            {history.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => onOpenPayslip(entry.period)}
-                className="flex w-full items-center gap-3 border-b border-ds-line-soft py-3.5 text-left last:border-b-0"
-              >
-                <IconTile tone="brand">
-                  <MdIcon name="fa-wallet" className="text-[18px]" />
-                </IconTile>
-                <div className="min-w-0 flex-1">
-                  <strong className="block text-[12.5px] font-semibold text-ds-ink">
-                    {periodLabel(entry.period)}
-                  </strong>
-                  <small className="mt-0.5 block text-[11px] text-ds-muted">
-                    {entry.paidAt
-                      ? `Pago em ${formatShortDate(entry.paidAt.slice(0, 10))}`
-                      : entry.status}
-                  </small>
-                </div>
-                <div className="flex flex-col items-end gap-[3px]">
-                  <strong className="text-[12.5px] tabular-nums text-ds-ink">
-                    {formatMoney(payrollNet(entry))} AOA
-                  </strong>
-                  <PayrollStatusBadge status={entry.status} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="mt-3.5 rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+          <h3 className="mb-1 text-ds-heading text-ds-ink">Histórico</h3>
+          {history.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => onOpenPayslip(entry.period)}
+              className="flex w-full items-center gap-3 border-b border-ds-line-soft py-3 text-left last:border-b-0"
+            >
+              <IconTile tone="success">
+                <MdIcon name="fa-wallet" className="text-[17px]" />
+              </IconTile>
+              <div className="min-w-0 flex-1">
+                <p className="text-ds-body font-semibold text-ds-ink">
+                  {periodLabel(entry.period)}
+                </p>
+                <p className="mt-0.5 text-ds-xs text-ds-muted">Recibo de vencimento</p>
+              </div>
+              <span className="text-ds-label font-bold tabular-nums text-ds-ink">
+                {formatMoney(payrollNet(entry))} AOA
+              </span>
+              <MdIcon name="fa-chevron-right" className="text-[13px] text-ds-subtle" />
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

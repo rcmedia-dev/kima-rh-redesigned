@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
-import { MdIcon, PortalButton } from './portalUi';
+import { MdIcon } from './portalUi';
 
 interface QrScannerProps {
   onResult: (text: string) => void;
@@ -112,20 +112,17 @@ export function QrScanner({ onResult, onClose }: QrScannerProps) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#0f172a]">
-      <div className="flex items-center justify-between px-4 pb-2 pt-[calc(14px+env(safe-area-inset-top))] text-white">
-        <div>
-          <p className="text-[15px] font-semibold">Ler código QR</p>
-          <p className="text-[11.5px] text-white/65">Aponte para o código do Kima RH</p>
-        </div>
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#0f172a] text-white">
+      <div className="flex items-center gap-2.5 px-[18px] pb-2 pt-[calc(22px+env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={onClose}
           aria-label="Fechar leitor"
-          className="grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-ds-sm text-white transition-colors hover:bg-white/10"
         >
           <MdIcon name="fa-xmark" className="text-[18px]" />
         </button>
+        <p className="text-[15px] font-bold">Ler código QR</p>
       </div>
 
       <div className="relative flex-1 overflow-hidden">
@@ -140,23 +137,24 @@ export function QrScanner({ onResult, onClose }: QrScannerProps) {
 
         {/* Moldura de leitura */}
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="relative h-[240px] w-[240px]">
+          <div className="relative h-[230px] w-[230px]">
             {[
-              'left-0 top-0 border-l-2 border-t-2 rounded-tl-[16px]',
-              'right-0 top-0 border-r-2 border-t-2 rounded-tr-[16px]',
-              'bottom-0 left-0 border-b-2 border-l-2 rounded-bl-[16px]',
-              'bottom-0 right-0 border-b-2 border-r-2 rounded-br-[16px]',
+              'left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-[10px]',
+              'right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-[10px]',
+              'bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[10px]',
+              'bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-[10px]',
             ].map((corner) => (
               <span
                 key={corner}
-                className={`absolute h-8 w-8 border-white/90 ${corner}`}
+                className={`absolute h-11 w-11 border-[#a78bfa] ${corner}`}
               />
             ))}
+            <span className="qr-scanline absolute left-[14px] right-[14px] h-[2px] bg-[#a78bfa] shadow-[0_0_12px_#a78bfa]" />
           </div>
         </div>
 
         {(starting || error) && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 px-8 text-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0f172a]/80 px-8 text-center">
             {starting ? (
               <>
                 <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
@@ -168,18 +166,32 @@ export function QrScanner({ onResult, onClose }: QrScannerProps) {
                   <MdIcon name="fa-camera" className="text-[20px]" />
                 </span>
                 <p className="text-[12.5px] leading-relaxed text-white/85">{error}</p>
-                <PortalButton variant="secondary" onClick={onClose}>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-11 items-center justify-center rounded-ds bg-white px-[26px] text-[13px] font-semibold text-ds-brand-ink transition-[filter] hover:brightness-95"
+                >
                   Voltar
-                </PortalButton>
+                </button>
               </>
             )}
           </div>
         )}
       </div>
 
-      <p className="px-8 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 text-center text-[11.5px] leading-relaxed text-white/65">
-        O código é renovado periodicamente. Se expirar, peça ao RH para gerar um novo.
+      <p className="px-8 pt-3 text-center text-[11.5px] leading-relaxed text-white/65">
+        Aponte a câmara para o código QR do ponto da empresa. O código é renovado
+        periodicamente; se expirar, peça ao RH para gerar um novo.
       </p>
+      <div className="flex justify-center px-8 pb-[calc(22px+env(safe-area-inset-bottom))] pt-4">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-11 items-center justify-center rounded-ds bg-white px-[26px] text-[13px] font-semibold text-ds-brand-ink transition-[filter] hover:brightness-95"
+        >
+          Cancelar
+        </button>
+      </div>
     </div>
   );
 }

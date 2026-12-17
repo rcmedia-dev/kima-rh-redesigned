@@ -26,7 +26,7 @@ export function CircularCard({ circular, onOpen }: CircularCardProps) {
     <button
       type="button"
       onClick={() => onOpen(circular)}
-      className="flex w-full items-start gap-3 rounded-ds-lg border border-ds-line bg-ds-surface p-3.5 text-left transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft"
+      className="flex w-full items-start gap-3 border-b border-ds-line-soft px-2 py-3 text-left transition-colors last:border-b-0 hover:bg-ds-brand-soft"
     >
       <IconTile tone={circular.category === 'Urgente' ? 'danger' : 'brand'}>
         <MdIcon name="fa-bullhorn" className="text-[19px]" />
@@ -61,14 +61,24 @@ interface CircularsSheetProps {
 export function CircularsSheet({ open, onClose, circulars, onOpenCircular }: CircularsSheetProps) {
   return (
     <PortalSheet open={open} onClose={onClose} labelledBy="circularsSheetTitle">
-      <h2 id="circularsSheetTitle" className="text-[20px] font-semibold text-ds-ink">
-        Comunicados
-      </h2>
-      <p className="mb-4 mt-1 text-[12px] text-ds-muted">
+      <div className="flex items-center justify-between gap-2.5">
+        <h2 id="circularsSheetTitle" className="text-ds-heading text-ds-ink">
+          Comunicados
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+        >
+          <MdIcon name="fa-xmark" className="text-[16px]" />
+        </button>
+      </div>
+      <p className="mb-4 mt-1 text-ds-sm text-ds-muted">
         Avisos e informações partilhados pelo RH.
       </p>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col">
         {circulars.length === 0 ? (
           <p className="rounded-ds-lg border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
             Sem comunicados de momento.
@@ -131,7 +141,7 @@ export function CircularReader({ circular, onClose, loadBody }: CircularReaderPr
       aria-label={circular.title}
       className="absolute inset-0 z-[90] flex flex-col bg-ds-canvas"
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-ds-line bg-ds-surface px-4 pb-3 pt-[calc(18px+env(safe-area-inset-top))]">
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-ds-line bg-ds-surface px-4 py-[14px]">
         <button
           type="button"
           onClick={onClose}
@@ -140,13 +150,8 @@ export function CircularReader({ circular, onClose, loadBody }: CircularReaderPr
         >
           <MdIcon name="fa-arrow-left" className="text-[18px]" />
         </button>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ds-muted">
-            Comunicado
-          </p>
-          <p className="truncate text-[12.5px] font-semibold text-ds-ink">{circular.title}</p>
-        </div>
-        <PortalBadge tone={CATEGORY_TONES[circular.category]}>{circular.category}</PortalBadge>
+        <span className="flex-1 text-[15px] font-bold text-ds-ink">{circular.category}</span>
+        <PortalBadge tone="brand">Comunicado</PortalBadge>
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(28px+env(safe-area-inset-bottom))] pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -181,27 +186,20 @@ export function CircularReader({ circular, onClose, loadBody }: CircularReaderPr
             </PortalButton>
           </div>
         ) : (
-          <article className="circular-reader-paper mx-auto w-full max-w-[760px] rounded-ds-lg bg-white px-6 py-7 text-[#1f2937]">
-            <div className="mb-5 border-b border-[#e5e7eb] pb-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-[#f3f0fa] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5b21b6]">
-                  {circular.category}
-                </span>
-                <span className="text-[10.5px] text-[#6b7280]">{dateLabel(circular)}</span>
-              </div>
-              <h1 className="mt-2.5 text-[22px] font-bold leading-[1.2] text-[#111827]">
-                {circular.title}
-              </h1>
-              <p className="mt-1.5 text-[11px] text-[#6b7280]">
-                {circular.authorName || 'Equipa de RH'}
-              </p>
-            </div>
-
-            <div
-              className="circular-reader-content"
-              dangerouslySetInnerHTML={{ __html: sanitizeCircularHtml(html) }}
-            />
-          </article>
+          <>
+            <h1 className="mx-auto w-full max-w-[760px] text-[22px] font-bold leading-[1.25] text-ds-ink">
+              {circular.title}
+            </h1>
+            <p className="mx-auto mb-3.5 mt-1.5 w-full max-w-[760px] text-ds-sm text-ds-muted">
+              {circular.authorName || 'Equipa de RH'} · {dateLabel(circular)}
+            </p>
+            <article className="circular-reader-paper mx-auto w-full max-w-[760px] rounded-ds-lg border border-ds-line bg-ds-surface px-[18px] py-5">
+              <div
+                className="circular-reader-content"
+                dangerouslySetInnerHTML={{ __html: sanitizeCircularHtml(html) }}
+              />
+            </article>
+          </>
         )}
       </div>
     </div>

@@ -111,6 +111,20 @@
   }
 }
 
+/* ── Portal do colaborador: leitor QR ──────────────────────────────────────── */
+.qr-scanline {
+  animation: qr-scan 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes qr-scan {
+  from {
+    top: 18px;
+  }
+  to {
+    top: 208px;
+  }
+}
+
 /* ── Portal do colaborador: leitor de comunicados ──────────────────────────── */
 .circular-reader-paper {
   font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
@@ -121,7 +135,7 @@
   font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
   font-size: 15px;
   line-height: 1.6;
-  color: #1f2937;
+  color: var(--ds-body);
   overflow-wrap: anywhere;
 }
 

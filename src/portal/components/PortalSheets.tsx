@@ -69,16 +69,26 @@ export function LeaveSheet({ open, onClose, onSubmit }: LeaveSheetProps) {
 
   return (
     <PortalSheet open={open} onClose={onClose} labelledBy="leaveSheetTitle">
-      <h2 id="leaveSheetTitle" className="text-[20px] font-semibold text-ds-ink">
-        Novo pedido
-      </h2>
-      <p className="mb-4 mt-1 text-[12px] text-ds-muted">
+      <div className="flex items-center justify-between gap-2.5">
+        <h2 id="leaveSheetTitle" className="text-ds-heading text-ds-ink">
+          Novo pedido
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+        >
+          <MdIcon name="fa-xmark" className="text-[16px]" />
+        </button>
+      </div>
+      <p className="mb-4 mt-1 text-ds-sm text-ds-muted">
         Indique o tipo de ausência e o período pretendido.
       </p>
 
       <form onSubmit={handleSubmit}>
         <div className="mb-[13px] flex flex-col gap-1.5">
-          <label className="text-[12px] font-semibold text-ds-body">Tipo de ausência</label>
+          <label className="text-ds-sm font-semibold text-ds-body">Tipo de ausência</label>
           <div className="flex flex-wrap gap-1.5">
             {LEAVE_TYPES.map((option) => (
               <label key={option} className="relative cursor-pointer">
@@ -100,7 +110,7 @@ export function LeaveSheet({ open, onClose, onSubmit }: LeaveSheetProps) {
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="mb-[13px] flex flex-col gap-1.5">
-            <label htmlFor="leaveStart" className="text-[12px] font-semibold text-ds-body">
+            <label htmlFor="leaveStart" className="text-ds-sm font-semibold text-ds-body">
               Data de início
             </label>
             <input
@@ -113,7 +123,7 @@ export function LeaveSheet({ open, onClose, onSubmit }: LeaveSheetProps) {
             />
           </div>
           <div className="mb-[13px] flex flex-col gap-1.5">
-            <label htmlFor="leaveEnd" className="text-[12px] font-semibold text-ds-body">
+            <label htmlFor="leaveEnd" className="text-ds-sm font-semibold text-ds-body">
               Data de fim
             </label>
             <input
@@ -128,7 +138,7 @@ export function LeaveSheet({ open, onClose, onSubmit }: LeaveSheetProps) {
         </div>
 
         <div className="mb-[13px] flex flex-col gap-1.5">
-          <label htmlFor="leaveReason" className="text-[12px] font-semibold text-ds-body">
+          <label htmlFor="leaveReason" className="text-ds-sm font-semibold text-ds-body">
             Motivo <span className="font-medium text-ds-subtle">(opcional)</span>
           </label>
           <textarea
@@ -141,21 +151,19 @@ export function LeaveSheet({ open, onClose, onSubmit }: LeaveSheetProps) {
         </div>
 
         {error && (
-          <p className="mb-3 rounded-ds-sm bg-ds-danger-soft px-3 py-2 text-[11.5px] font-medium text-ds-danger-ink">
+          <p
+            role="alert"
+            className="mb-3 rounded-ds-sm border border-ds-danger/30 bg-ds-danger-soft px-3 py-2 text-ds-xs text-ds-danger-ink"
+          >
             {error}
           </p>
         )}
-
-        <p className="mb-3.5 mt-1 flex items-start gap-[7px] text-[11px] leading-snug text-ds-muted">
-          <MdIcon name="fa-circle-info" className="mt-px text-[14px]" />
-          O pedido será enviado para aprovação do responsável de RH.
-        </p>
 
         <div className="mt-2 flex gap-2">
           <PortalButton variant="secondary" className="flex-1" onClick={onClose}>
             Cancelar
           </PortalButton>
-          <PortalButton type="submit" variant="primary" className="flex-1" disabled={busy}>
+          <PortalButton type="submit" variant="primary" className="flex-[1.4]" disabled={busy}>
             {busy ? 'A enviar…' : 'Enviar pedido'}
           </PortalButton>
         </div>
@@ -179,40 +187,39 @@ export function PayslipSheet({ open, onClose, entry, onDownload }: PayslipSheetP
   return (
     <PortalSheet open={open} onClose={onClose} labelledBy="payslipSheetTitle">
       <div className="flex items-center justify-between gap-2.5">
-        <h2 id="payslipSheetTitle" className="text-[20px] font-semibold text-ds-ink">
-          {periodLabel(entry.period)}
+        <h2 id="payslipSheetTitle" className="text-ds-heading text-ds-ink">
+          Recibo · {periodLabel(entry.period)}
         </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+        >
+          <MdIcon name="fa-xmark" className="text-[16px]" />
+        </button>
+      </div>
+
+      <div className="mb-1 mt-4 flex items-center justify-between gap-2.5">
+        <span className="text-ds-micro uppercase text-ds-subtle">Valor líquido</span>
         <PayrollStatusBadge status={entry.status} />
       </div>
-      <p className="mb-4 mt-1 text-[12px] text-ds-muted">
-        Detalhe do processamento salarial.
-      </p>
-
-      <div>
-        <span className="text-[10.5px] font-bold uppercase tracking-[0.03em] text-ds-muted">
-          Valor líquido
-        </span>
-        <strong className="mt-1 block text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ds-ink">
-          {formatMoney(net)}{' '}
-          <small className="text-[12px] font-medium tracking-normal text-ds-muted">AOA</small>
-        </strong>
-      </div>
+      <strong className="block text-[28px] font-bold leading-none tracking-[-0.01em] tabular-nums text-ds-ink">
+        {formatMoney(net)}{' '}
+        <small className="text-[15px] font-medium tracking-normal text-ds-muted">AOA</small>
+      </strong>
 
       <PayslipBreakdown entry={entry} />
 
-      <div className="mt-4 flex gap-2">
-        <PortalButton variant="secondary" className="flex-1" onClick={onClose}>
-          Fechar
-        </PortalButton>
-        <PortalButton
-          variant="primary"
-          className="flex-1"
-          onClick={() => onDownload(entry.period)}
-        >
-          <MdIcon name="fa-download" className="text-[16px]" />
-          Descarregar
-        </PortalButton>
-      </div>
+      <PortalButton
+        variant="primary"
+        block
+        className="mt-4"
+        onClick={() => onDownload(entry.period)}
+      >
+        <MdIcon name="fa-download" className="text-[16px]" />
+        Descarregar recibo (.txt)
+      </PortalButton>
     </PortalSheet>
   );
 }
@@ -248,10 +255,20 @@ export function AgendaSheet({
 
   return (
     <PortalSheet open={open} onClose={onClose} labelledBy="agendaSheetTitle">
-      <h2 id="agendaSheetTitle" className="text-[20px] font-semibold text-ds-ink">
-        Agenda
-      </h2>
-      <p className="mb-3 mt-1 text-[12px] text-ds-muted">
+      <div className="flex items-center justify-between gap-2.5">
+        <h2 id="agendaSheetTitle" className="text-ds-heading text-ds-ink">
+          Agenda
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+        >
+          <MdIcon name="fa-xmark" className="text-[16px]" />
+        </button>
+      </div>
+      <p className="mb-3 mt-1 text-ds-sm text-ds-muted">
         Compromissos e comunicados da equipa.
       </p>
 
@@ -276,7 +293,7 @@ export function AgendaSheet({
         ))}
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col">
         {tab === 'agenda' ? (
           sorted.length === 0 ? (
             <p className="rounded-ds-lg border border-ds-line bg-ds-surface-muted p-4 text-[11.5px] text-ds-muted">
@@ -296,11 +313,6 @@ export function AgendaSheet({
         )}
       </div>
 
-      <div className="mt-4">
-        <PortalButton variant="secondary" block onClick={onClose}>
-          Fechar
-        </PortalButton>
-      </div>
     </PortalSheet>
   );
 }

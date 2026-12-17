@@ -4,7 +4,7 @@ import { cn } from '../lib/utils';
 import { parseAttendanceQr } from '../lib/attendanceQr';
 import { getTenantId } from '../lib/supabase/tenantContext';
 import type { PortalData } from './portalTypes';
-import { IconTile, MdIcon, PageHead, PortalBadge, SectionHead } from './portalUi';
+import { MdIcon, PageHead, PortalBadge } from './portalUi';
 import { QrScanner } from './QrScanner';
 import {
   durationBetween,
@@ -13,6 +13,7 @@ import {
   formatLongDate,
   formatWeekdayShortDate,
   minutesToTime,
+  resolveShiftForDate,
   toMinutes,
   weekDates,
 } from './portalUtils';
@@ -32,12 +33,11 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
   const exit = record?.exit ?? '';
   const hasEntry = Boolean(entry);
   const hasExit = Boolean(exit);
-  const statusLabel = hasExit ? 'Ponto concluído' : hasEntry ? 'Em serviço' : 'Fora de serviço';
   const punchLabel = hasExit
     ? 'Ponto concluído'
     : hasEntry
-      ? 'Ler QR e registar saída'
-      : 'Ler QR e registar entrada';
+      ? 'Registar saída'
+      : 'Registar entrada';
 
   const handleScan = (text: string) => {
     const result = parseAttendanceQr(text, getTenantId());
@@ -52,26 +52,44 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
     onPunch();
   };
 
+  const todayShift = resolveShiftForDate(
+    data.shifts,
+    data.shiftAssignments,
+    data.employee.id,
+    data.today
+  );
   const entryMinutes = entry ? toMinutes(entry) : null;
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const pauseStart = entryMinutes !== null ? minutesToTime(entryMinutes + 270) : '';
-  const pauseEnd = entryMinutes !== null ? minutesToTime(entryMinutes + 330) : '';
 
   const steps = [
-    { label: 'Entrada', time: entry, done: hasEntry },
+    {
+      label: 'Entrada',
+      icon: hasEntry ? 'fa-check' : 'fa-arrow-right-to-bracket',
+      desc: entry ? `${entry}${todayShift ? ` · ${todayShift.name}` : ''}` : (todayShift?.name ?? '—'),
+      done: hasEntry,
+    },
     {
       label: 'Início da pausa',
-      time: entry ? pauseStart : '',
+      icon: hasEntry && entryMinutes !== null && currentMinutes >= entryMinutes + 270 ? 'fa-check' : 'fa-mug-hot',
+      desc: pauseStart ? `Prevista para as ${pauseStart}` : '—',
       done: hasEntry && entryMinutes !== null && currentMinutes >= entryMinutes + 270,
     },
     {
       label: 'Fim da pausa',
-      time: entry ? pauseEnd : '',
+      icon: hasEntry && entryMinutes !== null && currentMinutes >= entryMinutes + 330 ? 'fa-check' : 'fa-clock',
+      desc: '60 minutos após o início',
       done: hasEntry && entryMinutes !== null && currentMinutes >= entryMinutes + 330,
     },
-    { label: 'Saída', time: exit, done: hasExit },
+    {
+      label: 'Saída',
+      icon: hasExit ? 'fa-check' : 'fa-arrow-right-from-bracket',
+      desc: exit || (todayShift ? `Prevista para as ${todayShift.endTime}` : '—'),
+      done: hasExit,
+    },
   ];
   const currentStep = steps.findIndex((step) => !step.done);
+  const doneCount = steps.filter((step) => step.done).length;
 
   const dates = weekDates(now);
   const week = dates.map((date) => {
@@ -80,7 +98,6 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
     return { date, label: weekdayLabel(date), minutes, today: date === data.today };
   });
   const weekTotal = week.reduce((total, day) => total + day.minutes, 0);
-  const weekMissing = Math.max(0, 40 * 60 - weekTotal);
 
   const history = [...data.attendance]
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -88,182 +105,185 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
 
   return (
     <div>
-      <PageHead
-        title="Ponto"
-        description={
-          isQr
-            ? 'Leia o código QR apresentado no Kima RH para registar a entrada ou saída.'
-            : 'O registo é feito no leitor biométrico da empresa.'
-        }
-      />
+      <PageHead eyebrow="Frequência" title="Ponto" />
 
       {scanError && (
-        <div className="mb-3 flex items-start gap-2 rounded-ds border border-ds-danger-soft bg-ds-danger-soft px-3.5 py-3 text-[11.5px] leading-relaxed text-ds-danger-ink">
+        <div
+          role="alert"
+          className="mb-3.5 flex items-start gap-2 rounded-ds-sm border border-ds-danger/30 bg-ds-danger-soft px-3 py-2 text-ds-xs leading-relaxed text-ds-danger-ink"
+        >
           <MdIcon name="fa-triangle-exclamation" className="mt-0.5 text-[14px]" />
           <span>{scanError}</span>
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-ds-lg border border-ds-line bg-ds-surface px-[18px] py-[22px] text-center">
-        <PortalBadge tone={hasEntry ? 'success' : 'neutral'} dot>
-          {statusLabel}
-        </PortalBadge>
-
-        <div className="mt-3 text-[48px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ds-ink">
+      <div className="pb-1 pt-2 text-center">
+        <p className="text-[44px] font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ds-ink">
           {formatClock(now)}
-        </div>
-        <p className="mt-1.5 text-[12px] text-ds-muted">{formatLongDate(now)}</p>
+          <span className="text-[22px] text-ds-subtle">:{String(now.getSeconds()).padStart(2, '0')}</span>
+        </p>
+        <p className="mt-1 text-[12.5px] text-ds-muted">{formatLongDate(now)}</p>
+      </div>
 
-        <div className="my-[22px] flex justify-center">
+      <div className="flex flex-col items-center gap-2.5 px-4 pb-1.5 pt-4">
+        <button
+          type="button"
+          onClick={() => {
+            if (!isQr) return;
+            setScanError('');
+            setScannerOpen(true);
+          }}
+          disabled={hasExit || !isQr}
+          aria-label={isQr ? `Ler código QR para registar ponto: ${punchLabel}` : 'Registo biométrico'}
+          className={cn(
+            'relative flex h-[132px] w-[132px] items-center justify-center rounded-full text-white transition-transform active:scale-[0.96]',
+            hasExit
+              ? 'bg-ds-success'
+              : isQr
+                ? 'bg-ds-brand-gradient shadow-[0_14px_30px_-12px_rgba(124,58,237,0.55)]'
+                : 'bg-ds-line-strong'
+          )}
+        >
+          <span
+            className={cn(
+              'pointer-events-none absolute -inset-[9px] rounded-full border border-dashed',
+              hasExit
+                ? 'border-ds-success-soft'
+                : isQr
+                  ? 'border-ds-brand-tint'
+                  : 'border-ds-line'
+            )}
+          />
+          <MdIcon
+            name={hasExit ? 'fa-check' : isQr ? 'fa-qrcode' : 'fa-fingerprint'}
+            className="text-[38px]"
+          />
+        </button>
+        <p className="text-ds-label font-semibold text-ds-ink">
+          {isQr ? punchLabel : 'Registo biométrico'}
+        </p>
+        <p className="-mt-1.5 text-ds-xs text-ds-muted">
+          {isQr
+            ? hasExit
+              ? 'Todos os registos de hoje estão feitos'
+              : 'Toque e leia o código QR do ponto'
+            : 'Registe o ponto no leitor biométrico da empresa'}
+        </p>
+      </div>
+
+      <div className="mb-3.5 mt-1.5 flex gap-2">
+        <span
+          className={cn(
+            'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-[7px] text-[11px] font-semibold',
+            isQr
+              ? 'border-ds-brand-tint bg-ds-brand-soft text-ds-brand-ink'
+              : 'border-ds-line bg-ds-surface-muted text-ds-muted'
+          )}
+        >
+          <MdIcon name={isQr ? 'fa-qrcode' : 'fa-fingerprint'} className="text-[12px]" />
+          {isQr ? 'Método QR Code' : 'Método biométrico'}
+        </span>
+        {isQr && (
           <button
             type="button"
             onClick={() => {
-              if (!isQr) return;
               setScanError('');
               setScannerOpen(true);
             }}
-            disabled={hasExit || !isQr}
-            aria-label={isQr ? 'Ler código QR para registar ponto' : 'Registo biométrico'}
-            className={cn(
-              'relative flex h-[140px] w-[140px] flex-col items-center justify-center gap-2 rounded-full px-3 text-center text-[12px] font-semibold text-white transition-transform active:scale-[0.98]',
-              hasExit
-                ? 'bg-ds-success'
-                : isQr
-                  ? 'bg-ds-brand-gradient hover:scale-[1.02]'
-                  : 'bg-ds-line-strong'
-            )}
+            disabled={hasExit}
+            className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-ds border border-ds-line-strong bg-ds-surface px-[18px] text-[13px] font-semibold text-ds-body transition-colors hover:border-ds-brand hover:bg-ds-brand-soft hover:text-ds-brand-ink disabled:pointer-events-none disabled:opacity-55"
           >
-            <span
-              className={cn(
-                'pointer-events-none absolute -inset-[9px] rounded-full border border-dashed',
-                hasExit
-                  ? 'border-ds-success-soft'
-                  : isQr
-                    ? 'border-ds-brand-tint'
-                    : 'border-ds-line'
-              )}
-            />
-            <MdIcon
-              name={isQr ? 'fa-qrcode' : 'fa-fingerprint'}
-              className="text-[30px]"
-            />
-            <span>
-              {isQr
-                ? hasExit
-                  ? 'Ponto concluído'
-                  : punchLabel
-                : 'Registo biométrico'}
-            </span>
+            <MdIcon name="fa-qrcode" className="text-[14px]" />
+            Ler QR
           </button>
-        </div>
-
-        <p className="mt-3 text-[11px] text-ds-muted">
-          {isQr
-            ? 'Método ativo: código QR · a empresa renova o código periodicamente.'
-            : 'Método ativo: biometria. Registe o ponto no leitor da empresa.'}
-        </p>
-
-        <div className="grid grid-cols-2 gap-2.5 border-t border-ds-line-soft pt-3.5">
-          <div className="flex flex-col gap-[3px] text-left">
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
-              Entrada
-            </span>
-            <strong className="text-[15px] tabular-nums text-ds-ink">{entry || '—'}</strong>
-          </div>
-          <div className="flex flex-col gap-[3px] text-left">
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
-              Trabalhado
-            </span>
-            <strong className="text-[15px] tabular-nums text-ds-ink">
-              {formatDuration(data.workedMinutes)}
-            </strong>
-          </div>
-        </div>
+        )}
       </div>
 
       {scannerOpen && (
         <QrScanner onResult={handleScan} onClose={() => setScannerOpen(false)} />
       )}
 
-      <SectionHead title="Hoje" hint={formatWeekdayShortDate(data.today)} />
-      <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-2">
+      <div className="mb-3.5 rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+        <div className="mb-2 flex items-start justify-between gap-2.5">
+          <h3 className="text-ds-heading text-ds-ink">Passos do dia</h3>
+          <PortalBadge tone="info">
+            {doneCount} de 4 registados
+          </PortalBadge>
+        </div>
         {steps.map((step, index) => {
           const isCurrent = index === currentStep;
           return (
-            <div
-              key={step.label}
-              className="flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0"
-            >
+            <div key={step.label} className="flex items-start gap-3 px-0.5 py-2.5">
               <span
                 className={cn(
-                  'h-2.5 w-2.5 shrink-0 rounded-full',
+                  'grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors',
                   step.done
-                    ? 'bg-ds-success'
+                    ? 'border-transparent bg-ds-success-soft text-ds-success-ink'
                     : isCurrent
-                      ? 'bg-ds-brand'
-                      : 'bg-ds-line-strong'
+                      ? 'border-ds-brand bg-ds-brand-soft text-ds-brand-ink'
+                      : 'border-ds-line-strong bg-ds-surface text-ds-subtle'
                 )}
-              />
-              <div className="min-w-0 flex-1">
-                <strong className="block text-[12.5px] font-semibold text-ds-ink">
-                  {step.label}
-                </strong>
-                <small className="mt-0.5 block text-[11px] tabular-nums text-ds-muted">
-                  {step.time || '—'}
-                </small>
+              >
+                <MdIcon name={step.icon} className="text-[13px]" />
+              </span>
+              <div className="min-w-0 flex-1 pt-px">
+                <p className="text-ds-body font-semibold text-ds-ink">{step.label}</p>
+                <p className="mt-px text-ds-xs tabular-nums text-ds-muted">{step.desc}</p>
               </div>
               {step.done ? (
                 <PortalBadge tone="success">Registado</PortalBadge>
               ) : isCurrent ? (
+                <PortalBadge tone="warning" dot>
+                  Pendente
+                </PortalBadge>
+              ) : (
                 <PortalBadge tone="neutral">Pendente</PortalBadge>
-              ) : null}
+              )}
             </div>
           );
         })}
       </div>
 
-      <SectionHead title="Resumo da semana" hint="40h previstas" />
-      <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-3.5 pb-3 pt-4">
-        <div className="flex items-end justify-between gap-2.5">
+      <div className="mb-3.5 rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+        <div className="mb-3 flex items-start justify-between gap-2.5">
+          <div>
+            <h3 className="text-ds-heading text-ds-ink">Esta semana</h3>
+            <p className="mt-0.5 text-ds-xs text-ds-muted">Horas trabalhadas por dia · meta 40h</p>
+          </div>
+          <PortalBadge tone="brand">{formatDuration(weekTotal)}</PortalBadge>
+        </div>
+        <div className="flex h-[118px] items-end gap-2.5 px-1 pt-2">
           {week.map((day) => {
             const height = day.minutes > 0 ? Math.min(100, Math.round((day.minutes / 480) * 100)) : 8;
             return (
-              <div key={day.date} className="flex flex-1 flex-col items-center gap-2">
-                <div className="flex h-[78px] w-full items-end justify-center">
-                  <span
-                    className={cn(
-                      'min-h-2 w-full max-w-[26px] rounded-b-[4px] rounded-t-[7px]',
-                      day.today ? 'bg-ds-brand-gradient' : 'bg-ds-brand-tint'
-                    )}
-                    style={{ height: `${height}%` }}
-                  />
-                </div>
-                <small
+              <div key={day.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                <span
                   className={cn(
-                    'text-[10px] font-semibold',
-                    day.today ? 'text-ds-brand-ink' : 'text-ds-muted'
+                    'max-h-full w-full max-w-[34px] rounded-b-[4px] rounded-t-[7px]',
+                    day.today ? 'bg-ds-brand-gradient' : 'bg-ds-line-strong'
+                  )}
+                  style={{ height: `${height}%` }}
+                />
+                <span
+                  className={cn(
+                    'text-[11px] font-semibold',
+                    day.today ? 'text-ds-brand-ink' : 'text-ds-subtle'
                   )}
                 >
                   {day.label}
-                </small>
+                </span>
               </div>
             );
           })}
         </div>
-        <div className="mt-3 flex items-center justify-between border-t border-ds-line-soft pt-3 text-[11px] text-ds-muted">
-          <span>{formatDuration(weekTotal)} registadas</span>
-          <span>{formatDuration(weekMissing)} em falta</span>
-        </div>
       </div>
 
-      <SectionHead title="Histórico" hint="Últimos dias" />
-      {history.length === 0 ? (
-        <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
-          Ainda não existem registos de ponto.
-        </p>
-      ) : (
-        <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-2">
-          {history.map((item) => {
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+        <h3 className="mb-1 text-ds-heading text-ds-ink">Histórico recente</h3>
+        {history.length === 0 ? (
+          <p className="py-2 text-ds-xs text-ds-muted">Ainda não existem registos de ponto.</p>
+        ) : (
+          history.map((item) => {
             const tone =
               item.status === 'Presente'
                 ? 'success'
@@ -271,36 +291,30 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
                   ? 'warning'
                   : item.status === 'Férias'
                     ? 'info'
-                    : 'danger';
+                    : ('danger' as const);
+            const hasBoth = Boolean(item.entry && item.exit);
             return (
               <div
                 key={item.id}
                 className="flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0"
               >
-                <IconTile tone="brand">
-                  <MdIcon name="fa-clock" className="text-[18px]" />
-                </IconTile>
                 <div className="min-w-0 flex-1">
-                  <strong className="block text-[12.5px] font-semibold text-ds-ink">
+                  <p className="text-ds-body font-semibold text-ds-ink">
                     {formatWeekdayShortDate(item.date)}
-                  </strong>
-                  <small className="mt-0.5 block text-[11px] text-ds-muted">
+                  </p>
+                  <p className="mt-0.5 text-ds-xs tabular-nums text-ds-muted">
                     {item.entry || '—'} – {item.exit || '—'}
-                  </small>
+                    {hasBoth ? ' · pausa 60 min' : ''}
+                  </p>
                 </div>
-                <div className="flex flex-col items-end gap-[3px]">
-                  <strong className="text-[12.5px] tabular-nums text-ds-ink">
-                    {item.entry && item.exit
-                      ? formatDuration(durationBetween(item.entry, item.exit))
-                      : '—'}
-                  </strong>
-                  <PortalBadge tone={tone}>{item.status}</PortalBadge>
-                </div>
+                <PortalBadge tone={tone} dot>
+                  {item.status}
+                </PortalBadge>
               </div>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
     </div>
   );
 }

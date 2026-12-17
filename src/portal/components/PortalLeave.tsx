@@ -22,6 +22,12 @@ const STATUS_TONES: Record<LeaveRequest['status'], PortalBadgeTone> = {
   Rejeitada: 'danger',
 };
 
+const STATUS_TILES: Record<LeaveRequest['status'], IconTone> = {
+  Pendente: 'warning',
+  Aprovada: 'success',
+  Rejeitada: 'danger',
+};
+
 const FILTERS: { value: LeaveFilter; label: string }[] = [
   { value: 'all', label: 'Todos' },
   { value: 'Pendente', label: 'Pendentes' },
@@ -48,40 +54,43 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
 
   return (
     <div>
-      <PageHead
-        title="Férias e licenças"
-        description="Consulte o seu saldo e faça os pedidos de ausência."
-      />
+      <PageHead eyebrow="Ausências" title="Férias e licenças" />
 
       <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-4">
         <div className="flex items-start justify-between gap-2.5">
           <div>
-            <span className="text-[10.5px] font-bold uppercase tracking-[0.03em] text-ds-muted">
-              Saldo de férias
+            <span className="text-ds-micro uppercase text-ds-subtle">
+              Saldo de férias {new Date().getFullYear()}
             </span>
-            <strong className="mt-1 block text-[27px] font-semibold leading-none tracking-[-0.02em] text-ds-ink">
-              {available}{' '}
-              <small className="text-[12px] font-medium tracking-normal text-ds-muted">
-                de {entitlement} dias
-              </small>
-            </strong>
+            <p className="mt-1">
+              <span className="text-[28px] font-bold leading-none tabular-nums text-ds-ink">
+                {available}
+              </span>{' '}
+              <span className="text-ds-label text-ds-muted">dias disponíveis</span>
+            </p>
           </div>
-          <PortalBadge tone="brand">{new Date().getFullYear()}</PortalBadge>
+          <IconTile tone="brand">
+            <MdIcon name="fa-sun" className="text-[16px]" />
+          </IconTile>
         </div>
 
-        <div className="mt-[15px] h-2 overflow-hidden rounded-full bg-ds-line-soft">
+        <div className="mb-2 mt-3 h-2 overflow-hidden rounded-full bg-ds-line-soft">
           <span
             className="block h-full rounded-full bg-ds-brand-gradient"
             style={{ width: `${progress}%` }}
           />
         </div>
-        <div className="mt-2 flex items-center justify-between text-[11px] text-ds-muted">
-          <span>{used} dias usados</span>
-          <span>{available} disponíveis</span>
-        </div>
+        <p className="text-[11.5px] text-ds-muted">
+          {used} de {entitlement} dias já gozados este ano
+        </p>
+
+        <PortalButton variant="primary" size="lg" block className="mt-3" onClick={onNewRequest}>
+          <MdIcon name="fa-calendar-days" className="text-[16px]" />
+          Novo pedido
+        </PortalButton>
       </div>
 
-      <div className="mb-3 mt-4 flex gap-0.5 rounded-ds-sm border border-ds-line-strong bg-ds-surface-muted p-[3px]">
+      <div className="mb-3.5 mt-3.5 flex gap-0.5 rounded-ds-sm border border-ds-line-strong bg-ds-surface-muted p-[3px]">
         {FILTERS.map((item) => (
           <button
             key={item.value}
@@ -98,7 +107,7 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-[11.5px] text-ds-muted">
+        <p className="rounded-ds-lg border border-ds-line bg-ds-surface p-4 text-ds-xs text-ds-muted">
           Sem pedidos neste filtro.
         </p>
       ) : (
@@ -111,48 +120,28 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
                 className="rounded-ds-lg border border-ds-line bg-ds-surface p-4"
               >
                 <div className="flex items-start gap-3">
-                  <IconTile tone={meta.tone}>
-                    <MdIcon name={meta.icon} className="text-[18px]" />
+                  <IconTile tone={STATUS_TILES[request.status]}>
+                    <MdIcon name={meta.icon} className="text-[17px]" />
                   </IconTile>
                   <div className="min-w-0 flex-1">
-                    <strong className="block text-[13px] font-semibold text-ds-ink">
-                      {request.type}
-                    </strong>
-                    <small className="mt-0.5 block text-[11px] text-ds-muted">
-                      {formatDateRange(request.startDate, request.endDate)}
-                    </small>
+                    <p className="text-[14px] font-semibold text-ds-ink">{request.type}</p>
+                    <p className="mt-0.5 text-ds-xs text-ds-muted">
+                      {formatDateRange(request.startDate, request.endDate)} ·{' '}
+                      {request.workingDays || request.days} dias úteis
+                    </p>
+                    {request.reason && (
+                      <p className="mt-1 text-[12.5px] text-ds-muted">“{request.reason}”</p>
+                    )}
                   </div>
                   <PortalBadge tone={STATUS_TONES[request.status]} dot>
                     {request.status}
                   </PortalBadge>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-dashed border-ds-line pt-2.5 text-[11px] text-ds-muted">
-                  <span>
-                    {request.days} {request.days === 1 ? 'dia' : 'dias'}
-                  </span>
-                  {request.reason && (
-                    <>
-                      <span className="text-ds-line-strong">·</span>
-                      <span>{request.reason}</span>
-                    </>
-                  )}
                 </div>
               </div>
             );
           })}
         </div>
       )}
-
-      <PortalButton
-        variant="primary"
-        size="lg"
-        block
-        className="mt-4"
-        onClick={onNewRequest}
-      >
-        <MdIcon name="fa-plus" className="text-[16px]" />
-        Novo pedido
-      </PortalButton>
     </div>
   );
 }

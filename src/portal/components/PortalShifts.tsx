@@ -1,10 +1,12 @@
-import { weekdayLabel } from '../lib/dates';
+import { cn } from '../lib/utils';
 import type { PortalData } from './portalTypes';
-import { IconTile, MdIcon, PageHead, PortalBadge, SectionHead } from './portalUi';
+import { MdIcon, PageHead, PortalBadge } from './portalUi';
 import {
   formatWeekdayShortDate,
   localIsoDate,
   resolveShiftForDate,
+  shortMonthName,
+  toMinutes,
 } from './portalUtils';
 
 interface PortalShiftsProps {
@@ -22,131 +24,129 @@ const nextDates = (today: string, count: number) => {
 
 export function PortalShifts({ data }: PortalShiftsProps) {
   const dates = nextDates(data.today, 7);
-  const todayShift = resolveShiftForDate(
-    data.shifts,
-    data.shiftAssignments,
-    data.employee.id,
-    data.today
-  );
-  const upcoming = dates.slice(1).map((date) => ({
+  const resolved = dates.map((date) => ({
     date,
-    shift: resolveShiftForDate(
-      data.shifts,
-      data.shiftAssignments,
-      data.employee.id,
-      date
-    ),
+    shift: resolveShiftForDate(data.shifts, data.shiftAssignments, data.employee.id, date),
   }));
+  const todayShift = resolved[0]?.shift;
+
+  const dayTitle = (date: string) => {
+    const d = new Date(`${date}T00:00:00`);
+    if (date === data.today) return `Hoje · ${d.getDate()} ${shortMonthName(d)}`;
+    const weekday = d.toLocaleDateString('pt-PT', { weekday: 'long' });
+    return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${d.getDate()} ${shortMonthName(d)}`;
+  };
+
+  const spanHours = (() => {
+    if (!todayShift) return null;
+    const start = toMinutes(todayShift.startTime);
+    const end = toMinutes(todayShift.endTime);
+    if (start === null || end === null) return null;
+    const hours = (end - start) / 60;
+    return Number.isInteger(hours) ? `${hours}h` : `${hours.toFixed(1).replace('.', ',')}h`;
+  })();
 
   return (
     <div>
       <PageHead
+        eyebrow="Planeamento"
         title="Escalas"
-        description="Consulte o seu turno de hoje e os próximos dias."
+        description="Definidas pelo RH · só leitura"
       />
 
-      <div className="relative overflow-hidden rounded-ds-lg border border-ds-line bg-ds-surface p-[18px]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <IconTile tone="brand" className="h-10 w-10 rounded-ds-sm">
-              <MdIcon name="fa-clock" className="text-[20px]" />
-            </IconTile>
-            <div className="min-w-0">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.03em] text-ds-muted">
-                Turno de hoje
-              </span>
-              <strong className="mt-1 block truncate text-[16px] font-semibold text-ds-ink">
-                {todayShift?.name ?? 'Sem turno atribuído'}
-              </strong>
-              <small className="mt-0.5 block text-[11.5px] text-ds-muted">
-                {formatWeekdayShortDate(data.today)}
-              </small>
-            </div>
+      {todayShift ? (
+        <div className="mb-3.5 rounded-ds-lg border border-ds-brand-tint bg-ds-surface p-4">
+          <div className="flex items-center justify-between gap-2.5">
+            <span className="text-ds-micro uppercase text-ds-brand-ink">
+              Hoje · {todayShift.name}
+            </span>
+            <PortalBadge tone="success" dot>
+              {todayShift.status}
+            </PortalBadge>
           </div>
-          <PortalBadge tone={todayShift ? 'success' : 'neutral'} dot>
-            {todayShift?.shift ?? 'Livre'}
-          </PortalBadge>
-        </div>
-
-        {todayShift ? (
-          <>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-ds bg-ds-surface-muted px-2.5 py-2.5">
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
-                  Horário
-                </span>
-                <strong className="mt-1 block text-[12.5px] tabular-nums text-ds-ink">
-                  {todayShift.startTime} – {todayShift.endTime}
-                </strong>
-              </div>
-              <div className="rounded-ds bg-ds-surface-muted px-2.5 py-2.5">
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
-                  Pausa
-                </span>
-                <strong className="mt-1 block text-[12.5px] tabular-nums text-ds-ink">
-                  {todayShift.breakMinutes} min
-                </strong>
-              </div>
-              <div className="rounded-ds bg-ds-surface-muted px-2.5 py-2.5">
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.03em] text-ds-muted">
-                  Tolerância
-                </span>
-                <strong className="mt-1 block text-[12.5px] tabular-nums text-ds-ink">
-                  {todayShift.toleranceMinutes} min
-                </strong>
-              </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-dashed border-ds-line pt-3 text-[11px] text-ds-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <MdIcon name="fa-location-dot" className="text-[12px]" />
-                {todayShift.department || 'Sem departamento'}
-              </span>
-              {todayShift.notes && (
-                <>
-                  <span className="text-ds-line-strong">·</span>
-                  <span>{todayShift.notes}</span>
-                </>
-              )}
-            </div>
-          </>
-        ) : (
-          <p className="mt-3 rounded-ds bg-ds-surface-muted px-3 py-2.5 text-[11.5px] text-ds-muted">
-            Não tem nenhum turno previsto para hoje.
+          <p className="mt-1 text-[25px] font-bold leading-tight tabular-nums text-ds-ink">
+            {todayShift.startTime} – {todayShift.endTime}
           </p>
-        )}
-      </div>
-
-      <SectionHead title="Próximos dias" hint="7 dias" />
-      <div className="rounded-ds-lg border border-ds-line bg-ds-surface px-4 py-1">
-        {upcoming.map(({ date, shift }) => (
-          <div
-            key={date}
-            className="flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0"
-          >
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm bg-ds-brand-soft text-[10px] font-bold uppercase text-ds-brand-ink">
-              {weekdayLabel(date)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <strong className="block text-[12.5px] font-semibold text-ds-ink">
-                {formatWeekdayShortDate(date)}
-              </strong>
-              <small className="mt-0.5 block truncate text-[11px] text-ds-muted">
-                {shift ? `${shift.name} · ${shift.startTime}–${shift.endTime}` : 'Sem turno'}
-              </small>
-            </div>
-            {shift ? (
-              <PortalBadge tone="brand">{shift.shift}</PortalBadge>
-            ) : (
-              <PortalBadge tone="neutral">Livre</PortalBadge>
+          <p className="mt-0.5 text-ds-sm text-ds-muted">
+            {todayShift.days.join(' · ')} · tolerância de {todayShift.toleranceMinutes} minutos
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <PortalBadge tone="brand">
+              <MdIcon name="fa-mug-hot" className="text-[12px]" />
+              Pausa {todayShift.breakMinutes} min
+            </PortalBadge>
+            <PortalBadge tone="neutral">
+              <MdIcon name="fa-briefcase" className="text-[12px]" />
+              {todayShift.department || 'Sem departamento'}
+            </PortalBadge>
+            {spanHours && (
+              <PortalBadge tone="neutral">
+                <MdIcon name="fa-clock" className="text-[12px]" />
+                {spanHours} / dia
+              </PortalBadge>
             )}
           </div>
-        ))}
-      </div>
+          {todayShift.notes && (
+            <p className="mt-3 border-t border-dashed border-ds-line pt-3 text-[11px] text-ds-muted">
+              {todayShift.notes}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="mb-3.5 rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+          <div className="flex items-center justify-between gap-2.5">
+            <span className="text-ds-micro uppercase text-ds-subtle">Hoje</span>
+            <PortalBadge tone="neutral" dot>
+              Livre
+            </PortalBadge>
+          </div>
+          <p className="mt-2 text-ds-heading text-ds-ink">Sem turno atribuído</p>
+          <p className="mt-0.5 text-ds-sm text-ds-muted">
+            {formatWeekdayShortDate(data.today)} · Não tem nenhum turno previsto para hoje.
+          </p>
+        </div>
+      )}
 
-      <p className="mt-3 flex items-start gap-[7px] text-[11px] leading-snug text-ds-muted">
-        <MdIcon name="fa-circle-info" className="mt-px text-[14px]" />
-        As escalas são definidas pelo RH. Alterações aparecem aqui automaticamente.
-      </p>
+      <div className="rounded-ds-lg border border-ds-line bg-ds-surface p-4">
+        <h3 className="mb-1 text-ds-heading text-ds-ink">Próximos dias</h3>
+        {resolved.map(({ date, shift }) => {
+          const isToday = date === data.today;
+          return (
+            <div
+              key={date}
+              className={cn(
+                'flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0',
+                isToday &&
+                  'mb-1 mt-1 rounded-ds border border-ds-brand-tint bg-ds-brand-soft px-2.5 last:mb-0'
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-ds-sm',
+                  shift
+                    ? 'bg-ds-brand-soft text-ds-brand'
+                    : 'bg-ds-surface-muted text-ds-subtle'
+                )}
+              >
+                <MdIcon name="fa-calendar-check" className="text-[17px]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-ds-body font-semibold text-ds-ink">{dayTitle(date)}</p>
+                <p className="mt-0.5 truncate text-ds-xs text-ds-muted">
+                  {shift ? `${shift.name} · ${shift.startTime}–${shift.endTime}` : 'Folga'}
+                </p>
+              </div>
+              {shift ? (
+                <PortalBadge tone="brand">Turno</PortalBadge>
+              ) : (
+                <PortalBadge tone="neutral" dot>
+                  Livre
+                </PortalBadge>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

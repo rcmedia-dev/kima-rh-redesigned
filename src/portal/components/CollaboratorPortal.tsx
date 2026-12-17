@@ -277,24 +277,22 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
           className="relative flex h-[100dvh] w-full max-w-[520px] flex-col overflow-hidden bg-ds-canvas"
           style={{ overflow: 'clip' }}
         >
-          <header className="relative z-[5] flex shrink-0 items-center justify-between gap-3 bg-ds-canvas px-[18px] pb-3.5 pt-[calc(32px+env(safe-area-inset-top))]">
+          <header className="relative z-[5] flex shrink-0 items-center justify-between gap-2.5 border-b border-ds-line bg-ds-surface px-4 pb-3 pt-[calc(10px+env(safe-area-inset-top))]">
             <div className="flex min-w-0 items-center gap-2.5">
               {branding.logoUrl ? (
                 <img
                   src={branding.logoUrl}
                   alt={branding.name}
-                  className="h-10 w-10 shrink-0 rounded-ds bg-ds-surface-muted object-contain p-1"
+                  className="h-[34px] w-[34px] shrink-0 rounded-ds-sm bg-ds-surface-muted object-contain p-1"
                 />
               ) : (
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-ds-sm bg-ds-brand-gradient text-[13px] font-semibold tracking-[-0.01em] text-white">
+                <div className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-ds-sm bg-ds-brand-gradient text-[11px] font-semibold tracking-[-0.01em] text-white">
                   RH
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-[16px] font-semibold leading-tight tracking-[0.1px] text-ds-ink">
-                  {branding.name}
-                </p>
-                <p className="mt-px text-[11px] text-ds-muted">Portal do colaborador</p>
+                <p className="text-[13.5px] font-semibold leading-tight text-ds-ink">Kima RH</p>
+                <p className="mt-px truncate text-[11.5px] text-ds-muted">{branding.name}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -302,9 +300,9 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 type="button"
                 aria-label="Notificações"
                 onClick={() => setSheet('notifications')}
-                className="relative grid h-10 w-10 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+                className="relative grid h-9 w-9 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
               >
-                <MdIcon name="fa-bell" className="text-[21px]" />
+                <MdIcon name="fa-bell" className="text-[19px]" />
                 {portalNotifications.unreadCount > 0 && (
                   <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-ds-surface bg-ds-danger px-1 text-[9.5px] font-bold text-white">
                     {portalNotifications.unreadCount > 9 ? '9+' : portalNotifications.unreadCount}
@@ -315,13 +313,13 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 type="button"
                 aria-label="Abrir perfil"
                 onClick={() => setTab('perfil')}
-                className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-ds-brand-soft text-[12px] font-semibold text-ds-brand-ink"
+                className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-ds-brand-soft text-[12px] font-semibold text-ds-brand-ink"
               >
                 {data.employee.photoUrl ? (
                   <img
                     src={data.employee.photoUrl}
                     alt={data.employee.name}
-                    className="h-10 w-10 object-cover"
+                    className="h-9 w-9 object-cover"
                   />
                 ) : (
                   initials(data.employee.name)
@@ -332,7 +330,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
 
           <main
             ref={contentRef}
-            className="flex-1 overflow-y-auto overflow-x-hidden px-[18px] pb-7 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-5 pt-[18px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ overscrollBehavior: 'contain' }}
           >
             <motion.div
@@ -385,7 +383,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
 
           <nav
             aria-label="Navegação principal"
-            className="relative z-10 flex shrink-0 items-stretch justify-around gap-0.5 border-t border-ds-line bg-ds-surface px-3 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2"
+            className="relative z-10 flex shrink-0 items-stretch gap-0.5 border-t border-ds-line bg-ds-surface px-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2"
           >
             {TABS.map((item) => {
               const active = tab === item.id;
@@ -397,7 +395,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                   aria-label={item.label}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex flex-1 flex-col items-center gap-1 px-0.5 py-0.5 text-ds-muted transition-colors',
+                    'flex flex-1 flex-col items-center gap-[3px] rounded-ds px-0.5 pb-[5px] pt-[7px] text-ds-muted transition-colors',
                     active ? 'text-ds-brand-ink' : 'hover:text-ds-body'
                   )}
                 >

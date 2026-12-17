@@ -3,6 +3,7 @@ import type {
   HTMLAttributes,
   ReactNode,
 } from 'react';
+import { payrollNet } from '../lib/types';
 import type { CalendarEvent, PayrollEntry, PayrollStatus } from '../lib/types';
 import { formatMoney } from '../lib/money';
 import { cn } from '../lib/utils';
@@ -159,15 +160,21 @@ export function SectionHead({ title, hint, action }: SectionHeadProps) {
 }
 
 interface PageHeadProps {
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
 }
 
-export function PageHead({ title, description }: PageHeadProps) {
+export function PageHead({ eyebrow, title, description }: PageHeadProps) {
   return (
-    <div className="mb-4 mt-2">
-      <h1 className="text-ds-display text-ds-ink">{title}</h1>
-      <p className="mt-1 text-ds-body text-ds-muted">{description}</p>
+    <div className="mb-4">
+      {eyebrow && (
+        <p className="text-ds-micro uppercase text-ds-subtle">{eyebrow}</p>
+      )}
+      <h1 className={cn('text-[22px] font-bold leading-[1.25] text-ds-ink', eyebrow && 'mt-0.5')}>
+        {title}
+      </h1>
+      {description && <p className="mt-0.5 text-ds-body text-ds-muted">{description}</p>}
     </div>
   );
 }
@@ -230,45 +237,30 @@ export function PortalSheet({ open, onClose, labelledBy, children }: PortalSheet
   );
 }
 
-const EVENT_ACCENTS: Record<CalendarEvent['type'], string> = {
-  Formação: 'bg-ds-brand',
-  Reunião: 'bg-ds-info',
-  Entrevista: 'bg-ds-warning',
-  'Evento interno': 'bg-ds-success',
-  Avaliação: 'bg-ds-success',
-};
-
-const EVENT_TONES: Record<CalendarEvent['type'], PortalBadgeTone> = {
+const EVENT_TONES: Record<CalendarEvent['type'], IconTone> = {
   Formação: 'brand',
   Reunião: 'info',
-  Entrevista: 'info',
-  'Evento interno': 'brand',
+  Entrevista: 'warning',
+  'Evento interno': 'success',
   Avaliação: 'warning',
 };
 
 export function EventRow({ event, showDate = false }: { event: CalendarEvent; showDate?: boolean }) {
   return (
-    <div className="flex items-start gap-3 rounded-ds-lg border border-ds-line bg-ds-surface p-3.5">
-      <div className="w-[42px] shrink-0 pt-px text-[13px] font-bold tabular-nums text-ds-ink">
-        {event.startTime}
-        <small className="mt-0.5 block text-[10px] font-medium text-ds-subtle">
-          {event.endTime}
-        </small>
-      </div>
-      <span className={cn('w-[3px] self-stretch rounded-full', EVENT_ACCENTS[event.type])} />
+    <div className="flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0">
+      <IconTile tone={EVENT_TONES[event.type]}>
+        <MdIcon name="fa-calendar-days" className="text-[17px]" />
+      </IconTile>
       <div className="min-w-0 flex-1">
-        <strong className="block text-[13px] font-semibold leading-snug text-ds-ink">
+        <strong className="block truncate text-[13.5px] font-semibold leading-snug text-ds-ink">
           {event.title}
         </strong>
-        <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-ds-muted">
-          <MdIcon name="fa-location-dot" className="text-[11px]" />
-          <span className="truncate">
-            {event.location}
-            {showDate ? ` · ${formatShortDate(event.date)}` : ''}
-          </span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-ds-muted">
+          {showDate ? `${formatShortDate(event.date)} · ` : ''}
+          {event.startTime} · {event.location}
         </span>
       </div>
-      <PortalBadge tone={EVENT_TONES[event.type]}>{event.type}</PortalBadge>
+      <PortalBadge tone="info">{event.startTime}</PortalBadge>
     </div>
   );
 }
@@ -299,10 +291,13 @@ export function PayslipBreakdown({ entry }: { entry: PayrollEntry }) {
   ].filter((row) => row.value !== 0);
 
   return (
-    <div className="mt-4 flex flex-col gap-2 border-t border-ds-line-soft pt-3.5">
+    <div className="mt-3">
       {rows.map((row) => (
-        <div key={row.label} className="flex items-center justify-between text-[12px] text-ds-body">
-          <span>{row.label}</span>
+        <div
+          key={row.label}
+          className="flex items-center justify-between border-b border-ds-line-soft py-2 text-[13px]"
+        >
+          <span className="text-ds-muted">{row.label}</span>
           <span
             className={cn(
               'font-semibold tabular-nums text-ds-ink',
@@ -314,6 +309,12 @@ export function PayslipBreakdown({ entry }: { entry: PayrollEntry }) {
           </span>
         </div>
       ))}
+      <div className="mt-1 flex items-center justify-between border-t border-ds-line pt-3 text-[14px]">
+        <span className="font-bold text-ds-ink">Valor líquido</span>
+        <span className="font-bold tabular-nums text-ds-ink">
+          {formatMoney(payrollNet(entry))} AOA
+        </span>
+      </div>
     </div>
   );
 }

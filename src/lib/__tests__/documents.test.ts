@@ -47,16 +47,28 @@ describe('Recibo de pagamento', () => {
     expect(opened).toBe(true);
     expect(html).toContain('16/12/2026');
     expect(html).not.toContain('2026-12-16T08:42:07.066Z');
-    expect(html).toContain('<h3>Pagamento</h3>');
+    expect(html).toContain('<h3>Vencimentos</h3>');
     expect(html).toContain('<h3>Descontos</h3>');
     expect(html).toContain('Total bruto');
     expect(html).toContain('Total de descontos');
-    expect(html).toContain('INSS do trabalhador');
-    expect(html).toContain('IRT');
+    expect(html).toContain('INSS do trabalhador (3%)');
+    expect(html).toContain('IRPS (15%)');
     expect(html).not.toContain('Base INSS');
     expect(html).not.toContain('Base IRT');
     expect(html).not.toContain('Base de cálculo');
     expect(html).not.toContain('<td>Faltas</td>');
+    // Duas vias A4 + linha de corte
+    expect(html).toContain('1.ª Via · Empresa');
+    expect(html).toContain('2.ª Via · Colaborador');
+    expect(html).toContain('Linha de corte');
+    // Nota de transferência bancária (texto pedido para o documento)
+    expect(html).toContain(
+      'O pagamento é feito via transferência bancária para o IBAN indicado acima. Em caso de dúvida, contacte o departamento de Recursos Humanos.'
+    );
+    // Valor líquido por extenso (450000 + 94814 − 48191,38 = 496622,62)
+    expect(html).toContain(
+      '(quatrocentos e noventa e seis mil, seiscentos e vinte e dois kwanzas e sessenta e dois cêntimos)'
+    );
   });
 
   it('usa o logótipo da empresa no cabeçalho do recibo quando existe', () => {

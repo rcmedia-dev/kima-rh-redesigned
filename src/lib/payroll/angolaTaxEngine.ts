@@ -52,6 +52,7 @@ export interface AngolaTaxResult {
   irt: number;
   irtBracketId?: string;
   irtBracketLabel?: string;
+  irtBracketRate?: number;
   warnings: string[];
 }
 
@@ -227,6 +228,7 @@ export function calculateAngolaTaxes(
     irt: irt.amount.toNumber(),
     irtBracketId: irt.bracket?.id,
     irtBracketLabel: irt.bracket?.label,
+    irtBracketRate: irt.bracket?.rate,
     warnings,
   };
 }

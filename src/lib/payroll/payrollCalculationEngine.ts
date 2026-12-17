@@ -164,7 +164,7 @@ const buildBreakdown = (
 
   lines.push({
     order: 8,
-    label: 'IRT',
+    label: input.rules.irt.tableVersion.includes('IRPS') ? 'IRPS' : 'IRT',
     kind: 'deduction',
     amount: taxes.irt,
     detail: taxes.irtBracketLabel ?? 'Escalão não aplicável',
@@ -280,6 +280,7 @@ export function calculatePayroll(input: PayrollCalculationInput): PayrollCalcula
     irt: irt.toNumber(),
     irtBracketId: taxes.irtBracketId,
     irtBracketLabel: taxes.irtBracketLabel,
+    irtBracketRate: taxes.irtBracketRate,
     absenceHours: resultValues.absenceHours,
     absenceDeductions: resultValues.absenceDeductions,
     lateMinutes: resultValues.lateMinutes,

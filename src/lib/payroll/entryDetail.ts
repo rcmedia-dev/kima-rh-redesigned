@@ -69,6 +69,8 @@ export interface PayrollEntryDetail {
   calculation: PayrollCalculationResult | null;
   inssEmployeeRate: number | null;
   inssEmployerRate: number | null;
+  /** Taxa marginal (%) do escalão de IRPS/IRT aplicável, ou null. */
+  irpsRate: number | null;
 }
 
 export interface BuildPayrollEntryDetailInput {
@@ -124,6 +126,7 @@ export interface DeductionBreakdownResult {
   dailyRate: number;
   absenceHours: number;
   absenceDays: number;
+  irtBracketRate: number | null;
 }
 
 /**
@@ -277,7 +280,9 @@ export function buildDeductionBreakdown({
 
   push({
     id: 'irt',
-    label: 'IRT (Imposto sobre o Rendimento)',
+    label: rules.irt.tableVersion.includes('IRPS')
+      ? 'IRPS (Imposto sobre o Rendimento das Pessoas Singulares)'
+      : 'IRT (Imposto sobre o Rendimento)',
     category: 'fiscal',
     amount: irt,
     formulaOrBasis:
@@ -365,6 +370,7 @@ export function buildDeductionBreakdown({
     dailyRate,
     absenceHours: hours,
     absenceDays: days,
+    irtBracketRate: taxes.irtBracketRate ?? null,
   };
 }
 
@@ -528,12 +534,13 @@ export function buildPayrollEntryDetail({
     : entry.deductions + entry.absenceDeductions;
   const net = payrollNet(entry);
 
-  const inssEmployeeRate = calculation
-    ? resolved?.rules.inss.employeeRate ??
-      (calculation.inssBase > 0
-        ? Number(((calculation.inssEmployee / calculation.inssBase) * 100).toFixed(2))
-        : 3)
-    : null;
+  const inssEmployeeRate =
+    resolved?.rules.inss.employeeRate ??
+    (calculation && calculation.inssBase > 0
+      ? Number(((calculation.inssEmployee / calculation.inssBase) * 100).toFixed(2))
+      : calculation
+        ? 3
+        : null);
   const inssEmployerRate = calculation
     ? resolved?.rules.inss.employerRate ??
       (calculation.inssBase > 0
@@ -642,6 +649,7 @@ export function buildPayrollEntryDetail({
     calculation,
     inssEmployeeRate,
     inssEmployerRate,
+    irpsRate: breakdown?.irtBracketRate ?? calculation?.irtBracketRate ?? null,
   };
 }
 

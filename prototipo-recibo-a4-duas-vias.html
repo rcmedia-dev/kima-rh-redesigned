@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recibo de pagamento — Redesign A4, duas vias (protótipo para aprovação)</title>
+<style>
+  /* ── Tokens (app desktop) ── */
+  :root{
+    --ink:#17202b; --body:#334155; --muted:#5b6b7c; --subtle:#94a3b8;
+    --line:#cfd8e3; --line-soft:#e6ebf2; --soft:#eef2f6;
+    --brand:#7c3aed; --brand-ink:#5b21b6; --brand-soft:#f5f3ff; --brand-tint:#ede9fe;
+    --danger:#be123c;
+    --grad:linear-gradient(135deg,#7c3aed,#6366f1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:#e9edf2;color:var(--body);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  h1,h2,h3,p,dl,dd{margin:0}
+  button{font:inherit;cursor:pointer}
+
+  /* ── Barra de apresentação (não imprime) ── */
+  .toolbar{background:#1e293b;color:#e2e8f0;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
+  .toolbar .t{flex:1;min-width:220px}
+  .toolbar .t b{display:block;color:#fff;font-size:15px}
+  .toolbar .t span{display:block;font-size:12px;color:#94a3b8}
+  .toolbar .zoom{display:flex;align-items:center;gap:6px}
+  .toolbar .zoom button{width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-weight:700}
+  .toolbar .zoom button:hover{background:rgba(255,255,255,.16)}
+  .toolbar .zoom .val{min-width:44px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+  .btn-print{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:12px;background:var(--grad);color:#fff;font-weight:600;font-size:13px;border:0}
+  .btn-print:hover{filter:brightness(1.1)}
+
+  .stage{padding:26px 16px 40px;display:flex;justify-content:center}
+  .viewport{position:relative}
+  .scaler{transform-origin:top left}
+
+  /* ── Folha A4 ── */
+  .sheet{width:210mm;height:297mm;background:#fff;color:var(--ink);padding:10mm 10mm 8mm;margin:0 auto;box-shadow:0 18px 50px -18px rgba(15,23,42,.45);display:flex;flex-direction:column}
+  .via{height:135mm;display:flex;flex-direction:column;overflow:hidden}
+  .cut{height:9mm;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
+  .cut::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:0.4mm dashed #94a3b8}
+  .cut .lbl{position:relative;background:#fff;padding:0 10px;font-size:7.5px;font-weight:700;letter-spacing:.22em;color:var(--subtle);text-transform:uppercase}
+  .cut .scissors{position:absolute;left:0;top:50%;transform:translateY(-52%);background:#fff;padding-right:6px;font-size:12px;color:var(--subtle)}
+
+  /* ── Cabeçalho da via ── */
+  .vhead{display:flex;align-items:center;gap:4mm}
+  .logo{width:15mm;height:15mm;border-radius:2.5mm;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;flex:none;overflow:hidden}
+  .logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .company{flex:1;min-width:0}
+  .company h1{font-size:14.5px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+  .company p{font-size:9px;color:var(--muted);line-height:1.45;margin-top:1mm}
+  .docid{text-align:right;flex:none}
+  .docid h2{font-size:12.5px;font-weight:800;letter-spacing:.06em}
+  .docid p{font-size:9px;color:var(--muted);margin-top:1mm}
+  .via-pill{display:inline-flex;margin-top:2mm;border-radius:999px;padding:1.2mm 3.5mm;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .via-pill.empresa{background:var(--grad);color:#fff}
+  .via-pill.colaborador{border:0.3mm solid var(--brand-tint);background:var(--brand-soft);color:var(--brand-ink)}
+  .accent{height:0.9mm;background:var(--grad);border-radius:999px;margin:3.5mm 0 4mm;flex:none}
+
+  /* ── Dados do funcionário ── */
+  .info{display:grid;grid-template-columns:1.7fr 1fr 1.2fr 1.2fr;gap:3mm 6mm;margin-bottom:4mm}
+  .info .row2{display:contents}
+  .f dt{font-size:7.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle)}
+  .f dd{font-size:10.5px;font-weight:600;color:var(--ink);margin-top:0.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ── Tabelas pagamento/descontos ── */
+  .tables{display:flex;gap:6mm}
+  .tbl{flex:1}
+  .tbl h3{font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--soft);border:0.25mm solid var(--line-soft);border-bottom:0;border-radius:2mm 2mm 0 0;padding:1.8mm 3mm}
+  .tbl table{width:100%;border-collapse:collapse;border:0.25mm solid var(--line-soft);border-top:0}
+  .tbl td{font-size:10.5px;padding:1.7mm 3mm;border-bottom:0.25mm solid var(--line-soft);color:var(--body)}
+  .tbl td.r{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);white-space:nowrap}
+  .tbl td.neg{color:var(--danger)}
+  .tbl tr.total td{border-bottom:0;border-top:0.4mm solid var(--line);font-weight:800;color:var(--ink);background:#fbfcfe;padding-top:2.2mm}
+  .tbl tr.total td.neg{color:var(--danger)}
+
+  /* ── Líquido + extenso ── */
+  .netband{display:flex;align-items:center;justify-content:space-between;gap:6mm;background:var(--brand-soft);border:0.3mm solid var(--brand-tint);border-radius:2.5mm;padding:3mm 4mm;margin-top:4mm}
+  .netband .lb{font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand-ink)}
+  .netband .sb{font-size:8.5px;color:var(--muted)}
+  .netband .vl{font-size:17px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .netband .vl small{font-size:10px;font-weight:600;color:var(--muted)}
+  .extenso{font-size:9.5px;font-style:italic;color:var(--muted);margin-top:2.5mm}
+  .note{font-size:8.5px;color:var(--muted);line-height:1.5;margin-top:2mm}
+
+  /* ── Assinaturas + rodapé ── */
+  .signatures{display:flex;gap:14mm;margin-top:auto;padding-top:4mm}
+  .signatures .sig{flex:1}
+  .signatures .line{border-top:0.35mm solid var(--line);padding-top:1.8mm;font-size:9px;color:var(--muted);line-height:1.5}
+  .signatures .line b{display:block;font-size:9.5px;color:var(--ink);font-weight:600}
+  .vfoot{display:flex;justify-content:space-between;gap:8mm;border-top:0.25mm solid var(--line-soft);margin-top:3mm;padding-top:2mm;font-size:7.5px;color:var(--subtle)}
+
+  @page{size:A4 portrait;margin:0}
+  @media print{
+    body{background:#fff}
+    .toolbar{display:none}
+    .stage{padding:0;display:block}
+    .viewport,.scaler{transform:none!important;width:auto;height:auto}
+    .sheet{box-shadow:none;margin:0;page-break-after:avoid}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="t">
+    <b>Recibo de pagamento — Redesign A4 · 2 vias</b>
+    <span>Uma folha A4 · metade para a empresa, metade para o colaborador · cortar pela linha tracejada</span>
+  </div>
+  <div class="zoom" aria-label="Zoom da folha">
+    <button type="button" id="zoomOut" aria-label="Diminuir zoom">−</button>
+    <span class="val" id="zoomVal">100%</span>
+    <button type="button" id="zoomIn" aria-label="Aumentar zoom">+</button>
+  </div>
+  <button type="button" class="btn-print" id="btnPrint">Imprimir / guardar em PDF</button>
+</div>
+
+<div class="stage">
+  <div class="viewport" id="viewport">
+    <div class="scaler" id="scaler">
+      <article class="sheet" id="sheet">
+
+        <!-- ═══ 1.ª VIA · EMPRESA ═══ -->
+        <section class="via">
+          <header class="vhead">
+            <div class="logo">RC</div>
+            <div class="company">
+              <h1>RC MEDIA ANGOLA — PRESTAÇÃO DE SERVIÇOS, LDA</h1>
+              <p>NIF: 5001234567 · Rua dos Girassóis, nº 24, Maianga, Luanda · Tel.: +244 923 000 000 · rh@rcmedia.ao</p>
+            </div>
+            <div class="docid">
+              <h2>RECIBO DE PAGAMENTO</h2>
+              <p>Referência: REC-2026-12-RH-0042<br>Emitido em: 25/12/2026</p>
+              <span class="via-pill empresa">1.ª Via · Empresa</span>
+            </div>
+          </header>
+          <div class="accent"></div>
+
+          <dl class="info">
+            <div class="f"><dt>Nome do funcionário</dt><dd>Cornelio Teixeira</dd></div>
+            <div class="f"><dt>N.º de funcionário</dt><dd>RH-0042</dd></div>
+            <div class="f"><dt>Cargo</dt><dd>Assistente Administrativo</dd></div>
+            <div class="f"><dt>Departamento</dt><dd>Recursos Humanos</dd></div>
+            <div class="f"><dt>Período</dt><dd>Dezembro 2026</dd></div>
+            <div class="f"><dt>Data de pagamento</dt><dd>25/12/2026</dd></div>
+            <div class="f"><dt>NIF</dt><dd>0056789012</dd></div>
+            <div class="f"><dt>IBAN</dt><dd>AO06 0044 0000 6729 5030 1010 2</dd></div>
+          </dl>
+
+          <div class="tables">
+            <div class="tbl">
+              <h3>Vencimentos</h3>
+              <table>
+                <tr><td>Salário base</td><td class="r">450 000,00</td></tr>
+                <tr><td>Subsídio de alimentação</td><td class="r">30 000,00</td></tr>
+                <tr><td>Subsídio de transporte</td><td class="r">22 500,00</td></tr>
+                <tr><td>Horas extraordinárias</td><td class="r">12 750,00</td></tr>
+                <tr class="total"><td>Total bruto</td><td class="r">515 250,00</td></tr>
+              </table>
+            </div>
+            <div class="tbl">
+              <h3>Descontos</h3>
+              <table>
+                <tr><td>INSS do trabalhador (3%)</td><td class="r neg">− 15 457,50</td></tr>
+                <tr><td>IRPS (10%)</td><td class="r neg">− 48 320,00</td></tr>
+                <tr><td>Falta (1 dia)</td><td class="r neg">− 15 000,00</td></tr>
+                <tr><td>&nbsp;</td><td class="r">&nbsp;</td></tr>
+                <tr class="total"><td>Total de descontos</td><td class="r neg">− 78 777,50</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="netband">
+            <div>
+              <p class="lb">Líquido a pagar</p>
+              <p class="sb">valor líquido recebido</p>
+            </div>
+            <p class="vl">436 472,50 <small>Kz</small></p>
+          </div>
+          <p class="extenso">(quatrocentos e trinta e seis mil, quatrocentos e setenta e dois kwanzas e cinquenta cêntimos)</p>
+          <p class="note">O pagamento é feito via transferência bancária para o IBAN indicado acima. Em caso de dúvida, contacte o departamento de Recursos Humanos.</p>
+
+          <div class="signatures">
+            <div class="sig"><div class="line"><b>Cornelio Teixeira</b>Assinatura do colaborador</div></div>
+            <div class="sig"><div class="line"><b>[Nome e assinatura]</b>Recursos Humanos / Finanças</div></div>
+          </div>
+
+          <footer class="vfoot">
+            <span>RC MEDIA ANGOLA — PRESTAÇÃO DE SERVIÇOS, LDA · NIF 5001234567</span>
+            <span>Recibo REC-2026-12-RH-0042 · Pago · 1.ª via</span>
+          </footer>
+        </section>
+
+        <div class="cut" aria-hidden="true">
+          <span class="scissors">✂</span>
+          <span class="lbl">Linha de corte</span>
+        </div>
+
+        <!-- ═══ 2.ª VIA · COLABORADOR ═══ -->
+        <section class="via">
+          <header class="vhead">
+            <div class="logo">RC</div>
+            <div class="company">
+              <h1>RC MEDIA ANGOLA — PRESTAÇÃO DE SERVIÇOS, LDA</h1>
+              <p>NIF: 5001234567 · Rua dos Girassóis, nº 24, Maianga, Luanda · Tel.: +244 923 000 000 · rh@rcmedia.ao</p>
+            </div>
+            <div class="docid">
+              <h2>RECIBO DE PAGAMENTO</h2>
+              <p>Referência: REC-2026-12-RH-0042<br>Emitido em: 25/12/2026</p>
+              <span class="via-pill colaborador">2.ª Via · Colaborador</span>
+            </div>
+          </header>
+          <div class="accent"></div>
+
+          <dl class="info">
+            <div class="f"><dt>Nome do funcionário</dt><dd>Cornelio Teixeira</dd></div>
+            <div class="f"><dt>N.º de funcionário</dt><dd>RH-0042</dd></div>
+            <div class="f"><dt>Cargo</dt><dd>Assistente Administrativo</dd></div>
+            <div class="f"><dt>Departamento</dt><dd>Recursos Humanos</dd></div>
+            <div class="f"><dt>Período</dt><dd>Dezembro 2026</dd></div>
+            <div class="f"><dt>Data de pagamento</dt><dd>25/12/2026</dd></div>
+            <div class="f"><dt>NIF</dt><dd>0056789012</dd></div>
+            <div class="f"><dt>IBAN</dt><dd>AO06 0044 0000 6729 5030 1010 2</dd></div>
+          </dl>
+
+          <div class="tables">
+            <div class="tbl">
+              <h3>Vencimentos</h3>
+              <table>
+                <tr><td>Salário base</td><td class="r">450 000,00</td></tr>
+                <tr><td>Subsídio de alimentação</td><td class="r">30 000,00</td></tr>
+                <tr><td>Subsídio de transporte</td><td class="r">22 500,00</td></tr>
+                <tr><td>Horas extraordinárias</td><td class="r">12 750,00</td></tr>
+                <tr class="total"><td>Total bruto</td><td class="r">515 250,00</td></tr>
+              </table>
+            </div>
+            <div class="tbl">
+              <h3>Descontos</h3>
+              <table>
+                <tr><td>INSS do trabalhador (3%)</td><td class="r neg">− 15 457,50</td></tr>
+                <tr><td>IRPS (10%)</td><td class="r neg">− 48 320,00</td></tr>
+                <tr><td>Falta (1 dia)</td><td class="r neg">− 15 000,00</td></tr>
+                <tr><td>&nbsp;</td><td class="r">&nbsp;</td></tr>
+                <tr class="total"><td>Total de descontos</td><td class="r neg">− 78 777,50</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="netband">
+            <div>
+              <p class="lb">Líquido a pagar</p>
+              <p class="sb">valor líquido recebido</p>
+            </div>
+            <p class="vl">436 472,50 <small>Kz</small></p>
+          </div>
+          <p class="extenso">(quatrocentos e trinta e seis mil, quatrocentos e setenta e dois kwanzas e cinquenta cêntimos)</p>
+          <p class="note">O pagamento é feito via transferência bancária para o IBAN indicado acima. Em caso de dúvida, contacte o departamento de Recursos Humanos.</p>
+
+          <div class="signatures">
+            <div class="sig"><div class="line"><b>Cornelio Teixeira</b>Assinatura do colaborador</div></div>
+            <div class="sig"><div class="line"><b>[Nome e assinatura]</b>Recursos Humanos / Finanças</div></div>
+          </div>
+
+          <footer class="vfoot">
+            <span>RC MEDIA ANGOLA — PRESTAÇÃO DE SERVIÇOS, LDA · NIF 5001234567</span>
+            <span>Recibo REC-2026-12-RH-0042 · Pago · 2.ª via</span>
+          </footer>
+        </section>
+
+      </article>
+    </div>
+  </div>
+</div>
+
+<script>
+  const sheet = document.getElementById('sheet');
+  const scaler = document.getElementById('scaler');
+  const viewport = document.getElementById('viewport');
+  const zoomVal = document.getElementById('zoomVal');
+  const MM_TO_PX = 96 / 25.4;
+  let scale = 1;
+
+  function fitScale() {
+    const avail = Math.min(window.innerWidth - 32, 210 * MM_TO_PX);
+    return Math.min(1, avail / (210 * MM_TO_PX));
+  }
+  function applyScale(s) {
+    scale = Math.max(0.35, Math.min(1.6, s));
+    scaler.style.transform = `scale(${scale})`;
+    viewport.style.width = 210 * MM_TO_PX * scale + 'px';
+    viewport.style.height = 297 * MM_TO_PX * scale + 'px';
+    zoomVal.textContent = Math.round(scale * 100) + '%';
+  }
+  applyScale(fitScale());
+  document.getElementById('zoomIn').addEventListener('click', () => applyScale(scale + 0.1));
+  document.getElementById('zoomOut').addEventListener('click', () => applyScale(scale - 0.1));
+  document.getElementById('btnPrint').addEventListener('click', () => window.print());
+  window.addEventListener('resize', () => { if (scale === fitScale()) applyScale(fitScale()); });
+</script>
+</body>
+</html>

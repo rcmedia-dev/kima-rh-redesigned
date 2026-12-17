@@ -253,6 +253,8 @@ export interface PayrollCalculationResult {
   irt: number;
   irtBracketId?: string;
   irtBracketLabel?: string;
+  /** Taxa marginal (%) do escalão aplicável (IRPS/IRT). */
+  irtBracketRate?: number;
   absenceHours: number;
   absenceDeductions: number;
   lateMinutes: number;

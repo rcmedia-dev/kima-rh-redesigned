@@ -7,8 +7,9 @@ import { buildPayrollEntryDetail, formatExactMoney } from './entryDetail';
 /**
  * Documentos da folha de pagamento.
  *
- * - Recibo de pagamento: um por funcionário, com salário base, subsídios,
- *   horas extra e descontos detalhados (INSS, IRT, faltas, atrasos e ajuste).
+ * - Recibo de pagamento: folha A4 com duas vias (empresa + colaborador,
+ *   cortar ao meio), com salário base, subsídios, horas extra e descontos
+ *   detalhados (INSS, IRPS/IRT com a taxa do escalão, faltas e atrasos).
  * - Carta ao banco: um ofício por período, com a lista nome + IBAN + valor.
  *
  * Os dois são gerados como HTML imprimível (A4) numa janela nova.
@@ -127,8 +128,8 @@ const headerHtml = (ctx: DocContext, right: string): string => {
   return `<header>${logo}<div class="company"><h1>${esc(c.name || 'Empresa')}</h1><p>${meta}</p></div><div class="doc-title">${right}</div></header>`;
 };
 
-const openDoc = (title: string, body: string): boolean => {
-  const html = `<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+const openDoc = (title: string, body: string, extraCss = ''): boolean => {
+  const html = `<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${CSS}${extraCss}</style></head><body>${body}</body></html>`;
   const win = window.open('', '_blank');
   if (!win) return false;
   win.document.open();
@@ -138,7 +139,214 @@ const openDoc = (title: string, body: string): boolean => {
   return true;
 };
 
-/** Recibo de pagamento de um lançamento. */
+/* ── Recibo A4 em duas vias (empresa + colaborador, cortar ao meio) ── */
+
+const EXT_UNITS = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
+const EXT_TEENS = [
+  'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove',
+];
+const EXT_TENS = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+const EXT_HUNDREDS = [
+  '', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos',
+];
+
+const extensoAte999 = (n: number): string => {
+  if (n === 100) return 'cem';
+  const parts: string[] = [];
+  const hundreds = Math.floor(n / 100);
+  if (hundreds > 0) parts.push(EXT_HUNDREDS[hundreds]);
+  const rest = n % 100;
+  if (rest >= 10 && rest < 20) {
+    parts.push(EXT_TEENS[rest - 10]);
+  } else {
+    const tens = Math.floor(rest / 10);
+    if (tens > 0) parts.push(EXT_TENS[tens]);
+    const units = rest % 10;
+    if (units > 0) parts.push(EXT_UNITS[units]);
+  }
+  return parts.join(' e ');
+};
+
+const extensoInteiro = (n: number): string => {
+  if (n === 0) return 'zero';
+  const groups: { value: number; text: string }[] = [];
+  const millions = Math.floor(n / 1000000);
+  const thousands = Math.floor((n % 1000000) / 1000);
+  const remainder = n % 1000;
+  if (millions > 0) {
+    groups.push({
+      value: millions,
+      text: `${extensoAte999(millions)} ${millions === 1 ? 'milhão' : 'milhões'}`,
+    });
+  }
+  if (thousands > 0) {
+    groups.push({
+      value: thousands,
+      text: thousands === 1 ? 'mil' : `${extensoAte999(thousands)} mil`,
+    });
+  }
+  if (remainder > 0) groups.push({ value: remainder, text: extensoAte999(remainder) });
+  if (groups.length === 1) return groups[0].text;
+  const last = groups[groups.length - 1];
+  const head = groups.slice(0, -1).map((g) => g.text).join(', ');
+  const joiner = last.value < 100 || last.value % 100 === 0 ? ' e ' : ', ';
+  return `${head}${joiner}${last.text}`;
+};
+
+/** Valor por extenso em kwanzas (ex.: "quatrocentos e trinta e seis mil … kwanzas e cinquenta cêntimos"). */
+const extensoKz = (value: number): string => {
+  const totalCents = Math.round(Math.abs(value) * 100);
+  const inteiros = Math.floor(totalCents / 100);
+  const centimos = totalCents % 100;
+  let texto = `${extensoInteiro(inteiros)} kwanzas`;
+  if (centimos > 0) texto += ` e ${extensoInteiro(centimos)} cêntimos`;
+  return texto;
+};
+
+const fmtRate = (rate: number): string => `${String(Number(rate.toFixed(2))).replace('.', ',')}%`;
+
+const RECEIPT_CSS = `
+  @page recibo { size: A4 portrait; margin: 0; }
+  .rc-toolbar{max-width:210mm}
+  .rc-sheet{page:recibo;width:210mm;height:297mm;background:#fff;color:#17202b;padding:10mm 10mm 8mm;margin:0 auto;box-shadow:0 4px 24px rgba(16,24,40,.12);display:flex;flex-direction:column}
+  .rc-via{height:135mm;display:flex;flex-direction:column;overflow:hidden}
+  .rc-cut{height:9mm;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
+  .rc-cut::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:0.4mm dashed #94a3b8}
+  .rc-cutlbl{position:relative;background:#fff;padding:0 10px;font-size:7.5px;font-weight:bold;letter-spacing:.22em;color:#94a3b8;text-transform:uppercase}
+  .rc-scissors{position:absolute;left:0;top:50%;transform:translateY(-52%);background:#fff;padding-right:6px;font-size:12px;color:#94a3b8}
+  .rc-head{display:flex;align-items:center;gap:4mm}
+  .rc-logo{width:15mm;height:15mm;border-radius:2.5mm;background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;display:grid;place-items:center;font-weight:bold;font-size:19px;flex:none;overflow:hidden}
+  .rc-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .rc-company{flex:1;min-width:0}
+  .rc-company h1{margin:0;font-size:14px;font-weight:bold;line-height:1.2}
+  .rc-company p{margin:1mm 0 0;font-size:9px;color:#5b6b7c;line-height:1.45}
+  .rc-docid{text-align:right;flex:none}
+  .rc-docid h2{margin:0;font-size:12px;font-weight:bold;letter-spacing:.06em}
+  .rc-docid p{margin:1mm 0 0;font-size:9px;color:#5b6b7c}
+  .rc-docid .rc-ref{font-weight:bold;color:#17202b}
+  .rc-pill{display:inline-flex;margin-top:2mm;border-radius:999px;padding:1.2mm 3.5mm;font-size:8.5px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase}
+  .rc-pill.empresa{background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff}
+  .rc-pill.colaborador{border:0.3mm solid #ede9fe;background:#f5f3ff;color:#5b21b6}
+  .rc-accent{height:0.9mm;background:linear-gradient(135deg,#7c3aed,#6366f1);border-radius:999px;margin:3.5mm 0 4mm;flex:none}
+  .rc-info{display:grid;grid-template-columns:1.7fr 1fr 1.2fr 1.2fr;gap:3mm 6mm;margin:0 0 4mm}
+  .rc-f dt{font-size:7.5px;font-weight:bold;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8}
+  .rc-f dd{margin:0.6mm 0 0;font-size:10.5px;font-weight:600;color:#17202b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rc-tables{display:flex;gap:6mm}
+  .rc-tbl{flex:1}
+  .rc-tbl h3{margin:0;font-size:8px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:#5b6b7c;background:#eef2f6;border:0.25mm solid #e6ebf2;border-bottom:0;border-radius:2mm 2mm 0 0;padding:1.8mm 3mm}
+  .rc-tbl table{width:100%;border-collapse:collapse;border:0.25mm solid #e6ebf2;border-top:0}
+  .rc-tbl td{font-size:10.5px;padding:1.7mm 3mm;border-bottom:0.25mm solid #e6ebf2;color:#334155;vertical-align:top}
+  .rc-tbl td.r{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#17202b;white-space:nowrap}
+  .rc-tbl td.neg{color:#be123c}
+  .rc-tbl td.detail{color:#5b6b7c;font-size:9.5px}
+  .rc-tbl tr.total td{border-bottom:0;border-top:0.4mm solid #cfd8e3;font-weight:bold;color:#17202b;background:#fbfcfe;padding-top:2.2mm}
+  .rc-tbl tr.total td.neg{color:#be123c}
+  .rc-netband{display:flex;align-items:center;justify-content:space-between;gap:6mm;background:#f5f3ff;border:0.3mm solid #ede9fe;border-radius:2.5mm;padding:3mm 4mm;margin-top:4mm}
+  .rc-netband .rc-lb{margin:0;font-size:8px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:#5b21b6}
+  .rc-netband .rc-sb{margin:0;font-size:8.5px;color:#5b6b7c}
+  .rc-netband .rc-vl{margin:0;font-size:17px;font-weight:bold;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rc-extenso{margin:2.5mm 0 0;font-size:9.5px;font-style:italic;color:#5b6b7c}
+  .rc-note{margin:2mm 0 0;font-size:8.5px;color:#5b6b7c;line-height:1.5}
+  .rc-signatures{display:flex;gap:14mm;margin-top:auto;padding-top:4mm}
+  .rc-signatures .rc-sig{flex:1}
+  .rc-signatures .rc-line{border-top:0.35mm solid #cfd8e3;padding-top:1.8mm;font-size:9px;color:#5b6b7c;line-height:1.5}
+  .rc-signatures .rc-line b{display:block;font-size:9.5px;color:#17202b;font-weight:600}
+  .rc-vfoot{display:flex;justify-content:space-between;gap:8mm;border-top:0.25mm solid #e6ebf2;margin-top:3mm;padding-top:2mm;font-size:7.5px;color:#94a3b8}
+  @media print{ .rc-sheet{box-shadow:none;margin:0} }
+`;
+
+interface ReceiptViaSpec {
+  pillClass: 'empresa' | 'colaborador';
+  pillText: string;
+  viaIndex: number;
+}
+
+const receiptViaHtml = (
+  ctx: DocContext,
+  entry: PayrollEntry,
+  employee: Employee | null,
+  ref: string,
+  today: string,
+  paidDate: string,
+  periodText: string,
+  earningRows: string,
+  deductionRows: string,
+  gross: number,
+  totalDeductions: number,
+  net: number,
+  via: ReceiptViaSpec
+): string => {
+  const c = ctx.company;
+  const logo = ctx.logoUrl
+    ? `<div class="rc-logo"><img src="${esc(ctx.logoUrl)}" alt=""></div>`
+    : `<div class="rc-logo">${esc((c.name || 'E').charAt(0))}</div>`;
+  const meta = [
+    c.nif ? `NIF: ${esc(c.nif)}` : '',
+    c.address,
+    [c.city, c.country].filter(Boolean).join(', '),
+    c.phone ? `Tel.: ${esc(c.phone)}` : '',
+    c.email,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const field = (label: string, value: string) =>
+    `<div class="rc-f"><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
+
+  return `<section class="rc-via">
+      <header class="rc-head">
+        ${logo}
+        <div class="rc-company"><h1>${esc(c.name || 'Empresa')}</h1><p>${meta}</p></div>
+        <div class="rc-docid">
+          <h2>RECIBO DE PAGAMENTO</h2>
+          <p>Referência: <span class="rc-ref">${esc(ref)}</span><br>Emitido em: ${esc(dateShort(today))}</p>
+          <span class="rc-pill ${via.pillClass}">${esc(via.pillText)}</span>
+        </div>
+      </header>
+      <div class="rc-accent"></div>
+      <dl class="rc-info">
+        ${field('Nome do funcionário', entry.employee)}
+        ${field('N.º de funcionário', employee?.employeeNumber ?? '—')}
+        ${field('Cargo', entry.role || '—')}
+        ${field('Departamento', entry.department || '—')}
+        ${field('Período', periodText)}
+        ${field('Data de pagamento', dateShort(paidDate))}
+        ${field('NIF', employee?.nif ?? '—')}
+        ${field('IBAN', formatIban(employee?.iban))}
+      </dl>
+      <div class="rc-tables">
+        <div class="rc-tbl">
+          <h3>Vencimentos</h3>
+          <table>
+            ${earningRows}
+            <tr class="total"><td>Total bruto</td><td class="r">${money(gross)}</td></tr>
+          </table>
+        </div>
+        <div class="rc-tbl">
+          <h3>Descontos</h3>
+          <table>
+            ${deductionRows}
+            <tr class="total"><td>Total de descontos</td><td class="r neg">− ${money(totalDeductions)}</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="rc-netband">
+        <div><p class="rc-lb">Líquido a pagar</p><p class="rc-sb">valor líquido recebido</p></div>
+        <p class="rc-vl">${money(net)}</p>
+      </div>
+      <p class="rc-extenso">(${esc(extensoKz(net))})</p>
+      <p class="rc-note">O pagamento é feito via transferência bancária para o IBAN indicado acima. Em caso de dúvida, contacte o departamento de Recursos Humanos.</p>
+      <div class="rc-signatures">
+        <div class="rc-sig"><div class="rc-line"><b>${esc(entry.employee)}</b>Assinatura do colaborador</div></div>
+        <div class="rc-sig"><div class="rc-line"><b>[Nome e assinatura]</b>Recursos Humanos / Finanças</div></div>
+      </div>
+      <footer class="rc-vfoot">
+        <span>${esc(c.name || '')} · NIF ${esc(c.nif || '—')}</span>
+        <span>Recibo ${esc(ref)} · ${esc(entry.status)} · ${via.viaIndex}.ª via</span>
+      </footer>
+    </section>`;
+};
+
+/** Recibo de pagamento em duas vias A4 (empresa + colaborador, cortar ao meio). */
 export function openPayrollReceipt(entry: PayrollEntry, ctx: DocContext): boolean {
   const employee = ctx.employee ?? null;
   const detail = buildPayrollEntryDetail({
@@ -152,79 +360,78 @@ export function openPayrollReceipt(entry: PayrollEntry, ctx: DocContext): boolea
 
   const net = detail.net;
   const gross = detail.gross;
-  const periodLabel = formatPeriod(entry.period);
+  const periodText = formatPeriod(entry.period);
   const ref = `REC-${entry.period}-${(employee?.employeeNumber || entry.employeeId).replace(/[^A-Za-z0-9-]/g, '')}`;
   const today = new Date().toISOString().slice(0, 10);
   const paidDate = entry.paidAt ?? entry.approvedAt ?? today;
 
-  const earningRows = detail.earnings
+  const earningItems = detail.earnings.filter((item) => item.amount > 0);
+  const deductionItems = detail.deductions
     .filter((item) => item.amount > 0)
-    .map((item) => `<tr><td>${esc(item.label)}</td><td class="r">${money(item.amount)}</td></tr>`)
-    .join('');
+    .map((item) => {
+      if (item.id === 'inss' && detail.inssEmployeeRate != null) {
+        return { ...item, label: `INSS do trabalhador (${fmtRate(detail.inssEmployeeRate)})` };
+      }
+      if (item.id === 'irt') {
+        const name = item.label.startsWith('IRPS') ? 'IRPS' : 'IRT';
+        return {
+          ...item,
+          label:
+            detail.irpsRate && detail.irpsRate > 0
+              ? `${name} (${fmtRate(detail.irpsRate)})`
+              : name,
+        };
+      }
+      return item;
+    });
 
-  const activeDeductions = detail.deductions.filter((item) => item.amount > 0);
-  const deductionRows = activeDeductions
-    .map(
-      (item) =>
-        `<tr><td>${esc(item.label)}</td><td class="r neg">− ${money(item.amount)}</td></tr>`
-    )
-    .join('');
+  const rowCount = Math.max(earningItems.length, deductionItems.length, 4);
+  const padRows = (count: number): string =>
+    Array.from({ length: Math.max(0, rowCount - count) })
+      .map(() => '<tr><td>&nbsp;</td><td class="r">&nbsp;</td></tr>')
+      .join('');
+
+  const earningRows =
+    earningItems
+      .map((item) => `<tr><td>${esc(item.label)}</td><td class="r">${money(item.amount)}</td></tr>`)
+      .join('') + padRows(earningItems.length);
+
+  const deductionBase =
+    deductionItems.length > 0
+      ? deductionItems
+          .map(
+            (item) =>
+              `<tr><td>${esc(item.label)}</td><td class="r neg">− ${money(item.amount)}</td></tr>`
+          )
+          .join('')
+      : '<tr><td colspan="2" class="detail">Sem descontos neste período.</td></tr>';
+  const deductionRows = deductionBase + padRows(deductionItems.length || 1);
+
+  const via = (spec: ReceiptViaSpec): string =>
+    receiptViaHtml(
+      ctx,
+      entry,
+      employee,
+      ref,
+      today,
+      paidDate,
+      periodText,
+      earningRows,
+      deductionRows,
+      gross,
+      detail.totalDeductions,
+      net,
+      spec
+    );
 
   const body = `
-    <div class="toolbar"><p>Recibo de pagamento · ${esc(periodLabel)}</p><button type="button" onclick="window.print()">Imprimir / guardar em PDF</button></div>
-    <article class="sheet">
-      ${headerHtml(
-        ctx,
-        `<h2>RECIBO DE PAGAMENTO</h2><p>Referência: <span class="ref">${esc(ref)}</span></p><p>Emitido em: ${esc(dateShort(today))}</p>`
-      )}
-      <section>
-        <h3>Dados do funcionário</h3>
-        <dl class="grid">
-          <div><dt>Nome</dt><dd>${esc(entry.employee)}</dd></div>
-          <div><dt>N.º de funcionário</dt><dd>${esc(employee?.employeeNumber ?? '—')}</dd></div>
-          <div><dt>Cargo</dt><dd>${esc(entry.role || '—')}</dd></div>
-          <div><dt>Departamento</dt><dd>${esc(entry.department || '—')}</dd></div>
-          <div><dt>Período</dt><dd>${esc(periodLabel)}</dd></div>
-          <div><dt>Data de pagamento</dt><dd>${esc(dateShort(paidDate))}</dd></div>
-          <div><dt>NIF</dt><dd>${esc(employee?.nif ?? '—')}</dd></div>
-          <div><dt>IBAN</dt><dd>${esc(formatIban(employee?.iban))}</dd></div>
-        </dl>
-      </section>
-
-      <section>
-        <h3>Pagamento</h3>
-        <table>
-          <thead><tr><th>Descrição</th><th class="r">Valor (Kz)</th></tr></thead>
-          <tbody>
-            ${earningRows}
-            <tr class="total"><td>Total bruto</td><td class="r">${money(gross)}</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section>
-        <h3>Descontos</h3>
-        <table>
-          <thead><tr><th>Descrição</th><th class="r">Valor (Kz)</th></tr></thead>
-          <tbody>
-            ${deductionRows || '<tr><td colspan="2" class="detail">Sem descontos neste período.</td></tr>'}
-            <tr class="total"><td>Total de descontos</td><td class="r neg">− ${money(detail.totalDeductions)}</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <div class="net"><span class="label">Líquido a pagar</span><span class="value">${money(net)}</span></div>
-
-      <p class="note">O pagamento é feito por transferência bancária para o IBAN indicado acima. Em caso de dúvida, contacte o departamento de Recursos Humanos.</p>
-
-      <div class="signatures">
-        <div><div class="line">Assinatura do funcionário<br>${esc(entry.employee)}</div></div>
-        <div><div class="line">Recursos Humanos / Finanças<br>[Nome e assinatura]</div></div>
-      </div>
-
-      <footer><span>${esc(ctx.company.name || '')} · NIF ${esc(ctx.company.nif || '—')}</span><span>Recibo ${esc(ref)} · ${esc(entry.status)}</span></footer>
+    <div class="toolbar rc-toolbar"><p>Recibo de pagamento · ${esc(periodText)} · 2 vias (empresa + colaborador)</p><button type="button" onclick="window.print()">Imprimir / guardar em PDF</button></div>
+    <article class="rc-sheet">
+      ${via({ pillClass: 'empresa', pillText: '1.ª Via · Empresa', viaIndex: 1 })}
+      <div class="rc-cut" aria-hidden="true"><span class="rc-scissors">✂</span><span class="rc-cutlbl">Linha de corte</span></div>
+      ${via({ pillClass: 'colaborador', pillText: '2.ª Via · Colaborador', viaIndex: 2 })}
     </article>`;
-  return openDoc(`Recibo de pagamento — ${entry.employee}`, body);
+  return openDoc(`Recibo de pagamento — ${entry.employee}`, body, RECEIPT_CSS);
 }
 
 export interface BankLetterRow {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Copy, RefreshCw, Send, ShieldCheck, XCircle } from 'lucide-react';
 import { pushEmployee } from '../lib/supabase/hrRepository';
+import { setRemoteTenant } from '../lib/supabase/tenantContext';
+import { getSessionUser } from '../lib/supabase/auth';
 import {
   activePendingInvite,
   createInvite,
@@ -44,14 +46,21 @@ const describeInviteError = (error: unknown) => {
       : typeof error === 'object' && error !== null && 'message' in error
         ? String((error as { message: unknown }).message)
         : '';
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
   if (status === 401) {
     return 'A sua sessão expirou. Volte a iniciar sessão para gerir convites.';
   }
-  if (status === 403) {
-    return 'A conta com que iniciou sessão não tem acesso a esta empresa. Confirme se pertence à equipa ou inicie sessão com uma conta da equipa.';
+  if (status === 403 || code === '42501' || /permission denied/i.test(msg)) {
+    return 'Sem permissão para a tabela de convites. Aplique a migração supabase/migrations/20261217000000_invites_access.sql no SQL Editor do Supabase e tente de novo.';
   }
   if (status === 404) {
     return 'A tabela de convites não está configurada no Supabase. Aplique o SQL inicial no dashboard.';
+  }
+  if (/row-level security/i.test(msg)) {
+    return 'Sem permissão para gravar o colaborador. Termine a sessão, volte a entrar e tente de novo.';
   }
   return msg || 'Não foi possível concluir a operação.';
 }
@@ -143,6 +152,25 @@ export function EmployeeInviteDialog({ open, employee, onClose }: EmployeeInvite
     setError(null);
 
     try {
+      // Garante que existe uma empresa (membership) para o utilizador autenticado,
+      // caso o provisionamento no login não tenha corrido.
+      const user = await getSessionUser().catch(() => null);
+      if (user?.id) {
+        const { resolveMembershipForUser, provisionCompany } = await import('../lib/supabase/provisioning');
+        const membership = await resolveMembershipForUser(user.id).catch(() => null);
+        if (membership) {
+          setRemoteTenant(membership.tenantId);
+        } else {
+          const tenantId = await provisionCompany({
+            companyName: 'Kima RH',
+            nif: '',
+            companyEmail: user.email,
+            responsibleName: '',
+          });
+          setRemoteTenant(tenantId);
+        }
+      }
+
       // Garante que o colaborador existe na BD Supabase antes de o convidar:
       // o desktop mantém a cópia local, mas o app mobile lê a BD partilhada.
       await pushEmployee(employee);
@@ -221,7 +249,7 @@ export function EmployeeInviteDialog({ open, employee, onClose }: EmployeeInvite
             </p>
 
             <label className="mt-3 block">
-              <span className="text-ds-micro font-bold uppercase text-ds-brand">Link</span>
+              <span className="text-ds-micro font-bold text-ds-brand">Link</span>
               <div className="mt-1 flex gap-2">
                 <input
                   readOnly
@@ -241,7 +269,7 @@ export function EmployeeInviteDialog({ open, employee, onClose }: EmployeeInvite
             </label>
 
             <label className="mt-2.5 block">
-              <span className="text-ds-micro font-bold uppercase text-ds-brand">Código</span>
+              <span className="text-ds-micro font-bold text-ds-brand">Código</span>
               <div className="mt-1 flex gap-2">
                 <input
                   readOnly
@@ -316,7 +344,7 @@ export function EmployeeInviteDialog({ open, employee, onClose }: EmployeeInvite
 
         {invites.length > 0 && (
           <div>
-            <p className="mb-1.5 text-ds-micro font-bold uppercase text-ds-muted">
+            <p className="mb-1.5 text-ds-micro font-bold text-ds-muted">
               Histórico recente
             </p>
             <ul className="divide-y divide-ds-line-soft rounded-ds-sm border border-ds-line">

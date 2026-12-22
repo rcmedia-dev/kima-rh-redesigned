@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, Lock, Mail } from 'lucide-react';
+import { CheckCircle2, Lock, Mail } from 'lucide-react';
 import AuthLayout from './auth/AuthLayout';
 import AuthField from './auth/AuthField';
 import { isDemoMode, isValidEmail } from '../lib/auth';
@@ -193,7 +193,6 @@ export default function Login({
           ) : (
             <>
               Entrar
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </>
           )}
         </button>

@@ -653,7 +653,7 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
 
             <div className="overflow-hidden rounded-ds border border-ds-line">
               <table className="w-full text-left">
-                <thead className="bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th className="px-4 py-2.5 font-bold">Coluna na folha</th>
                     <th className="px-4 py-2.5 font-bold">Campo no Kima</th>
@@ -731,21 +731,21 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <div className="rounded-ds border border-ds-line bg-ds-surface px-4 py-3">
-                <p className="text-ds-micro font-bold uppercase text-ds-muted">Linhas</p>
+                <p className="text-ds-micro font-bold text-ds-muted">Linhas</p>
                 <p className="text-ds-title font-bold text-ds-ink tabular-nums">{preview.total}</p>
               </div>
               <div className="rounded-ds border border-ds-line bg-ds-surface px-4 py-3">
-                <p className="text-ds-micro font-bold uppercase text-ds-success-ink">Prontas</p>
+                <p className="text-ds-micro font-bold text-ds-success-ink">Prontas</p>
                 <p className="text-ds-title font-bold text-ds-success-ink tabular-nums">{preview.ready}</p>
               </div>
               <div className="rounded-ds border border-ds-line bg-ds-surface px-4 py-3">
-                <p className="text-ds-micro font-bold uppercase text-ds-danger-ink">Com erros</p>
+                <p className="text-ds-micro font-bold text-ds-danger-ink">Com erros</p>
                 <p className="text-ds-title font-bold text-ds-danger-ink tabular-nums">
                   {preview.withErrors}
                 </p>
               </div>
               <div className="rounded-ds border border-ds-line bg-ds-surface px-4 py-3">
-                <p className="text-ds-micro font-bold uppercase text-ds-muted">Já existentes</p>
+                <p className="text-ds-micro font-bold text-ds-muted">Já existentes</p>
                 <p className="text-ds-label font-semibold text-ds-ink">
                   {preview.updates + preview.skipped} linha(s)
                 </p>
@@ -829,7 +829,7 @@ export function EmployeeImportDialog({ open, onClose }: EmployeeImportDialogProp
                   <col style={{ width: '20%' }} />
                   <col style={{ width: '20%' }} />
                 </colgroup>
-                <thead className="bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th className="px-3 py-2.5 font-bold">Linha</th>
                     <th className="px-3 py-2.5 font-bold">Pessoa</th>

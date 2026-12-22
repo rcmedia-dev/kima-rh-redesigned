@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { formatMoney } from '../lib/money';
 import { payrollNet } from '../lib/types';
 import type { Circular } from '../lib/types';
@@ -181,6 +181,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
   };
 
   const openNotification = (notification: (typeof portalNotifications.items)[number]) => {
+    portalNotifications.markRead(notification.id);
     setSheet(null);
 
     if (notification.circularId) {
@@ -278,16 +279,93 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
     );
   }
 
+  const sectionTitle =
+    tab === 'perfil' ? 'Perfil' : TABS.find((item) => item.id === tab)?.label ?? 'Início';
+  const desktopNav = [...visibleTabs, { id: 'perfil' as PortalTab, label: 'Perfil', icon: 'fa-user' }];
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className={cn(dark && 'dark')}>
-      <div className="flex h-[100dvh] justify-center bg-ds-canvas text-ds-body">
+      <a
+        href="#portal-content"
+        className="sr-only z-[100] rounded-full bg-ds-surface px-4 py-2 text-[13px] font-semibold text-ds-brand-ink shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Saltar para o conteúdo principal
+      </a>
+      <div className="flex min-h-[100dvh] justify-center bg-ds-canvas text-ds-body lg:h-[100dvh] lg:justify-start lg:overflow-hidden">
+        {/* Navegação fixa no desktop: a mesma informação, sem a barra inferior. */}
+        <aside className="hidden w-[268px] shrink-0 flex-col border-r border-ds-line bg-ds-surface lg:flex">
+          <div className="flex items-center gap-2.5 px-5 pb-5 pt-6">
+            {branding.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt={branding.name}
+                className="h-10 w-10 shrink-0 rounded-ds-sm bg-ds-surface-muted object-contain p-1"
+              />
+            ) : (
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-ds-sm bg-ds-brand-gradient text-[12px] font-semibold tracking-[-0.01em] text-white">
+                RH
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold leading-tight text-ds-ink">{branding.name}</p>
+              <p className="mt-px text-[11.5px] text-ds-muted">Portal do colaborador</p>
+            </div>
+          </div>
+
+          <div className="mx-4 mb-4 flex items-center gap-3 rounded-ds border border-ds-line bg-ds-surface-muted p-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-ds-brand-soft text-[12px] font-semibold text-ds-brand-ink">
+              {data.employee.photoUrl ? (
+                <img src={data.employee.photoUrl} alt={data.employee.name} className="h-10 w-10 object-cover" />
+              ) : (
+                initials(data.employee.name)
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-semibold text-ds-ink">{data.employee.name}</p>
+              <p className="truncate text-[11.5px] text-ds-muted">{data.employee.role}</p>
+            </div>
+          </div>
+
+          <nav aria-label="Navegação do portal" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+            {desktopNav.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-11 w-full items-center gap-3 rounded-ds px-3.5 text-left text-[13.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-brand',
+                    active
+                      ? 'bg-ds-brand-soft text-ds-brand-ink'
+                      : 'text-ds-muted hover:bg-ds-surface-muted hover:text-ds-ink'
+                  )}
+                >
+                  <MdIcon name={item.icon} className="text-[17px]" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-ds-line px-5 py-3.5 text-[11.5px] text-ds-muted">
+            Sessão de {data.employee.name}
+          </div>
+        </aside>
+
         <div
           ref={phoneRef}
-          className="relative flex h-[100dvh] w-full max-w-[520px] flex-col overflow-hidden bg-ds-canvas"
+          className="relative flex h-[100dvh] w-full max-w-[520px] flex-col overflow-hidden bg-ds-canvas lg:h-[100dvh] lg:max-w-none lg:flex-1"
           style={{ overflow: 'clip' }}
         >
-          <header className="relative z-[5] flex shrink-0 items-center justify-between gap-2.5 border-b border-ds-line bg-ds-surface px-4 pb-3 pt-[calc(10px+env(safe-area-inset-top))]">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <header className="relative z-[5] flex shrink-0 items-center justify-between gap-2.5 border-b border-ds-line bg-ds-surface px-4 pb-3 pt-[calc(10px+env(safe-area-inset-top))] lg:px-8 lg:pb-4 lg:pt-7">
+            <div className="hidden min-w-0 lg:block">
+              <h1 className="text-[22px] font-semibold tracking-[-0.3px] text-ds-ink">{sectionTitle}</h1>
+              <p className="mt-0.5 text-[12px] text-ds-muted">Portal do colaborador</p>
+            </div>
+            <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
               {branding.logoUrl ? (
                 <img
                   src={branding.logoUrl}
@@ -309,7 +387,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
                 type="button"
                 aria-label="Notificações"
                 onClick={() => setSheet('notifications')}
-                className="relative grid h-9 w-9 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+                className="relative grid h-9 w-9 place-items-center rounded-ds-sm border border-ds-line bg-ds-surface text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-brand"
               >
                 <MdIcon name="fa-bell" className="text-[19px]" />
                 {portalNotifications.unreadCount > 0 && (
@@ -338,12 +416,15 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
           </header>
 
           <main
+            id="portal-content"
             ref={contentRef}
-            className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-5 pt-[18px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            tabIndex={-1}
+            className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-5 pt-[18px] focus:outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:px-8 lg:py-6"
             style={{ overscrollBehavior: 'contain' }}
           >
             <motion.div
               key={tab}
+              className="mx-auto w-full max-w-[520px] lg:max-w-[860px]"
               initial={{ opacity: 0, y: 7 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24 }}
@@ -392,7 +473,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
 
           <nav
             aria-label="Navegação principal"
-            className="relative z-10 flex shrink-0 items-stretch gap-0.5 border-t border-ds-line bg-ds-surface px-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2"
+            className="relative z-10 flex shrink-0 items-stretch gap-0.5 border-t border-ds-line bg-ds-surface px-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 lg:hidden"
           >
             {visibleTabs.map((item) => {
               const active = tab === item.id;
@@ -433,7 +514,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
             role="status"
             aria-live="polite"
             className={cn(
-              'absolute bottom-[92px] left-1/2 z-[80] flex max-w-[calc(100%_-_32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-ds-ink px-[18px] py-[13px] text-[13px] font-medium text-white shadow-lg transition-all duration-200',
+              'absolute bottom-[92px] left-1/2 z-[80] flex max-w-[calc(100%_-_32px)] -translate-x-1/2 items-center gap-2 rounded-full bg-ds-ink px-[18px] py-[13px] text-[13px] font-medium text-white shadow-lg transition-all duration-200 lg:bottom-7',
               toast ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
             )}
           >
@@ -478,5 +559,6 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
         </div>
       </div>
     </div>
+    </MotionConfig>
   );
 }

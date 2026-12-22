@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CreditCard,
   Settings,
+  X,
   ClipboardCheck,
   Calendar,
   Shield,
@@ -23,6 +24,9 @@ interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   userRole: 'admin' | 'employee';
+  /** Drawer em ecrãs <lg; no desktop a rail é permanente. */
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 interface NavItem {
@@ -41,6 +45,8 @@ export default function Sidebar({
   activeTab,
   setActiveTab,
   userRole,
+  mobileOpen = false,
+  onCloseMobile,
 }: SidebarProps) {
   const { settings } = useHr();
   const logoSrc = mediaSrc(settings.logoUrl);
@@ -82,12 +88,55 @@ export default function Sidebar({
     Object.fromEntries(navGroups.map((group) => [group.label, true]))
   );
 
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseMobile?.();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previous && document.contains(previous)) previous.focus();
+    };
+  }, [mobileOpen, onCloseMobile]);
+
   const toggleGroup = (label: string) => {
     setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
+  const goTo = (tab: string) => {
+    setActiveTab(tab);
+    onCloseMobile?.();
+  };
+
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-ds-line bg-ds-rail">
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Fechar menu de navegação"
+          onClick={onCloseMobile}
+          className="fixed inset-0 z-40 bg-[rgba(15,23,42,0.45)] lg:hidden"
+        />
+      )}
+      <aside
+        id="app-sidebar"
+        role={mobileOpen ? 'dialog' : undefined}
+        aria-modal={mobileOpen ? true : undefined}
+        aria-label="Menu de navegação"
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-72 max-w-[85vw] shrink-0 flex-col border-r border-ds-line bg-ds-rail pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:translate-x-0 lg:transition-none lg:visible',
+          mobileOpen ? 'translate-x-0' : 'invisible -translate-x-full'
+        )}
+      >
       <div className="flex shrink-0 items-center gap-2.5 px-5 py-5">
         {logoSrc ? (
           <img
@@ -104,9 +153,18 @@ export default function Sidebar({
           <p className="truncate text-ds-heading text-white">{settings.name || 'Kima RH'}</p>
           <p className="truncate text-ds-xs text-slate-400">Recursos Humanos</p>
         </div>
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onCloseMobile}
+          aria-label="Fechar menu de navegação"
+          className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-ds-sm text-slate-300 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 lg:hidden"
+        >
+          <X className="h-5 w-5" />
+        </button>
       </div>
 
-      <nav className="flex-1 min-h-0 overflow-y-auto px-3 pb-4 space-y-1">
+      <nav aria-label="Secções da aplicação" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         {navGroups.map((group) => {
           const visibleItems = group.items.filter((item) => !item.hidden);
 
@@ -120,9 +178,9 @@ export default function Sidebar({
                 type="button"
                 onClick={() => toggleGroup(group.label)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-ds-sm px-3 py-2 text-slate-400 transition-colors hover:bg-white/5 hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-ds-ring"
+                className="flex min-h-11 w-full items-center justify-between rounded-ds-sm px-3 py-2 text-slate-400 transition-colors hover:bg-white/5 hover:text-slate-200"
               >
-                <span className="text-ds-micro uppercase">{group.label}</span>
+                <span className="text-ds-micro">{group.label}</span>
                 <motion.span
                   animate={{ rotate: isOpen ? 0 : -90 }}
                   transition={{ duration: 0.2 }}
@@ -150,10 +208,10 @@ export default function Sidebar({
                         return (
                           <button
                             key={item.id}
-                            onClick={() => setActiveTab(item.id)}
+                            onClick={() => goTo(item.id)}
                             aria-current={isActive ? 'page' : undefined}
                             className={cn(
-                              'group flex h-9 w-full items-center justify-between rounded-ds-sm px-3 text-ds-label transition-colors focus-visible:ring-2 focus-visible:ring-ds-ring',
+                              'group flex h-11 w-full items-center justify-between rounded-ds-sm px-3 text-ds-label transition-colors',
                               isActive
                                 ? 'bg-ds-brand-gradient font-semibold text-white'
                                 : 'text-slate-300 hover:bg-white/5 hover:text-white'
@@ -188,10 +246,10 @@ export default function Sidebar({
 
       <div className="shrink-0 border-t border-white/10 p-3">
         <button
-          onClick={() => setActiveTab('settings')}
+          onClick={() => goTo('settings')}
           aria-current={activeTab === 'settings' ? 'page' : undefined}
           className={cn(
-            'flex h-9 w-full items-center gap-2.5 rounded-ds-sm px-3 text-ds-label transition-colors focus-visible:ring-2 focus-visible:ring-ds-ring',
+            'flex h-11 w-full items-center gap-2.5 rounded-ds-sm px-3 text-ds-label transition-colors',
             activeTab === 'settings'
               ? 'bg-white/10 font-semibold text-white'
               : 'text-slate-300 hover:bg-white/5 hover:text-white'
@@ -201,6 +259,7 @@ export default function Sidebar({
           <span>Configurações</span>
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

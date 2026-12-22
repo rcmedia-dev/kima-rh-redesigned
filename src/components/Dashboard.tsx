@@ -330,13 +330,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <DsCardTitle>Ações Rápidas</DsCardTitle>
         </DsCardHeader>
         <DsCardBody>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
             {[
               { label: 'Adicionar Funcionário', icon: UserPlus, onClick: () => onNavigate('add-employee') },
               { label: 'Registar Presença', icon: ClipboardCheck, onClick: () => onNavigate('attendance') },
               { label: 'Aprovar Licenças', icon: FileCheck, onClick: () => onNavigate('leave') },
               { label: 'Eventos e Agenda', icon: Calendar, onClick: () => onNavigate('events-schedule') },
-              { label: 'Ver Calendário', icon: Calendar, onClick: () => onNavigate('events-schedule') },
             ].map((action) => (
               <button
                 key={action.label}
@@ -442,7 +441,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+              <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                 <tr>
                   <th className="px-5 py-3 font-bold">Nome</th>
                   <th className="px-5 py-3 font-bold">E-mail</th>

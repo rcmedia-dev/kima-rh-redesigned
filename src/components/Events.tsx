@@ -1,7 +1,9 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
-import { CalendarDays, Check, CheckCircle2, Clock, Download, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, Clock, Download, Eye, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { consumeFocus } from '../lib/focusTarget';
+import { useListShortcuts } from '../lib/useListShortcuts';
 import { EVENT_TYPES } from '../mockData';
 import type { CalendarEvent } from '../mockData';
 import { csvFilename, exportCsv } from '../lib/csv';
@@ -216,7 +218,7 @@ function EventForm({ event, onSubmit, onCancel }: EventFormProps) {
                     {errors.endTime && <span className="mt-1 block text-ds-xs text-ds-danger-ink">{errors.endTime}</span>}
                   </div>
                   <div className="flex min-w-[96px] flex-col justify-center gap-1 rounded-ds-sm border border-dashed border-ds-line-strong px-3.5 py-2">
-                    <span className="text-ds-micro font-bold uppercase text-ds-muted">Duração</span>
+                    <span className="text-ds-micro font-bold text-ds-muted">Duração</span>
                     <strong className="text-ds-label text-ds-ink tabular-nums">
                       {formatDuration(values.startTime, values.endTime)}
                     </strong>
@@ -334,7 +336,7 @@ function EventForm({ event, onSubmit, onCancel }: EventFormProps) {
 }
 
 export default function Events() {
-  const { events, addEvent, updateEvent, deleteEvent } = useHr();
+  const { events, employees, addEvent, updateEvent, deleteEvent } = useHr();
   const [section, setSection] = useState<'events' | 'circulars'>('events');
   const [view, setView] = useState<'list' | 'form'>('list');
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
@@ -343,6 +345,7 @@ export default function Events() {
   const [statusFilter, setStatusFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<CalendarEvent | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
 
 
   const visibleEvents = useMemo(() => {
@@ -423,10 +426,27 @@ export default function Events() {
   };
 
   const openEdit = (event: CalendarEvent) => {
+    setDetailEvent(null);
     setEditing(event);
     setView('form');
     window.scrollTo({ top: 0 });
   };
+
+  // Deep link: uma notificação abre diretamente o evento indicado.
+  useEffect(() => {
+    const id = consumeFocus('events-schedule');
+    if (!id) return;
+    const target = events.find((event) => event.id === id);
+    if (target) setDetailEvent(target);
+    // Só corre ao montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useListShortcuts({
+    searchId: 'events-search',
+    onNew: openCreate,
+    enabled: view === 'list' && detailEvent === null && deleteTarget === null && bulkDeleteOpen === false,
+  });
 
   const closeForm = () => {
     setEditing(null);
@@ -581,10 +601,11 @@ export default function Events() {
           <div className="relative min-w-[220px] max-w-[340px] flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
             <DsInput
+              id="events-search"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por evento, local ou responsável…"
+              placeholder="Buscar por evento, local ou responsável… ( / )"
               aria-label="Buscar eventos"
               className="h-[34px] pl-9 text-ds-sm"
             />
@@ -626,9 +647,9 @@ export default function Events() {
               </DsButton>
             </DsBulkBar>
 
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left" aria-label="Agenda de eventos">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -692,10 +713,19 @@ export default function Events() {
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
+                            onClick={() => setDetailEvent(event)}
+                            aria-label={`Ver detalhes de ${event.title}`}
+                            title="Ver detalhes"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEdit(event)}
                             aria-label={`Editar ${event.title}`}
                             title="Editar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -704,7 +734,7 @@ export default function Events() {
                             onClick={() => setDeleteTarget(event)}
                             aria-label={`Eliminar ${event.title}`}
                             title="Eliminar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -714,6 +744,39 @@ export default function Events() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Cartões para ecrãs pequenos: toque abre os detalhes do evento. */}
+            <div className="divide-y divide-ds-line-soft md:hidden">
+              {visibleEvents.map((event) => (
+                <button
+                  key={event.id}
+                  type="button"
+                  onClick={() => setDetailEvent(event)}
+                  className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-ds-surface-muted"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-ds-label font-semibold text-ds-ink">{event.title}</p>
+                      <DsBadge tone={STATUS_TONE[event.status]} dot>
+                        {event.status}
+                      </DsBadge>
+                    </div>
+                    <p className="mt-0.5 text-ds-xs text-ds-muted">
+                      {formatDateHuman(event.date)} · {event.startTime}
+                      {event.endTime ? ` – ${event.endTime}` : ''} · {formatDuration(event.startTime, event.endTime)}
+                    </p>
+                    <p className="mt-0.5 truncate text-ds-xs text-ds-muted">
+                      {event.location || 'Sem local'}
+                      {event.responsible ? ` · ${event.responsible}` : ''}
+                    </p>
+                  </div>
+                  <span className="mt-0.5 flex shrink-0 items-center gap-1 text-ds-xs font-semibold text-ds-brand-ink">
+                    Detalhes
+                    <Eye className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              ))}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
@@ -754,12 +817,111 @@ export default function Events() {
             </div>
             <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum evento encontrado</h3>
             <p className="text-ds-label text-ds-muted">Ajuste os filtros ou crie um novo evento.</p>
-            <DsButton variant="secondary" className="mt-2" onClick={clearFilters}>
-              Limpar filtros
-            </DsButton>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <DsButton variant="secondary" onClick={clearFilters}>
+                Limpar filtros
+              </DsButton>
+              <DsButton variant="primary" onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                Novo evento
+              </DsButton>
+            </div>
           </div>
         )}
       </DsCard>
+
+      <DsDialog
+        open={detailEvent !== null}
+        title={detailEvent?.title ?? 'Detalhes do evento'}
+        onClose={() => setDetailEvent(null)}
+        description={
+          detailEvent ? (
+            <>
+              <DsBadge tone={TYPE_TONE[detailEvent.type]}>{detailEvent.type}</DsBadge>{' '}
+              <DsBadge tone={STATUS_TONE[detailEvent.status]} dot>
+                {detailEvent.status}
+              </DsBadge>
+            </>
+          ) : null
+        }
+        footer={
+          detailEvent ? (
+            <>
+              <DsButton
+                variant="danger"
+                size="md"
+                onClick={() => {
+                  setDeleteTarget(detailEvent);
+                  setDetailEvent(null);
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+                Eliminar
+              </DsButton>
+              <DsButton variant="secondary" size="md" onClick={() => setDetailEvent(null)}>
+                Fechar
+              </DsButton>
+              <DsButton variant="primary" size="md" onClick={() => openEdit(detailEvent)}>
+                <Pencil className="h-4 w-4" />
+                Editar
+              </DsButton>
+            </>
+          ) : null
+        }
+      >
+        {detailEvent && (
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+            <div>
+              <dt className="text-ds-xs font-bold text-ds-muted">Data</dt>
+              <dd className="mt-0.5 text-ds-sm text-ds-ink">{formatDateHuman(detailEvent.date)}</dd>
+            </div>
+            <div>
+              <dt className="text-ds-xs font-bold text-ds-muted">Horário</dt>
+              <dd className="mt-0.5 text-ds-sm text-ds-ink tabular-nums">
+                {detailEvent.startTime}
+                {detailEvent.endTime ? ` – ${detailEvent.endTime}` : ''} ·{' '}
+                {formatDuration(detailEvent.startTime, detailEvent.endTime)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ds-xs font-bold text-ds-muted">Local</dt>
+              <dd className="mt-0.5 text-ds-sm text-ds-ink">{detailEvent.location || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-ds-xs font-bold text-ds-muted">Responsável</dt>
+              <dd className="mt-0.5 text-ds-sm text-ds-ink">{detailEvent.responsible || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-ds-xs font-bold text-ds-muted">Participantes previstos</dt>
+              <dd className="mt-0.5 text-ds-sm text-ds-ink tabular-nums">{detailEvent.participants}</dd>
+            </div>
+            {detailEvent.participantIds.length > 0 && (
+              <div className="sm:col-span-2">
+                <dt className="text-ds-xs font-bold text-ds-muted">Convidados</dt>
+                <dd className="mt-1 flex flex-wrap gap-1.5">
+                  {detailEvent.participantIds.map((id) => {
+                    const name = employees.find((employee) => employee.id === id)?.name ?? id;
+                    return (
+                      <span
+                        key={id}
+                        className="rounded-full border border-ds-line bg-ds-surface-muted px-2.5 py-1 text-ds-xs font-medium text-ds-body"
+                      >
+                        {name}
+                      </span>
+                    );
+                  })}
+                </dd>
+              </div>
+            )}
+            <div className="sm:col-span-2">
+              <dt className="text-ds-xs font-bold text-ds-muted">Descrição</dt>
+              <dd className="mt-0.5 whitespace-pre-line text-ds-sm text-ds-body">
+                {detailEvent.description || 'Sem descrição.'}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </DsDialog>
 
       <DsBulkConfirmDialog
         open={bulkDeleteOpen}

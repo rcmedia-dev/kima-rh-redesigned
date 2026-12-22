@@ -223,6 +223,9 @@ export async function loadRemoteSnapshot(): Promise<RemoteSnapshot> {
 }
 
 export async function pushEmployee(employee: Employee) {
+  if (!getRemoteTenant()) {
+    throw new Error('Empresa não resolvida. Volte a iniciar sessão para sincronizar funcionários.');
+  }
   await upsertDocument('employees', employee.id, employeeData(employee));
 }
 

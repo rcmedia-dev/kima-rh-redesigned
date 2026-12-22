@@ -181,7 +181,7 @@ export default function AttendanceCalendar({ punchImport }: AttendanceCalendarPr
                 <tr>
                   <th
                     scope="col"
-                    className="sticky left-0 top-0 z-30 min-w-[220px] border-b border-r border-ds-line-soft bg-ds-surface-muted px-3 py-2 text-ds-micro font-bold uppercase text-ds-muted"
+                    className="sticky left-0 top-0 z-30 min-w-[220px] border-b border-r border-ds-line-soft bg-ds-surface-muted px-3 py-2 text-ds-micro font-bold text-ds-muted"
                   >
                     Colaborador
                   </th>
@@ -189,7 +189,7 @@ export default function AttendanceCalendar({ punchImport }: AttendanceCalendarPr
                     <th
                       key={date}
                       scope="col"
-                      className="sticky top-0 z-20 min-w-[82px] border-b border-r border-ds-line-soft bg-ds-surface-muted px-2 py-2 text-center text-ds-micro font-bold uppercase text-ds-muted"
+                      className="sticky top-0 z-20 min-w-[82px] border-b border-r border-ds-line-soft bg-ds-surface-muted px-2 py-2 text-center text-ds-micro font-bold text-ds-muted"
                       title={dateLong(date)}
                     >
                       <span className="block">{weekdayOf(date).slice(0, 3)}</span>

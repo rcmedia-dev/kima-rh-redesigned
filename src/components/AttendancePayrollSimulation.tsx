@@ -105,7 +105,7 @@ export default function AttendancePayrollSimulation({
 
           <div className="overflow-auto rounded-ds-sm border border-ds-line-soft" style={{ maxHeight: '56vh' }}>
             <table className="w-full text-left">
-              <thead className="sticky top-0 z-10 bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+              <thead className="sticky top-0 z-10 bg-ds-surface-muted text-ds-micro text-ds-muted">
                 <tr>
                   <th className="whitespace-nowrap px-3 py-2.5 font-bold">Colaborador</th>
                   <th className="whitespace-nowrap px-3 py-2.5 text-right font-bold">Salário</th>

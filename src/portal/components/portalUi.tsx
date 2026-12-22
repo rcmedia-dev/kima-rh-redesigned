@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -219,18 +220,18 @@ export function PortalSheet({ open, onClose, labelledBy, children }: PortalSheet
         if (event.target === event.currentTarget) onClose();
       }}
       className={cn(
-        'absolute inset-0 z-[70] flex items-end bg-[rgba(15,23,42,0.45)] transition-opacity duration-200',
+        'absolute inset-0 z-[70] flex items-end bg-[rgba(15,23,42,0.45)] transition-opacity duration-200 lg:fixed lg:inset-0 lg:items-center lg:justify-center lg:p-6',
         open ? 'opacity-100' : 'pointer-events-none opacity-0'
       )}
       style={{ bottom: 'var(--ds-kb-inset, 0px)' }}
     >
       <div
         className={cn(
-          'max-h-[90%] w-full overflow-y-auto overscroll-contain rounded-t-ds-xl bg-ds-surface px-5 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2.5 transition-transform duration-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          open ? 'translate-y-0' : 'translate-y-full'
+          'max-h-[90%] w-full overflow-y-auto overscroll-contain rounded-t-ds-xl bg-ds-surface px-5 pb-[calc(64px+env(safe-area-inset-bottom))] pt-2.5 transition-transform duration-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-auto lg:max-h-[85dvh] lg:max-w-[560px] lg:rounded-ds-xl lg:border lg:border-ds-line lg:px-6 lg:pb-6 lg:pt-5 lg:shadow-xl',
+          open ? 'translate-y-0' : 'translate-y-full lg:translate-y-0'
         )}
       >
-        <div className="mx-auto mb-3.5 mt-1 h-1 w-10 rounded-full bg-ds-line-strong" />
+        <div className="mx-auto mb-3.5 mt-1 h-1 w-10 rounded-full bg-ds-line-strong lg:hidden" />
         {children}
       </div>
     </div>
@@ -245,22 +246,74 @@ const EVENT_TONES: Record<CalendarEvent['type'], IconTone> = {
   Avaliação: 'warning',
 };
 
+const EVENT_STATUS_LABELS: Record<CalendarEvent['status'], string> = {
+  Confirmado: 'Confirmado',
+  Pendente: 'Pendente',
+  Cancelado: 'Cancelado',
+};
+
 export function EventRow({ event, showDate = false }: { event: CalendarEvent; showDate?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+
   return (
-    <div className="flex items-center gap-3 border-b border-ds-line-soft py-3 last:border-b-0">
-      <IconTile tone={EVENT_TONES[event.type]}>
-        <MdIcon name="fa-calendar-days" className="text-[17px]" />
-      </IconTile>
-      <div className="min-w-0 flex-1">
-        <strong className="block truncate text-[13.5px] font-semibold leading-snug text-ds-ink">
-          {event.title}
-        </strong>
-        <span className="mt-0.5 block truncate text-[11.5px] text-ds-muted">
-          {showDate ? `${formatShortDate(event.date)} · ` : ''}
-          {event.startTime} · {event.location}
-        </span>
-      </div>
-      <PortalBadge tone="info">{event.startTime}</PortalBadge>
+    <div className="border-b border-ds-line-soft last:border-b-0">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-3 py-3 text-left transition-colors active:bg-ds-surface-muted"
+      >
+        <IconTile tone={EVENT_TONES[event.type]}>
+          <MdIcon name="fa-calendar-days" className="text-[17px]" />
+        </IconTile>
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-[13.5px] font-semibold leading-snug text-ds-ink">
+            {event.title}
+          </strong>
+          <span className="mt-0.5 block truncate text-[11.5px] text-ds-muted">
+            {showDate ? `${formatShortDate(event.date)} · ` : ''}
+            {event.startTime} · {event.location || 'Sem local'}
+          </span>
+        </div>
+        <PortalBadge tone="info">{event.startTime}</PortalBadge>
+        <MdIcon
+          name={expanded ? 'fa-chevron-up' : 'fa-chevron-down'}
+          className="text-[11px] text-ds-subtle"
+        />
+      </button>
+
+      {expanded && (
+        <div className="ml-[52px] border-t border-dashed border-ds-line pb-3 pt-2.5 text-[12px] text-ds-muted">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span>
+              {formatShortDate(event.date)} · {event.startTime}
+              {event.endTime ? ` – ${event.endTime}` : ''}
+            </span>
+            <span className="text-ds-line-strong">·</span>
+            <span>{EVENT_STATUS_LABELS[event.status]}</span>
+          </div>
+          {event.responsible && (
+            <p className="mt-1.5">
+              <span className="font-semibold text-ds-body">Responsável: </span>
+              {event.responsible}
+            </p>
+          )}
+          {event.participants > 0 && (
+            <p className="mt-1">
+              <span className="font-semibold text-ds-body">Participantes previstos: </span>
+              {event.participants}
+            </p>
+          )}
+          {event.description && (
+            <p className="mt-1.5 whitespace-pre-line leading-relaxed text-ds-body">
+              {event.description}
+            </p>
+          )}
+          {!event.description && !event.responsible && event.participants === 0 && (
+            <p className="mt-1.5 text-ds-subtle">Sem detalhes adicionais.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

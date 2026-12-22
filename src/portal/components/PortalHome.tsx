@@ -259,7 +259,7 @@ export function PortalHome({
       </div>
       )}
 
-      <div className="mb-3.5 grid grid-cols-2 gap-3">
+      <div className="mb-3.5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {quickStats.map((stat) => (
           <div key={stat.label} className="rounded-ds-lg border border-ds-line bg-ds-surface p-4">
             <div className="flex items-start justify-between gap-2">

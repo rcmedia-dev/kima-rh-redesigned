@@ -1,6 +1,8 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
+import { consumeFocus } from '../lib/focusTarget';
+import { useListShortcuts } from '../lib/useListShortcuts';
 import { CalendarDays, Check, CheckCircle2, Clock, Download, Paperclip, Pencil, Plus, Search, Trash2, X, XCircle } from 'lucide-react';
 import { LEAVE_TYPES } from '../mockData';
 import type { LeaveRequest } from '../mockData';
@@ -26,6 +28,14 @@ import {
 } from './ds';
 
 const STATUSES: LeaveRequest['status'][] = ['Pendente', 'Aprovada', 'Rejeitada'];
+
+const QUICK_DECISION_NOTES = [
+  'Período sem conflitos com a equipa.',
+  'Equipa sem cobertura neste período.',
+  'Documento de justificação em falta.',
+  'Saldo de férias insuficiente.',
+  'Pedido aprovado conforme política interna.',
+];
 
 const TYPE_TONE: Record<LeaveRequest['type'], 'brand' | 'info' | 'warning' | 'neutral'> = {
   'Férias': 'brand',
@@ -184,7 +194,7 @@ function LeaveForm({ request, onSubmit, onCancel }: LeaveFormProps) {
 
               {values.type === 'Férias' && balance && (
                 <div className="rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-2.5 md:col-span-2">
-                  <p className="text-ds-micro font-bold uppercase text-ds-brand">
+                  <p className="text-ds-micro font-bold text-ds-brand">
                     Saldo de férias em {year}
                   </p>
                   <p className="mt-0.5 text-ds-label font-semibold text-ds-brand-ink">
@@ -357,6 +367,29 @@ export default function Leave() {
     window.scrollTo({ top: 0 });
   };
 
+  // Deep link: uma notificação abre diretamente o pedido indicado.
+  useEffect(() => {
+    const id = consumeFocus('leave');
+    if (!id) return;
+    const target = requests.find((request) => request.id === id);
+    if (!target) return;
+    if (target.status === 'Pendente') {
+      setDecision({ request: target, status: 'Aprovada' });
+      setDecisionNote(target.decisionNote ?? '');
+    } else {
+      setEditing(target);
+      setView('form');
+    }
+    // Só corre ao montar: o pedido vem do snapshot inicial.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useListShortcuts({
+    searchId: 'leave-search',
+    onNew: openCreate,
+    enabled: view === 'list' && decision === null && bulkDecision === null && deleteTarget === null,
+  });
+
   const openEdit = (request: LeaveRequest) => {
     setEditing(request);
     setView('form');
@@ -521,10 +554,11 @@ export default function Leave() {
           <div className="relative min-w-[220px] max-w-[340px] flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
             <DsInput
+              id="leave-search"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por colaborador…"
+              placeholder="Buscar por colaborador… ( / )"
               aria-label="Buscar pedidos"
               className="h-[34px] pl-9 text-ds-sm"
             />
@@ -580,9 +614,9 @@ export default function Leave() {
               </DsButton>
             </DsBulkBar>
 
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left" aria-label="Pedidos de licença e férias">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -595,6 +629,7 @@ export default function Leave() {
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaborador</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Tipo</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Período</th>
+                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Motivo</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Dias</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Saldo</th>
                     <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Estado</th>
@@ -641,6 +676,18 @@ export default function Leave() {
                           )}
                         </td>
                         <td className="px-5 py-2.5 text-ds-sm text-ds-body">{formatDateRange(request.startDate, request.endDate)}</td>
+                        <td className="px-5 py-2.5">
+                          {request.reason ? (
+                            <span
+                              className="block max-w-[200px] truncate text-ds-sm text-ds-body"
+                              title={request.reason}
+                            >
+                              {request.reason}
+                            </span>
+                          ) : (
+                            <span className="text-ds-sm text-ds-subtle">—</span>
+                          )}
+                        </td>
                         <td className="whitespace-nowrap px-5 py-2.5 text-ds-sm text-ds-muted tabular-nums">
                           {days}
                           <span className="ml-1 text-ds-xs">({request.workingDays} úteis)</span>
@@ -676,7 +723,7 @@ export default function Leave() {
                                   onClick={() => openDecision(request, 'Aprovada')}
                                   aria-label={`Aprovar pedido de ${request.employee}`}
                                   title="Aprovar"
-                                  className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                  className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                 </button>
@@ -685,7 +732,7 @@ export default function Leave() {
                                   onClick={() => openDecision(request, 'Rejeitada')}
                                   aria-label={`Rejeitar pedido de ${request.employee}`}
                                   title="Rejeitar"
-                                  className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                  className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                                 >
                                   <X className="h-3.5 w-3.5" />
                                 </button>
@@ -696,7 +743,7 @@ export default function Leave() {
                               onClick={() => openEdit(request)}
                               aria-label={`Editar pedido de ${request.employee}`}
                               title="Editar"
-                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -705,7 +752,7 @@ export default function Leave() {
                               onClick={() => setDeleteTarget(request)}
                               aria-label={`Eliminar pedido de ${request.employee}`}
                               title="Eliminar"
-                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -716,6 +763,79 @@ export default function Leave() {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* Cartões para ecrãs pequenos. */}
+            <div className="divide-y divide-ds-line-soft md:hidden">
+              {visibleRequests.map((request) => {
+                const pending = request.status === 'Pendente';
+                const balance = leaveBalance(request.employeeId, Number(request.startDate.slice(0, 4)));
+                return (
+                  <div key={request.id} className="px-4 py-3">
+                    <div className="flex items-start gap-3">
+                      <DsCheckbox
+                        checked={selection.selectedIds.has(request.id)}
+                        onChange={() => selection.toggle(request.id)}
+                        ariaLabel={`Selecionar pedido de ${request.employee}`}
+                      />
+                      <DsAvatar name={request.employee} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-ds-label font-semibold text-ds-ink">{request.employee}</p>
+                          <DsBadge tone={TYPE_TONE[request.type]}>{request.type}</DsBadge>
+                          <DsBadge tone={STATUS_TONE[request.status]} dot>
+                            {request.status}
+                          </DsBadge>
+                        </div>
+                        <p className="mt-0.5 text-ds-xs text-ds-muted">
+                          {request.department}
+                          {request.department ? ' · ' : ''}
+                          {formatDateRange(request.startDate, request.endDate)} · {request.workingDays} dia(s) úteis
+                          {request.type === 'Férias' ? ` · saldo ${balance.available}/${balance.entitlement}` : ''}
+                        </p>
+                        <p className="mt-1 text-ds-xs text-ds-body">
+                          <span className="font-semibold text-ds-muted">Motivo: </span>
+                          {request.reason || 'sem motivo indicado.'}
+                        </p>
+                        {request.attachmentName && (
+                          <p className="mt-0.5 flex items-center gap-1 text-ds-xs text-ds-subtle">
+                            <Paperclip className="h-3 w-3" />
+                            {request.attachmentName}
+                          </p>
+                        )}
+                        {request.decisionNote && (
+                          <p className="mt-1 text-ds-xs text-ds-muted">
+                            <span className="font-semibold">Decisão: </span>
+                            {request.decisionNote}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap justify-end gap-2">
+                      {pending && (
+                        <>
+                          <DsButton variant="primary" size="sm" onClick={() => openDecision(request, 'Aprovada')}>
+                            <Check className="h-3.5 w-3.5" />
+                            Aprovar
+                          </DsButton>
+                          <DsButton variant="secondary" size="sm" onClick={() => openDecision(request, 'Rejeitada')}>
+                            <X className="h-3.5 w-3.5" />
+                            Rejeitar
+                          </DsButton>
+                        </>
+                      )}
+                      <DsButton variant="secondary" size="sm" onClick={() => openEdit(request)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Editar
+                      </DsButton>
+                      <DsButton variant="danger" size="sm" onClick={() => setDeleteTarget(request)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Eliminar
+                      </DsButton>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
@@ -756,9 +876,15 @@ export default function Leave() {
             </div>
             <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum pedido encontrado</h3>
             <p className="text-ds-label text-ds-muted">Ajuste os filtros ou crie um novo pedido.</p>
-            <DsButton variant="secondary" className="mt-2" onClick={clearFilters}>
-              Limpar filtros
-            </DsButton>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <DsButton variant="secondary" onClick={clearFilters}>
+                Limpar filtros
+              </DsButton>
+              <DsButton variant="primary" onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                Novo pedido
+              </DsButton>
+            </div>
           </div>
         )}
       </DsCard>
@@ -772,6 +898,24 @@ export default function Leave() {
             <>
               <strong className="text-ds-ink">{decision.request.employee}</strong> · {decision.request.type} ·{' '}
               {formatDateRange(decision.request.startDate, decision.request.endDate)}
+              {decision.request.reason && (
+                <span className="mt-2 block rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3 py-2 text-ds-sm text-ds-body">
+                  <span className="block text-ds-xs font-bold text-ds-muted">Motivo do colaborador</span>
+                  {decision.request.reason}
+                  {decision.request.attachmentName && (
+                    <span className="mt-1 flex items-center gap-1 text-ds-xs text-ds-subtle">
+                      <Paperclip className="h-3 w-3" />
+                      {decision.request.attachmentName}
+                    </span>
+                  )}
+                </span>
+              )}
+              {!decision.request.reason && decision.request.attachmentName && (
+                <span className="mt-2 flex items-center gap-1 text-ds-xs text-ds-subtle">
+                  <Paperclip className="h-3 w-3" />
+                  {decision.request.attachmentName}
+                </span>
+              )}
               {decision.request.type === 'Férias' && decisionBalance && (
                 <span className="mt-2 block text-ds-xs text-ds-muted">
                   Saldo antes desta decisão: {decisionAvailable} de {decisionBalance.entitlement} dias ·{' '}
@@ -810,6 +954,18 @@ export default function Leave() {
             rows={3}
             placeholder="Ex.: período aprovado sem conflitos com a equipa."
           />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK_DECISION_NOTES.map((note) => (
+              <button
+                key={note}
+                type="button"
+                onClick={() => setDecisionNote(note)}
+                className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-ds-xs font-medium text-ds-muted transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+              >
+                {note}
+              </button>
+            ))}
+          </div>
         </DsField>
       </DsDialog>
 
@@ -854,6 +1010,18 @@ export default function Leave() {
             rows={3}
             placeholder="Ex.: período aprovado sem conflitos com a equipa."
           />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK_DECISION_NOTES.map((note) => (
+              <button
+                key={note}
+                type="button"
+                onClick={() => setBulkNote(note)}
+                className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-ds-xs font-medium text-ds-muted transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+              >
+                {note}
+              </button>
+            ))}
+          </div>
         </DsField>
       </DsDialog>
 

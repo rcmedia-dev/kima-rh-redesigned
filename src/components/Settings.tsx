@@ -81,7 +81,7 @@ const toEmpresaForm = (settings: CompanySettings): EmpresaForm => ({
   logoUrl: settings.logoUrl,
 });
 
-function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'info') => void }) {
+function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'info' | 'error') => void }) {
   const { settings, updateSettings } = useHr();
   const [form, setForm] = useState<EmpresaForm>(() => toEmpresaForm(settings));
   const [errors, setErrors] = useState<EmpresaErrors>({});
@@ -138,7 +138,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
     });
 
     if (!result.ok) {
-      onSave(result.error ?? 'Não foi possível guardar os dados da empresa.', 'info');
+      onSave(result.error ?? 'Não foi possível guardar os dados da empresa.', 'error');
       return;
     }
 
@@ -317,7 +317,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
 function PanelPoliticas({
   onSave,
 }: {
-  onSave: (msg: string, tone: 'success' | 'info') => void;
+  onSave: (msg: string, tone: 'success' | 'info' | 'error') => void;
 }) {
   const { settings, updateSettings } = useHr();
   const [days, setDays] = useState(String(settings.vacationDaysPerYear));
@@ -325,14 +325,14 @@ function PanelPoliticas({
   function handleSave() {
     const value = Number(days);
     if (!Number.isFinite(value) || value < 0 || value > 60) {
-      onSave('Indique um número de dias entre 0 e 60.', 'info');
+      onSave('Indique um número de dias entre 0 e 60.', 'error');
       return;
     }
 
     const result = updateSettings({ ...settings, vacationDaysPerYear: Math.round(value) });
     onSave(
       result.ok ? 'Política de férias guardada.' : result.error ?? 'Não foi possível guardar.',
-      result.ok ? 'success' : 'info'
+      result.ok ? 'success' : 'error'
     );
   }
 
@@ -450,7 +450,7 @@ function PanelDados() {
           { label: 'Moeda', value: settings.currency },
         ].map((item) => (
           <div key={item.label} className="rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-            <dt className="text-ds-micro font-bold uppercase text-ds-muted">{item.label}</dt>
+            <dt className="text-ds-micro font-bold text-ds-muted">{item.label}</dt>
             <dd className="mt-0.5 text-ds-heading text-ds-ink tabular-nums">{item.value}</dd>
           </div>
         ))}
@@ -475,7 +475,7 @@ interface SenhaForm {
 
 const SENHA_EMPTY: SenhaForm = { current: '', next: '', confirm: '' };
 
-function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info') => void }) {
+function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info' | 'error') => void }) {
   const [form, setForm] = useState<SenhaForm>(SENHA_EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof SenhaForm, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -635,8 +635,9 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
 /* ── Main component ── */
 export default function Settings() {
   const [active, setActive] = useState<Panel>('empresa');
-  function showToast(message: string, tone: 'success' | 'info') {
+  function showToast(message: string, tone: 'success' | 'info' | 'error') {
     if (tone === 'success') toast.success(message);
+    else if (tone === 'error') toast.error(message);
     else toast.info(message);
   }
 

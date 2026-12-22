@@ -78,6 +78,10 @@ export async function createInvite(employee: {
   id: string;
   email: string;
 }): Promise<CreatedInvite> {
+  const tenantId = getRemoteTenant();
+  if (!tenantId) {
+    throw new Error('Empresa não resolvida. Volte a iniciar sessão para convidar colaboradores.');
+  }
   const user = await getSessionUser();
   const token = generateInviteToken();
   const tokenHash = await hashInviteToken(token);
@@ -86,7 +90,7 @@ export async function createInvite(employee: {
   const docId = crypto.randomUUID();
 
   await upsertDocument(COLLECTION, docId, {
-    tenantId: getRemoteTenant(),
+    tenantId,
     employeeId: employee.id,
     email: employee.email.trim().toLowerCase(),
     tokenHash,
@@ -103,7 +107,7 @@ export async function createInvite(employee: {
   const doc = (await getDocument(COLLECTION, docId)) as RemoteDocument | null;
   return {
     invite: toInvite(
-      doc ?? ({ $id: docId, employeeId: employee.id, email: employee.email, status: 'Pendente', expiresAt: expiresAt.toISOString(), createdBy: user?.id ?? '', createdAt: now.toISOString(), tenantId: getRemoteTenant() } as RemoteDocument)
+      doc ?? ({ $id: docId, employeeId: employee.id, email: employee.email, status: 'Pendente', expiresAt: expiresAt.toISOString(), createdBy: user?.id ?? '', createdAt: now.toISOString(), tenantId } as RemoteDocument)
     ),
     token,
     link: buildInviteLink(token),

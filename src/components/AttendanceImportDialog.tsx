@@ -185,7 +185,7 @@ export default function AttendanceImportDialog({ open, onClose }: AttendanceImpo
           <>
             <div className="overflow-auto rounded-ds-sm border border-ds-line-soft" style={{ maxHeight: '46vh' }}>
               <table className="w-full text-left">
-                <thead className="sticky top-0 bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="sticky top-0 bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th className="whitespace-nowrap px-3 py-2.5 font-bold">Pessoa no ficheiro</th>
                     <th className="whitespace-nowrap px-3 py-2.5 font-bold">ID</th>

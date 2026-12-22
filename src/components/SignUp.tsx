@@ -2,7 +2,6 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
   Building2,
   Check,
   CheckCircle2,
@@ -457,7 +456,7 @@ export default function SignUp({ onSignUp, onBackToLogin, initialEmail = '' }: S
                 { label: 'Residente fiscal', value: company.residenteFiscal ? 'Sim' : 'Não' },
               ].map((row) => (
                 <div key={row.label} className="border-b border-ds-line-soft py-3 last:border-b-0">
-                  <dt className="text-ds-micro uppercase tracking-wide text-ds-subtle">{row.label}</dt>
+                  <dt className="text-ds-micro tracking-wide text-ds-subtle">{row.label}</dt>
                   <dd
                     className={cn(
                       'mt-0.5 text-ds-label text-ds-body',
@@ -490,10 +489,6 @@ export default function SignUp({ onSignUp, onBackToLogin, initialEmail = '' }: S
               className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-ds-sm bg-ds-brand-gradient text-ds-label font-semibold text-white transition-[filter] hover:brightness-110 active:brightness-95 focus-visible:ring-2 focus-visible:ring-ds-ring"
             >
               Confirmar dados
-              <ArrowRight
-                className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
             </button>
           </div>
         </div>
@@ -518,7 +513,7 @@ export default function SignUp({ onSignUp, onBackToLogin, initialEmail = '' }: S
             onChange={() => {}}
             disabled
             action={
-              <span className="inline-flex items-center gap-1 rounded-full border border-ds-brand/20 bg-ds-brand-soft px-2 py-0.5 text-ds-micro uppercase tracking-wide text-ds-brand-ink">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ds-brand/20 bg-ds-brand-soft px-2 py-0.5 text-ds-micro tracking-wide text-ds-brand-ink">
                 AGT
               </span>
             }
@@ -542,7 +537,7 @@ export default function SignUp({ onSignUp, onBackToLogin, initialEmail = '' }: S
 
           <div className="flex items-center gap-3">
             <span className="h-px flex-1 bg-ds-line" />
-            <span className="text-ds-micro uppercase tracking-wide text-ds-subtle">Acesso à conta</span>
+            <span className="text-ds-micro tracking-wide text-ds-subtle">Acesso à conta</span>
             <span className="h-px flex-1 bg-ds-line" />
           </div>
 
@@ -642,10 +637,6 @@ export default function SignUp({ onSignUp, onBackToLogin, initialEmail = '' }: S
             ) : (
               <>
                 Criar conta
-                <ArrowRight
-                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
               </>
             )}
           </button>

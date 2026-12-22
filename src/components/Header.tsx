@@ -6,19 +6,25 @@ import {
   ClipboardCheck,
   LogOut,
   Megaphone,
+  Menu,
+  Moon,
   Settings as SettingsIcon,
+  Sun,
   User,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 import { useNotifications } from '../lib/notifications';
-import type { NotificationKind } from '../lib/notifications';
+import type { NotificationItem, NotificationKind } from '../lib/notifications';
+import { requestFocus } from '../lib/focusTarget';
 import { mediaSrc } from '../lib/media';
 import { useHr } from '../store/hr';
 import { useSyncStatus } from '../store/useSyncStatus';
 import type { SyncState } from '../store/useSyncStatus';
 import { DsAvatar, DsCard } from './ds';
+import { saveDark, storedDark } from '../lib/theme';
 
 const NOTIFICATION_ICONS: Record<NotificationKind, React.ElementType> = {
   attendance: ClipboardCheck,
@@ -99,10 +105,20 @@ interface HeaderProps {
   title: string;
   user?: User;
   onLogout?: () => void;
+  onMenu?: () => void;
+  /** Estado do menu lateral em ecrãs pequenos. */
+  menuOpen?: boolean;
 }
 
-export default function Header({ onNavigate, title, user, onLogout }: HeaderProps) {
-  const { items: notifications, unreadCount, isUnread, markAllRead, dismiss } = useNotifications();
+export default function Header({ onNavigate, title, user, onLogout, onMenu, menuOpen = false }: HeaderProps) {
+  const [dark, setDark] = useState(storedDark);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    saveDark(dark);
+    return () => document.documentElement.classList.remove('dark');
+  }, [dark]);
+  const { items: notifications, unreadCount, isUnread, markRead, markAllRead, dismiss } = useNotifications();
   const { settings } = useHr();
   const logoSrc = mediaSrc(settings.logoUrl);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -142,6 +158,15 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
     dismiss(id);
   };
 
+  const openNotification = (notification: NotificationItem) => {
+    markRead(notification.id);
+    if (notification.entityId) {
+      requestFocus(notification.tab, notification.entityId);
+    }
+    setNotifOpen(false);
+    onNavigate(notification.tab);
+  };
+
   const handleLogout = () => {
     setUserOpen(false);
     if (onLogout) {
@@ -153,9 +178,19 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-ds-line bg-ds-surface">
-        <div className="flex h-16 items-center justify-between gap-4 px-4 lg:px-7">
+      <header className="sticky top-0 z-40 border-b border-ds-line bg-ds-surface pt-[env(safe-area-inset-top)]">
+        <div className="flex min-h-14 items-center justify-between gap-3 px-3 sm:min-h-16 sm:gap-4 sm:px-4 lg:px-7">
           <div className="flex min-w-0 items-center gap-2 text-ds-sm">
+            <button
+              type="button"
+              onClick={onMenu}
+              aria-label="Abrir menu de navegação"
+              aria-controls="app-sidebar"
+              aria-expanded={menuOpen}
+              className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-ds-sm text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             {logoSrc && (
               <img
                 src={logoSrc}
@@ -171,17 +206,29 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
           <div className="flex items-center gap-2">
             <SyncIndicator />
 
+            <button
+              type="button"
+              onClick={() => setDark((value) => !value)}
+              aria-label={dark ? 'Ativar tema claro' : 'Ativar tema escuro'}
+              aria-pressed={dark}
+              title={dark ? 'Tema claro' : 'Tema escuro'}
+              className="grid h-11 w-11 place-items-center rounded-ds-sm text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+            >
+              {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            </button>
+
             {/* Notificações */}
             <div className="relative" ref={notifRef}>
               <button
                 type="button"
                 aria-label="Notificações"
+                aria-haspopup="true"
                 aria-expanded={notifOpen}
                 onClick={() => {
                   setNotifOpen((prev) => !prev);
                   setUserOpen(false);
                 }}
-                className="relative grid h-9 w-9 place-items-center rounded-ds-sm text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                className="relative grid h-11 w-11 place-items-center rounded-ds-sm text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink"
               >
                 <Bell className="h-[18px] w-[18px]" />
                 {unreadCount > 0 && (
@@ -227,55 +274,55 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
                             return (
                               <div
                                 key={notification.id}
-                                role="button"
-                                tabIndex={0}
-                                onClick={() => {
-                                  setNotifOpen(false);
-                                  onNavigate(notification.tab);
-                                }}
-                                onKeyDown={(event) => {
-                                  if (event.key === 'Enter' || event.key === ' ') {
-                                    event.preventDefault();
-                                    setNotifOpen(false);
-                                    onNavigate(notification.tab);
-                                  }
-                                }}
-                                className="flex cursor-pointer gap-3 border-b border-ds-line-soft px-4 py-3 transition-colors last:border-b-0 hover:bg-ds-surface-muted focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                className="flex items-stretch border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-surface-muted"
                               >
-                                <div
-                                  className={cn(
-                                    'mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-ds-sm',
-                                    unread
-                                      ? 'bg-ds-brand-soft text-ds-brand-ink'
-                                      : 'bg-ds-surface-muted text-ds-muted'
-                                  )}
+                                <button
+                                  type="button"
+                                  onClick={() => openNotification(notification)}
+                                  className="flex min-w-0 flex-1 gap-3 px-4 py-3 text-left"
                                 >
-                                  <Icon className="h-4 w-4" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <p className="text-ds-label font-semibold text-ds-ink">
-                                      {notification.title}
-                                    </p>
-                                    {unread && (
-                                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ds-brand" />
+                                  <div
+                                    className={cn(
+                                      'mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-ds-sm',
+                                      unread
+                                        ? 'bg-ds-brand-soft text-ds-brand-ink'
+                                        : 'bg-ds-surface-muted text-ds-muted'
                                     )}
+                                  >
+                                    <Icon className="h-4 w-4" />
                                   </div>
-                                  <p className="mt-0.5 text-ds-sm text-ds-muted">{notification.description}</p>
-                                  <div className="mt-1.5 flex items-center justify-between">
-                                    <span className="text-ds-xs text-ds-subtle">{notification.time}</span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <p className="text-ds-label font-semibold text-ds-ink">
+                                        {notification.title}
+                                      </p>
+                                      {unread && (
+                                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ds-brand" />
+                                      )}
+                                    </div>
+                                    <p className="mt-0.5 text-ds-sm text-ds-muted">{notification.description}</p>
+                                    <p className="mt-1.5 text-ds-xs text-ds-subtle">{notification.time}</p>
+                                  </div>
+                                </button>
+                                <div className="flex flex-col items-end justify-end gap-1 pb-2 pr-2">
+                                  {notification.actionLabel && (
                                     <button
                                       type="button"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        dismissNotification(notification.id);
-                                      }}
-                                      aria-label={`Dispensar ${notification.title}`}
-                                      className="text-ds-xs font-medium text-ds-muted hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                      onClick={() => openNotification(notification)}
+                                      className="min-h-9 rounded-ds-sm bg-ds-brand-soft px-2.5 text-ds-xs font-semibold text-ds-brand-ink transition-colors hover:bg-ds-brand-tint focus-visible:ring-2 focus-visible:ring-ds-ring"
                                     >
-                                      Dispensar
+                                      {notification.actionLabel}
                                     </button>
-                                  </div>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => dismissNotification(notification.id)}
+                                    aria-label={`Dispensar ${notification.title}`}
+                                    title="Dispensar"
+                                    className="grid h-8 w-8 place-items-center rounded-ds-sm text-ds-subtle transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
                                 </div>
                               </div>
                             );
@@ -294,12 +341,13 @@ export default function Header({ onNavigate, title, user, onLogout }: HeaderProp
                 <button
                   type="button"
                   aria-label="Menu do utilizador"
+                  aria-haspopup="true"
                   aria-expanded={userOpen}
                   onClick={() => {
                     setUserOpen((prev) => !prev);
                     setNotifOpen(false);
                   }}
-                  className="flex items-center gap-2 rounded-ds-sm px-1.5 py-1 transition-colors hover:bg-ds-brand-soft focus-visible:ring-2 focus-visible:ring-ds-ring"
+                  className="flex min-h-11 items-center gap-2 rounded-ds-sm px-2 py-1 transition-colors hover:bg-ds-brand-soft"
                 >
                   <DsAvatar name={user.name} size="sm" />
                   <span className="hidden text-ds-label font-semibold text-ds-ink md:inline">{user.name}</span>

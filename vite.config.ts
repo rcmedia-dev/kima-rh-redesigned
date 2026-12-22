@@ -15,6 +15,8 @@ export default defineConfig({
         short_name: 'Kima RH',
         description: 'Kima RH: gestão de recursos humanos e portal do colaborador.',
         lang: 'pt',
+        id: '/',
+        orientation: 'portrait',
         start_url: '/',
         scope: '/',
         display: 'standalone',

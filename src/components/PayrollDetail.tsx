@@ -213,7 +213,7 @@ export default function PayrollDetail({
             </div>
 
             <div className="rounded-ds bg-white/12 px-4 py-3 text-right backdrop-blur-sm">
-              <span className="block text-ds-micro uppercase text-white/75">Líquido a receber</span>
+              <span className="block text-ds-micro text-white/75">Líquido a receber</span>
               <strong className="mt-0.5 block text-ds-display text-white tabular-nums">
                 {formatExactMoney(detail.net)}{' '}
                 <span className="text-ds-sm font-semibold text-white/80">AOA</span>

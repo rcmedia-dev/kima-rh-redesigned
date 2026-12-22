@@ -17,8 +17,8 @@ const VARIANTS: Record<DsButtonVariant, string> = {
 };
 
 const SIZES: Record<DsButtonSize, string> = {
-  sm: 'h-8 px-3 text-[12.5px]',
-  md: 'h-10 px-4 text-[12.5px]',
+  sm: 'h-10 px-3.5 text-[13px]',
+  md: 'h-11 px-4 text-[13px]',
 };
 
 export function DsButton({

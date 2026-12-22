@@ -93,6 +93,7 @@ function App() {
   const [authView, setAuthView] = useState<AuthView>(readAuthView);
   const [authEmail, setAuthEmail] = useState('');
   const [authNotice, setAuthNotice] = useState<string | undefined>(undefined);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Recupera a sessão ativa (Supabase quando configurado, ou local).
   // Falha de rede não desloga: a sessão guardada é mantida e a app avisa.
@@ -342,20 +343,34 @@ function App() {
       authorId={user.email.slice(0, 36)}
     >
       <NotificationProvider key={user.tenantId} tenantId={user.tenantId}>
+        <a
+          href="#main-content"
+          className="sr-only z-[100] rounded-ds-sm bg-ds-surface px-4 py-2 text-ds-label font-semibold text-ds-brand-ink shadow focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        >
+          Saltar para o conteúdo principal
+        </a>
         <div className="flex min-h-screen bg-ds-canvas">
         <Sidebar
           activeTab={activeTab === 'add-employee' ? 'employees' : activeTab}
           setActiveTab={navigate}
           userRole={user.role}
+          mobileOpen={sidebarOpen}
+          onCloseMobile={() => setSidebarOpen(false)}
         />
-        <main className="flex min-h-screen min-w-0 flex-1 flex-col overflow-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto focus:outline-none lg:overflow-auto"
+        >
           <Header
             onNavigate={navigate}
             title={TAB_LABELS[activeTab] ?? activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
             user={user}
             onLogout={handleLogout}
+            onMenu={() => setSidebarOpen(true)}
+            menuOpen={sidebarOpen}
           />
-          <div className="mx-auto w-full max-w-[1420px] p-4 lg:px-7 lg:py-[26px]">
+          <div className="mx-auto w-full min-w-0 max-w-[1420px] p-3 sm:p-4 lg:px-7 lg:py-[26px]">
             <ErrorBoundary key={activeTab}>{renderContent()}</ErrorBoundary>
           </div>
         </main>

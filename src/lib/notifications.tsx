@@ -15,6 +15,10 @@ export interface NotificationItem {
   time: string;
   tab: string;
   kind: NotificationKind;
+  /** Texto do botão de ação (ex.: "Ver pedido"). */
+  actionLabel?: string;
+  /** Registo da aba que a ação deve abrir. */
+  entityId?: string;
 }
 
 export const ACTIVITY_TITLES: Record<ActivityEntry['kind'], string> = {
@@ -93,6 +97,7 @@ interface NotificationsContextValue {
   items: NotificationItem[];
   unreadCount: number;
   isUnread: (id: string) => boolean;
+  markRead: (id: string) => void;
   markAllRead: () => void;
   dismiss: (id: string) => void;
 }
@@ -142,6 +147,8 @@ export function NotificationProvider({
           time: 'hoje',
           tab: 'attendance',
           kind: 'attendance',
+          actionLabel: 'Justificar',
+          entityId: record.id,
         });
       });
 
@@ -155,10 +162,12 @@ export function NotificationProvider({
           description: `${request.employee} — ${request.type} · ${formatDateRange(
             request.startDate,
             request.endDate
-          )}.`,
+          )}.${request.reason ? ` Motivo: ${request.reason}` : ''}`,
           time: 'aguarda decisão',
           tab: 'leave',
           kind: 'leave',
+          actionLabel: 'Ver pedido',
+          entityId: request.id,
         });
       });
 
@@ -173,6 +182,8 @@ export function NotificationProvider({
           time: 'por aprovar',
           tab: 'payroll',
           kind: 'payroll',
+          actionLabel: 'Ver folha',
+          entityId: entry.id,
         });
       });
 
@@ -222,6 +233,22 @@ export function NotificationProvider({
     });
   }, [derived, dismissed, read, storageKey]);
 
+  const markRead = useCallback(
+    (id: string) => {
+      setRead((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        writeStored(storageKey, {
+          read: next,
+          dismissed,
+          seen: Array.from(seenRef.current).slice(-300),
+        });
+        return next;
+      });
+    },
+    [dismissed, storageKey]
+  );
+
   const markAllRead = useCallback(() => {
     setRead((prev) => {
       const next = Array.from(new Set([...prev, ...items.map((item) => item.id)]));
@@ -257,10 +284,11 @@ export function NotificationProvider({
       items: visible,
       unreadCount,
       isUnread: (id: string) => !read.includes(id),
+      markRead,
       markAllRead,
       dismiss,
     }),
-    [visible, unreadCount, read, markAllRead, dismiss]
+    [visible, unreadCount, read, markRead, markAllRead, dismiss]
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

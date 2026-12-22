@@ -102,15 +102,15 @@ export function AboutPanel() {
 
       <dl className="grid grid-cols-2 gap-3 px-5 py-5 sm:grid-cols-3">
         <div className="rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-          <dt className="text-ds-micro font-bold uppercase text-ds-muted">Versão</dt>
+          <dt className="text-ds-micro font-bold text-ds-muted">Versão</dt>
           <dd className="mt-0.5 text-ds-heading text-ds-ink tabular-nums">{version ?? '—'}</dd>
         </div>
         <div className="rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-          <dt className="text-ds-micro font-bold uppercase text-ds-muted">Canal</dt>
+          <dt className="text-ds-micro font-bold text-ds-muted">Canal</dt>
           <dd className="mt-0.5 text-ds-heading text-ds-ink">Estável</dd>
         </div>
         <div className="rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-          <dt className="text-ds-micro font-bold uppercase text-ds-muted">Última verificação</dt>
+          <dt className="text-ds-micro font-bold text-ds-muted">Última verificação</dt>
           <dd className="mt-0.5 text-ds-label text-ds-body">{formatDate(checkedAt)}</dd>
         </div>
       </dl>

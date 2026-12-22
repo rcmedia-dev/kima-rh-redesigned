@@ -106,25 +106,25 @@ export default function AttendancePersonDialog({
         {calculation && (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div className="rounded-ds-sm border border-ds-line-soft px-3 py-2.5">
-              <p className="text-ds-micro font-bold uppercase text-ds-muted">Salário/hora</p>
+              <p className="text-ds-micro font-bold text-ds-muted">Salário/hora</p>
               <p className="text-ds-label font-bold text-ds-ink tabular-nums">
                 {formatKz(calculation.hourlyRate)}
               </p>
             </div>
             <div className="rounded-ds-sm border border-ds-line-soft px-3 py-2.5">
-              <p className="text-ds-micro font-bold uppercase text-ds-muted">Salário/dia</p>
+              <p className="text-ds-micro font-bold text-ds-muted">Salário/dia</p>
               <p className="text-ds-label font-bold text-ds-ink tabular-nums">
                 {formatKz(calculation.dailyRate)}
               </p>
             </div>
             <div className="rounded-ds-sm border border-ds-line-soft px-3 py-2.5">
-              <p className="text-ds-micro font-bold uppercase text-ds-muted">Faltas não justificadas</p>
+              <p className="text-ds-micro font-bold text-ds-muted">Faltas não justificadas</p>
               <p className="text-ds-label font-bold text-ds-ink tabular-nums">
                 {summary.unjustifiedAbsentDays} dia(s) · {formatHours(calculation.absenceHours)}
               </p>
             </div>
             <div className="rounded-ds-sm border border-ds-line-soft px-3 py-2.5">
-              <p className="text-ds-micro font-bold uppercase text-ds-muted">Desconto total</p>
+              <p className="text-ds-micro font-bold text-ds-muted">Desconto total</p>
               <p className="text-ds-label font-bold text-ds-danger-ink tabular-nums">
                 {formatKz(calculation.absenceDeductions + calculation.lateDeductions)}
               </p>
@@ -143,7 +143,7 @@ export default function AttendancePersonDialog({
 
         <div className="max-h-[42vh] overflow-auto rounded-ds-sm border border-ds-line-soft">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+            <thead className="sticky top-0 bg-ds-surface-muted text-ds-micro text-ds-muted">
               <tr>
                 <th className="whitespace-nowrap px-3 py-2.5 font-bold">Dia</th>
                 <th className="whitespace-nowrap px-3 py-2.5 font-bold">Entrada</th>

@@ -445,7 +445,7 @@ export default function Roles() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Lista de cargos">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -514,7 +514,7 @@ export default function Roles() {
                             onClick={() => openEdit(role)}
                             aria-label={`Editar ${role.name}`}
                             title="Editar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -523,7 +523,7 @@ export default function Roles() {
                             onClick={() => setDeleteTarget(role)}
                             aria-label={`Eliminar ${role.name}`}
                             title="Eliminar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

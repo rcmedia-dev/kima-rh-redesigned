@@ -15,6 +15,8 @@ export interface PortalNotification {
   tab?: 'inicio' | 'ponto' | 'escalas' | 'ferias' | 'recibos';
   /** Comunicado a abrir, quando aplicável. */
   circularId?: string;
+  /** Texto do botão de ação (ex.: "Marcar ponto"). */
+  actionLabel?: string;
 }
 
 interface StoredNotifications {
@@ -162,10 +164,13 @@ export function usePortalNotifications(snapshot: PortalSnapshot | null) {
       add({
         id: `leave-${request.id}-${request.status}`,
         title: request.status === 'Aprovada' ? 'Pedido aprovado' : 'Pedido rejeitado',
-        description: `${request.type} · ${shortDate(request.startDate)} a ${shortDate(request.endDate)}.`,
+        description: `${request.type} · ${shortDate(request.startDate)} a ${shortDate(request.endDate)}.${
+          request.decisionNote ? ` Motivo: ${request.decisionNote}` : ''
+        }`,
         at: new Date().toISOString(),
         kind: 'leave',
         tab: 'ferias',
+        actionLabel: request.status === 'Aprovada' ? 'Ver pedido' : 'Ver motivo',
       });
     }
 
@@ -183,6 +188,7 @@ export function usePortalNotifications(snapshot: PortalSnapshot | null) {
           kind: 'circular',
           tab: 'inicio',
           circularId: circular.id,
+          actionLabel: 'Ler comunicado',
         });
       }
     }
@@ -201,6 +207,7 @@ export function usePortalNotifications(snapshot: PortalSnapshot | null) {
           at: new Date().toISOString(),
           kind: 'event',
           tab: 'inicio',
+          actionLabel: 'Ver agenda',
         });
       }
     }
@@ -251,6 +258,7 @@ export function usePortalNotifications(snapshot: PortalSnapshot | null) {
         at: now.toISOString(),
         kind: 'clock',
         tab: 'ponto',
+        actionLabel: 'Marcar ponto',
       });
     };
 
@@ -272,6 +280,8 @@ export function usePortalNotifications(snapshot: PortalSnapshot | null) {
     items: visible,
     unreadCount,
     isUnread: (id: string) => !read.includes(id),
+    markRead: (id: string) =>
+      setRead((prev) => (prev.includes(id) ? prev : [...prev, id])),
     markAllRead: () =>
       setRead((prev) => Array.from(new Set([...prev, ...items.map((item) => item.id)]))),
     dismiss: (id: string) =>

@@ -123,9 +123,23 @@ export function PortalNotifications({
                     <p className="mt-0.5 text-[11.5px] leading-snug text-ds-muted">
                       {notification.description}
                     </p>
-                    <p className="mt-1 text-ds-xs text-ds-muted">
-                      {relativeTime(notification.at)}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-ds-xs text-ds-muted">
+                        {relativeTime(notification.at)}
+                      </span>
+                      {notification.actionLabel && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onOpen(notification);
+                          }}
+                          className="rounded-ds-sm bg-ds-brand-soft px-2.5 py-1 text-ds-xs font-semibold text-ds-brand-ink transition-colors hover:bg-ds-brand-tint"
+                        >
+                          {notification.actionLabel}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ds-brand" />}
                   <button
@@ -135,7 +149,7 @@ export function PortalNotifications({
                       event.stopPropagation();
                       onDismiss(notification.id);
                     }}
-                    className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-surface-muted hover:text-ds-body"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-surface-muted hover:text-ds-body"
                   >
                     <MdIcon name="fa-xmark" className="text-[14px]" />
                   </button>

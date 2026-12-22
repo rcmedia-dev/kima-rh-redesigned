@@ -1,5 +1,7 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
+import { consumeFocus } from '../lib/focusTarget';
+import { useListShortcuts } from '../lib/useListShortcuts';
 import type { FormEvent } from 'react';
 import { Calculator, CalendarCheck2, Check, ClipboardCheck, Clock, Download, FileSpreadsheet, Pencil, Plus, Search, Settings2, Timer, Trash2, UserCheck } from 'lucide-react';
 import type { AttendanceRecord } from '../mockData';
@@ -225,7 +227,7 @@ function AttendanceForm({ record, initial, onSubmit, onCancel }: AttendanceFormP
                     {errors.exit && <span className="mt-1 block text-ds-xs text-ds-danger-ink">{errors.exit}</span>}
                   </div>
                   <div className="flex min-w-[96px] flex-col justify-center gap-1 rounded-ds-sm border border-dashed border-ds-line-strong px-3.5 py-2">
-                    <span className="text-ds-micro font-bold uppercase text-ds-muted">Total</span>
+                    <span className="text-ds-micro font-bold text-ds-muted">Total</span>
                     <strong className="text-ds-label text-ds-ink tabular-nums">{total}</strong>
                   </div>
                 </div>
@@ -376,6 +378,26 @@ export default function Attendance() {
     setInitial(undefined);
     setView('list');
   };
+
+  // Deep link: uma notificação abre diretamente o registo para justificar.
+  useEffect(() => {
+    const id = consumeFocus('attendance');
+    if (!id) return;
+    const target = records.find((record) => record.id === id);
+    if (!target) return;
+    setDateFilter(target.date);
+    setEditing(target);
+    setInitial(undefined);
+    setView('form');
+    // Só corre ao montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useListShortcuts({
+    searchId: 'attendance-search',
+    onNew: () => openCreate(),
+    enabled: view === 'list' && deleteTarget === null && bulkDeleteOpen === false,
+  });
 
   const saveRecord = (values: FormValues) => {
     const needsTime = values.status === 'Presente' || values.status === 'Atraso';
@@ -583,10 +605,11 @@ export default function Attendance() {
           <div className="relative min-w-[220px] max-w-[340px] flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
             <DsInput
+              id="attendance-search"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por colaborador…"
+              placeholder="Buscar por colaborador… ( / )"
               aria-label="Buscar registos"
               className="h-[34px] pl-9 text-ds-sm"
             />
@@ -630,9 +653,9 @@ export default function Attendance() {
               </DsButton>
             </DsBulkBar>
 
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left" aria-label="Registos de frequência">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -705,7 +728,7 @@ export default function Attendance() {
                             onClick={() => openEdit(record)}
                             aria-label={`Editar registo de ${record.employee}`}
                             title="Editar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -714,7 +737,7 @@ export default function Attendance() {
                             onClick={() => setDeleteTarget(record)}
                             aria-label={`Eliminar registo de ${record.employee}`}
                             title="Eliminar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -724,6 +747,54 @@ export default function Attendance() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Cartões para ecrãs pequenos. */}
+            <div className="divide-y divide-ds-line-soft md:hidden">
+              {visibleRecords.map((record) => {
+                const minutes = workMinutes(record.entry, record.exit);
+                return (
+                  <div key={record.id} className="px-4 py-3">
+                    <div className="flex items-start gap-3">
+                      <DsAvatar name={record.employee} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-ds-label font-semibold text-ds-ink">
+                            {record.employee}
+                          </p>
+                          <DsBadge tone={STATUS_TONE[record.status]} dot>
+                            {record.status}
+                          </DsBadge>
+                        </div>
+                        <p className="mt-0.5 text-ds-xs text-ds-muted tabular-nums">
+                          {formatDateShort(record.date)}
+                          {record.entry ? ` · ${record.entry}` : ''}
+                          {record.exit ? `–${record.exit}` : ''}
+                          {minutes !== null ? ` · ${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m` : ''}
+                        </p>
+                        {record.notes ? (
+                          <p className="mt-1 text-ds-xs text-ds-body">
+                            <span className="font-semibold text-ds-muted">Nota: </span>
+                            {record.notes}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-ds-xs text-ds-subtle">Sem justificação.</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap justify-end gap-2">
+                      <DsButton variant="secondary" size="sm" onClick={() => openEdit(record)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        {record.status === 'Atraso' || record.status === 'Ausente' ? 'Justificar' : 'Editar'}
+                      </DsButton>
+                      <DsButton variant="danger" size="sm" onClick={() => setDeleteTarget(record)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Eliminar
+                      </DsButton>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
@@ -764,9 +835,15 @@ export default function Attendance() {
             </div>
             <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum registo encontrado</h3>
             <p className="text-ds-label text-ds-muted">Registe o ponto de {formatDateShort(dateFilter)}.</p>
-            <DsButton variant="secondary" className="mt-2" onClick={clearFilters}>
-              Ver hoje
-            </DsButton>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <DsButton variant="secondary" onClick={clearFilters}>
+                Ver hoje
+              </DsButton>
+              <DsButton variant="primary" onClick={() => openCreate()}>
+                <Plus className="h-4 w-4" />
+                Registar ponto
+              </DsButton>
+            </div>
           </div>
         )}
       </DsCard>

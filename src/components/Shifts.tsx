@@ -437,19 +437,19 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
-                <p className="text-ds-micro font-bold uppercase text-ds-muted">Jornada efetiva</p>
+                <p className="text-ds-micro font-bold text-ds-muted">Jornada efetiva</p>
                 <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
                   {formatHours(hours.dailyHours)} h/dia
                 </p>
               </div>
               <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
-                <p className="text-ds-micro font-bold uppercase text-ds-muted">Horário semanal</p>
+                <p className="text-ds-micro font-bold text-ds-muted">Horário semanal</p>
                 <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
                   {formatHours(hours.weeklyHours)} h/semana
                 </p>
               </div>
               <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
-                <p className="text-ds-micro font-bold uppercase text-ds-muted">Tolerância</p>
+                <p className="text-ds-micro font-bold text-ds-muted">Tolerância</p>
                 <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
                   {Math.max(0, Number(values.toleranceMinutes) || 0)} min
                 </p>
@@ -839,7 +839,7 @@ export default function Shifts() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Lista de escalas">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -920,7 +920,7 @@ export default function Shifts() {
                               onClick={() => openRoster(shift)}
                               aria-label={`Gerir roster de ${shift.name}`}
                               title="Roster"
-                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-info-soft hover:text-ds-info-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-info-soft hover:text-ds-info-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                             >
                               <Users className="h-3.5 w-3.5" />
                             </button>
@@ -929,7 +929,7 @@ export default function Shifts() {
                               onClick={() => openEdit(shift)}
                               aria-label={`Editar ${shift.name}`}
                               title="Editar"
-                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -938,7 +938,7 @@ export default function Shifts() {
                               onClick={() => setDeleteTarget(shift)}
                               aria-label={`Eliminar ${shift.name}`}
                               title="Eliminar"
-                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1094,7 +1094,7 @@ export default function Shifts() {
                     type="button"
                     onClick={() => removeAssignment(assignment.id)}
                     aria-label={`Remover ${assignment.employee} do roster`}
-                    className="grid h-[28px] w-[28px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                    className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1105,7 +1105,7 @@ export default function Shifts() {
 
           {rosterTemplate.length > 0 && (
             <div>
-              <p className="mb-1.5 text-ds-micro font-bold uppercase text-ds-muted">
+              <p className="mb-1.5 text-ds-micro font-bold text-ds-muted">
                 Previstos pelo template
               </p>
               {rosterShift && isCompanyWideShift(rosterShift) ? (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { weekdayLabel } from '../lib/dates';
 import { cn } from '../lib/utils';
 import { parseAttendanceQr } from '../lib/attendanceQr';
+import { ANDROID_ONLY_QR_MESSAGE, isAndroidDevice } from '../lib/platform';
 import { getTenantId } from '../lib/supabase/tenantContext';
 import type { PortalData } from './portalTypes';
 import { MdIcon, PageHead, PortalBadge } from './portalUi';
@@ -28,6 +29,7 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanError, setScanError] = useState('');
   const isQr = data.pointSettings.method === 'QR Code';
+  const needsAndroid = isQr && !isAndroidDevice();
   const record = data.todayRecord;
   const entry = record?.entry ?? '';
   const exit = record?.exit ?? '';
@@ -107,6 +109,19 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
     <div>
       <PageHead eyebrow="Frequência" title="Ponto" />
 
+      {needsAndroid && (
+        <div
+          role="note"
+          className="mb-3.5 flex items-start gap-2.5 rounded-ds-sm border border-ds-warning/30 bg-ds-warning-soft px-3 py-2.5 text-ds-xs leading-relaxed text-ds-warning-ink"
+        >
+          <MdIcon name="fa-mobile-screen-button" className="mt-0.5 text-[14px]" />
+          <span>
+            <strong className="font-semibold">Só disponível no Android. </strong>
+            {ANDROID_ONLY_QR_MESSAGE}
+          </span>
+        </div>
+      )}
+
       {scanError && (
         <div
           role="alert"
@@ -130,6 +145,10 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
           type="button"
           onClick={() => {
             if (!isQr) return;
+            if (needsAndroid) {
+              setScanError(ANDROID_ONLY_QR_MESSAGE);
+              return;
+            }
             setScanError('');
             setScannerOpen(true);
           }}
@@ -139,9 +158,11 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
             'relative flex h-[132px] w-[132px] items-center justify-center rounded-full text-white transition-transform active:scale-[0.96]',
             hasExit
               ? 'bg-ds-success'
-              : isQr
-                ? 'bg-ds-brand-gradient shadow-[0_14px_30px_-12px_rgba(124,58,237,0.55)]'
-                : 'bg-ds-line-strong'
+              : needsAndroid
+                ? 'bg-ds-line-strong'
+                : isQr
+                  ? 'bg-ds-brand-gradient shadow-[0_14px_30px_-12px_rgba(124,58,237,0.55)]'
+                  : 'bg-ds-line-strong'
           )}
         >
           <span
@@ -155,19 +176,21 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
             )}
           />
           <MdIcon
-            name={hasExit ? 'fa-check' : isQr ? 'fa-qrcode' : 'fa-fingerprint'}
+            name={needsAndroid ? 'fa-mobile-screen-button' : hasExit ? 'fa-check' : isQr ? 'fa-qrcode' : 'fa-fingerprint'}
             className="text-[38px]"
           />
         </button>
         <p className="text-ds-label font-semibold text-ds-ink">
-          {isQr ? punchLabel : 'Registo biométrico'}
+          {needsAndroid ? 'Use a app Android para ler o QR' : isQr ? punchLabel : 'Registo biométrico'}
         </p>
         <p className="-mt-1.5 text-ds-xs text-ds-muted">
-          {isQr
-            ? hasExit
-              ? 'Todos os registos de hoje estão feitos'
-              : 'Toque e leia o código QR do ponto'
-            : 'Registe o ponto no leitor biométrico da empresa'}
+          {needsAndroid
+            ? 'A leitura do código QR só funciona num dispositivo Android.'
+            : isQr
+              ? hasExit
+                ? 'Todos os registos de hoje estão feitos'
+                : 'Toque e leia o código QR do ponto'
+              : 'Registe o ponto no leitor biométrico da empresa'}
         </p>
       </div>
 
@@ -187,6 +210,10 @@ export function PortalAttendance({ data, now, onPunch }: PortalAttendanceProps) 
           <button
             type="button"
             onClick={() => {
+              if (needsAndroid) {
+                setScanError(ANDROID_ONLY_QR_MESSAGE);
+                return;
+              }
               setScanError('');
               setScannerOpen(true);
             }}

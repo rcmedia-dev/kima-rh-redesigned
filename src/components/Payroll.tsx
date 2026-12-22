@@ -1,6 +1,8 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import type { FormEvent } from 'react';
+import { consumeFocus } from '../lib/focusTarget';
+import { useListShortcuts } from '../lib/useListShortcuts';
 import {
   Banknote,
   Check,
@@ -434,12 +436,12 @@ function PayrollForm({
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {summary.map((item) => (
                 <div key={item.label} className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-                  <span className="text-ds-micro font-bold uppercase text-ds-muted">{item.label}</span>
+                  <span className="text-ds-micro font-bold text-ds-muted">{item.label}</span>
                   <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(item.value)}</strong>
                 </div>
               ))}
               <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-3">
-                <span className="text-ds-micro font-bold uppercase text-ds-brand">Líquido a pagar</span>
+                <span className="text-ds-micro font-bold text-ds-brand">Líquido a pagar</span>
                 <strong className="text-ds-heading text-ds-brand-ink tabular-nums">{formatMoney(net)}</strong>
               </div>
             </div>
@@ -488,11 +490,11 @@ function PayrollForm({
             ) : (
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-                  <span className="text-ds-micro font-bold uppercase text-ds-muted">Descontos</span>
+                  <span className="text-ds-micro font-bold text-ds-muted">Descontos</span>
                   <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(deductions)}</strong>
                 </div>
                 <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-                  <span className="text-ds-micro font-bold uppercase text-ds-muted">Faltas</span>
+                  <span className="text-ds-micro font-bold text-ds-muted">Faltas</span>
                   <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(absenceDeductions)}</strong>
                 </div>
               </div>
@@ -542,6 +544,7 @@ export default function Payroll() {
   const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
   const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [advanceTarget, setAdvanceTarget] = useState<{ entry: PayrollEntry; next: PayrollStatus } | null>(null);
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
   const employeeById = useMemo(
@@ -716,15 +719,41 @@ export default function Payroll() {
   const advance = (entry: PayrollEntry) => {
     const next = nextPayrollStatus(entry.status);
     if (!next) return;
+    setAdvanceTarget({ entry, next });
+  };
 
+  const confirmAdvance = () => {
+    if (!advanceTarget) return;
+    const { entry, next } = advanceTarget;
     const result = setPayrollStatus(entry.id, next);
-    toast(
-      result.ok
-        ? entry.status === 'Rascunho'
-          ? `${entry.employee} aprovado.`
-          : `${entry.employee} marcado como pago.`
-        : result.error ?? 'Não foi possível alterar o estado.'
-    );
+    setAdvanceTarget(null);
+
+    if (!result.ok) {
+      toast(result.error ?? 'Não foi possível alterar o estado.');
+      return;
+    }
+
+    const message =
+      next === 'Aprovado'
+        ? `${entry.employee} aprovado. ${formatMoney(payrollNet(entry))} AOA líquidos em ${formatPeriod(entry.period)}.`
+        : `${entry.employee} marcado como pago (${formatMoney(payrollNet(entry))} AOA).`;
+
+    toast(message, {
+      description: `Estado: ${entry.status} → ${next}.`,
+      action: canReopenPayroll(next)
+        ? {
+            label: 'Desfazer',
+            onClick: () => {
+              const undo = setPayrollStatus(entry.id, 'Rascunho');
+              toast(
+                undo.ok
+                  ? `${entry.employee} voltou para Rascunho.`
+                  : undo.error ?? 'Não foi possível desfazer.'
+              );
+            },
+          }
+        : undefined,
+    });
   };
 
   const reopen = (entry: PayrollEntry) => {
@@ -850,10 +879,82 @@ export default function Payroll() {
     setDeleteTarget(null);
   };
 
+  const advanceLabel = (status: PayrollStatus) => STATUS_ACTION_LABEL[status];
+
+  // Deep link: uma notificação abre diretamente o lançamento indicado.
+  useEffect(() => {
+    const id = consumeFocus('payroll');
+    if (!id) return;
+    if (entries.some((entry) => entry.id === id)) {
+      setSelectedId(id);
+      setView('detail');
+    }
+    // Só corre ao montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useListShortcuts({
+    searchId: 'payroll-search',
+    onNew: openCreate,
+    enabled: view === 'list' && advanceTarget === null && deleteTarget === null && bulkDeleteOpen === false,
+  });
+
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('');
   };
+
+  const advanceDialog = (
+    <DsDialog
+      open={advanceTarget !== null}
+      title={
+        advanceTarget?.next === 'Aprovado' ? 'Aprovar lançamento' : 'Marcar como pago'
+      }
+      onClose={() => setAdvanceTarget(null)}
+      description={
+        advanceTarget ? (
+          <>
+            <strong className="text-ds-ink">{advanceTarget.entry.employee}</strong> ·{' '}
+            {formatPeriod(advanceTarget.entry.period)}. O estado muda de{' '}
+            <strong className="text-ds-ink">{advanceTarget.entry.status}</strong> para{' '}
+            <strong className="text-ds-ink">{advanceTarget.next}</strong>.
+          </>
+        ) : null
+      }
+      footer={
+        <>
+          <DsButton variant="secondary" size="md" onClick={() => setAdvanceTarget(null)}>
+            Cancelar
+          </DsButton>
+          <DsButton variant="primary" size="md" onClick={confirmAdvance}>
+            {advanceTarget ? advanceLabel(advanceTarget.next) : 'Confirmar'}
+          </DsButton>
+        </>
+      }
+    >
+      {advanceTarget && (
+        <dl className="grid grid-cols-2 gap-3 rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-3">
+          <div>
+            <dt className="text-ds-xs font-bold text-ds-muted">Valor líquido</dt>
+            <dd className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
+              {formatMoney(payrollNet(advanceTarget.entry))} AOA
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ds-xs font-bold text-ds-muted">Departamento</dt>
+            <dd className="mt-0.5 text-ds-label text-ds-ink">
+              {advanceTarget.entry.department || '—'}
+            </dd>
+          </div>
+          <p className="col-span-2 text-ds-xs text-ds-subtle">
+            {advanceTarget.next === 'Aprovado'
+              ? 'Ao aprovar, o recibo fica disponível para o colaborador.'
+              : 'Ao marcar como pago, o lançamento fica fechado para edição direta.'}
+          </p>
+        </dl>
+      )}
+    </DsDialog>
+  );
 
   const deleteDialog = (
     <DsDialog
@@ -927,6 +1028,7 @@ export default function Payroll() {
           onDelete={() => requestDelete(selected)}
         />
         {deleteDialog}
+        {advanceDialog}
       </>
     );
   }
@@ -974,10 +1076,11 @@ export default function Payroll() {
           <div className="relative min-w-[220px] max-w-[340px] flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
             <DsInput
+              id="payroll-search"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por colaborador ou cargo…"
+              placeholder="Buscar por colaborador ou cargo… ( / )"
               aria-label="Buscar lançamentos"
               className="h-[34px] pl-9 text-ds-sm"
             />
@@ -1038,13 +1141,13 @@ export default function Payroll() {
             </DsBulkBar>
 
             <div
-              className="overflow-x-auto"
+              className="hidden overflow-x-auto md:block"
               tabIndex={0}
               role="region"
               aria-label="Tabela de lançamentos da folha de pagamento"
             >
               <table className="w-full text-left" aria-label="Lançamentos da folha de pagamento">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -1142,7 +1245,7 @@ export default function Payroll() {
                                 onClick={() => advance(entry)}
                                 aria-label={`${STATUS_ACTION_LABEL[entry.status]} — ${entry.employee}`}
                                 title={STATUS_ACTION_LABEL[entry.status]}
-                                className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                               >
                                 {entry.status === 'Aprovado' ? (
                                   <Banknote className="h-3.5 w-3.5" />
@@ -1156,7 +1259,7 @@ export default function Payroll() {
                               onClick={() => openReceipt(entry)}
                               aria-label={`Gerar recibo de ${entry.employee}`}
                               title="Recibo"
-                              className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                             >
                               <Receipt className="h-3.5 w-3.5" />
                             </button>
@@ -1167,7 +1270,7 @@ export default function Payroll() {
                                   onClick={() => openEdit(entry)}
                                   aria-label={`Editar lançamento de ${entry.employee}`}
                                   title="Editar"
-                                  className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                  className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -1176,7 +1279,7 @@ export default function Payroll() {
                                   onClick={() => requestDelete(entry)}
                                   aria-label={`Eliminar lançamento de ${entry.employee}`}
                                   title="Eliminar"
-                                  className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                  className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1188,7 +1291,7 @@ export default function Payroll() {
                                 onClick={() => reopen(entry)}
                                 aria-label={`Reabrir lançamento de ${entry.employee} para edição`}
                                 title="Reabrir para edição"
-                                className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-warning-soft hover:text-ds-warning-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                                className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-warning-soft hover:text-ds-warning-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                               </button>
@@ -1200,6 +1303,79 @@ export default function Payroll() {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* Cartões para ecrãs pequenos. */}
+            <div className="divide-y divide-ds-line-soft md:hidden">
+              {visibleEntries.map((entry) => {
+                const editable = isPayrollEditable(entry.status);
+                const next = nextPayrollStatus(entry.status);
+                const entryEmployee = employeeById.get(entry.employeeId);
+                return (
+                  <div key={entry.id} className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => openDetail(entry)}
+                      className="flex w-full items-start gap-3 text-left"
+                    >
+                      <DsAvatar name={entry.employee} src={mediaSrc(entryEmployee?.photoUrl)} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-ds-label font-semibold text-ds-ink">{entry.employee}</p>
+                          <DsBadge tone={STATUS_TONE[entry.status]} dot>
+                            {entry.status}
+                          </DsBadge>
+                        </div>
+                        <p className="mt-0.5 truncate text-ds-xs text-ds-muted">
+                          {entry.role}
+                          {entry.department ? ` · ${entry.department}` : ''}
+                        </p>
+                        <p className="mt-1 text-ds-label font-semibold text-ds-ink tabular-nums">
+                          {formatMoney(payrollNet(entry))} AOA
+                          <span className="ml-1 text-ds-xs font-normal text-ds-muted">líquido</span>
+                        </p>
+                      </div>
+                    </button>
+                    <div className="mt-2.5 flex flex-wrap justify-end gap-2">
+                      {next && (
+                        <DsButton variant="primary" size="sm" onClick={() => advance(entry)}>
+                          {entry.status === 'Aprovado' ? (
+                            <Banknote className="h-3.5 w-3.5" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                          {STATUS_ACTION_LABEL[entry.status]}
+                        </DsButton>
+                      )}
+                      <DsButton variant="secondary" size="sm" onClick={() => openDetail(entry)}>
+                        Detalhes
+                      </DsButton>
+                      <DsButton variant="secondary" size="sm" onClick={() => openReceipt(entry)}>
+                        <Receipt className="h-3.5 w-3.5" />
+                        Recibo
+                      </DsButton>
+                      {editable && (
+                        <>
+                          <DsButton variant="secondary" size="sm" onClick={() => openEdit(entry)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                            Editar
+                          </DsButton>
+                          <DsButton variant="danger" size="sm" onClick={() => requestDelete(entry)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Eliminar
+                          </DsButton>
+                        </>
+                      )}
+                      {canReopenPayroll(entry.status) && (
+                        <DsButton variant="secondary" size="sm" onClick={() => reopen(entry)}>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reabrir
+                        </DsButton>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
@@ -1270,6 +1446,7 @@ export default function Payroll() {
       />
 
       {deleteDialog}
+      {advanceDialog}
     </div>
   );
 }

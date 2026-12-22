@@ -1,6 +1,8 @@
+import { cloneElement, isValidElement, useId } from 'react';
 import type {
   InputHTMLAttributes,
   ReactNode,
+  ReactElement,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
@@ -36,7 +38,25 @@ export function DsField({
   className,
   children,
 }: DsFieldProps) {
-  const hintId = htmlFor ? `${htmlFor}-hint` : undefined;
+  const generatedId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const baseId = htmlFor ?? generatedId;
+  const hintId = `${baseId}-hint`;
+  const errorId = `${baseId}-error`;
+  const describedBy = [error ? errorId : undefined, hint && !error ? hintId : undefined]
+    .filter(Boolean)
+    .join(' ');
+  // Liga hint/erro ao controlo (filho único) para o leitor de ecrã os anunciar.
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<{ 'aria-describedby'?: string }>, {
+        'aria-describedby':
+          [
+            (children.props as { 'aria-describedby'?: string })['aria-describedby'],
+            describedBy || undefined,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
+      })
+    : children;
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
@@ -52,9 +72,11 @@ export function DsField({
         </label>
         {badge}
       </div>
-      {children}
+      {control}
       {error ? (
-        <span className="text-ds-xs text-ds-danger-ink">{error}</span>
+        <span id={errorId} role="alert" className="text-ds-xs text-ds-danger-ink">
+          {error}
+        </span>
       ) : (
         hint && (
           <span id={hintId} className="text-ds-xs text-ds-subtle">
@@ -74,7 +96,7 @@ export function DsInput({ invalid, className, ...props }: DsInputProps) {
   return (
     <input
       aria-invalid={invalid || undefined}
-      className={cn(CONTROL_BASE, 'h-[38px] px-3', controlState(invalid), className)}
+      className={cn(CONTROL_BASE, 'h-10 px-3', controlState(invalid), className)}
       {...props}
     />
   );
@@ -110,7 +132,7 @@ export function DsSelect({ invalid, className, options, placeholder, ...props }:
     <div className="relative">
       <select
         aria-invalid={invalid || undefined}
-        className={cn(CONTROL_BASE, 'h-[38px] cursor-pointer appearance-none pl-3 pr-9', controlState(invalid), className)}
+        className={cn(CONTROL_BASE, 'h-10 cursor-pointer appearance-none pl-3 pr-9', controlState(invalid), className)}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}
@@ -153,7 +175,7 @@ export function DsSegmented({ name, value, options, onChange, ariaLabel }: DsSeg
             onChange={() => onChange(option.value)}
             className="peer sr-only"
           />
-          <span className="flex h-[30px] items-center justify-center rounded-[7px] px-3.5 text-ds-sm font-semibold text-ds-muted transition-colors peer-checked:border peer-checked:border-ds-brand-tint peer-checked:bg-ds-surface peer-checked:text-ds-brand-ink peer-focus-visible:ring-2 peer-focus-visible:ring-ds-ring">
+          <span className="flex h-9 items-center justify-center rounded-[7px] px-3.5 text-ds-sm font-semibold text-ds-muted transition-colors peer-checked:border peer-checked:border-ds-brand-tint peer-checked:bg-ds-surface peer-checked:text-ds-brand-ink peer-focus-visible:ring-2 peer-focus-visible:ring-ds-ring">
             {option.label}
           </span>
         </label>

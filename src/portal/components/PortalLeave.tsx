@@ -137,6 +137,21 @@ export function PortalLeave({ data, onNewRequest }: PortalLeaveProps) {
                     {request.status}
                   </PortalBadge>
                 </div>
+                {request.decisionNote && (
+                  <p
+                    className={cn(
+                      'mt-2.5 rounded-ds-sm px-3 py-2 text-[12px] leading-snug',
+                      request.status === 'Rejeitada'
+                        ? 'bg-ds-danger-soft text-ds-danger-ink'
+                        : 'bg-ds-success-soft text-ds-success-ink'
+                    )}
+                  >
+                    <strong className="font-semibold">
+                      {request.status === 'Rejeitada' ? 'Motivo da rejeição: ' : 'Nota do RH: '}
+                    </strong>
+                    {request.decisionNote}
+                  </p>
+                )}
               </div>
             );
           })}

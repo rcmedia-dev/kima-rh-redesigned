@@ -1,6 +1,7 @@
 import { toast } from 'sonner';
 import {useMemo, useRef, useState} from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { useListShortcuts } from '../lib/useListShortcuts';
 import {
   Banknote,
   Briefcase,
@@ -975,7 +976,7 @@ function EmployeeForm({
 
               <div className="flex items-end">
                 <div className="w-full rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-2.5">
-                  <p className="text-ds-micro font-bold uppercase text-ds-brand">Impacto na folha</p>
+                  <p className="text-ds-micro font-bold text-ds-brand">Impacto na folha</p>
                   <p className="mt-0.5 text-ds-label font-semibold text-ds-brand-ink tabular-nums">
                     {formatMoney(salary)} AOA <span className="font-normal text-ds-brand">/ mês</span>
                   </p>
@@ -1090,7 +1091,7 @@ function DetailCard({ title, description, items }: { title: string; description?
               <item.icon className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
-              <dt className="text-ds-micro font-bold uppercase text-ds-muted">{item.label}</dt>
+              <dt className="text-ds-micro font-bold text-ds-muted">{item.label}</dt>
               <dd className="mt-0.5 break-words text-ds-label font-medium text-ds-ink">{item.value}</dd>
             </div>
           </div>
@@ -1486,7 +1487,7 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Jornada do colaborador">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="px-5 py-2.5 font-bold">Data</th>
                     <th scope="col" className="px-5 py-2.5 font-bold">Entrada</th>
@@ -1603,7 +1604,7 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left" aria-label="Histórico remuneratório">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="px-5 py-2.5 font-bold">Período</th>
                     <th scope="col" className="px-5 py-2.5 text-right font-bold">Base</th>
@@ -1911,6 +1912,12 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
     setStatusFilter('');
   };
 
+  useListShortcuts({
+    searchId: 'employees-search',
+    onNew: openCreate,
+    enabled: view === 'list' && deleteTarget === null && inviteTarget === null && bulkDialog === null,
+  });
+
   const exportVisible = async () => {
     if (visibleEmployees.length === 0) {
       toast('Não há funcionários para exportar.');
@@ -2088,10 +2095,11 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
           <div className="relative min-w-[220px] max-w-[340px] flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
             <DsInput
+              id="employees-search"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nome, e-mail ou cargo…"
+              placeholder="Buscar por nome, e-mail ou cargo… ( / )"
               aria-label="Buscar funcionários"
               className="h-[34px] pl-9 text-ds-sm"
             />
@@ -2143,9 +2151,9 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
               </DsButton>
             </DsBulkBar>
 
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left" aria-label="Lista de funcionários">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro uppercase text-ds-muted">
+                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
                   <tr>
                     <th scope="col" className="w-10 px-3 py-2.5">
                       <DsCheckbox
@@ -2219,7 +2227,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
                             onClick={() => setInviteTarget(employee)}
                             aria-label={`Convidar ${employee.name} para o portal`}
                             title="Portal do colaborador"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <UserPlus className="h-3.5 w-3.5" />
                           </button>
@@ -2228,7 +2236,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
                             onClick={() => openEdit(employee)}
                             aria-label={`Editar ${employee.name}`}
                             title="Editar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -2237,7 +2245,7 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
                             onClick={() => setDeleteTarget(employee)}
                             aria-label={`Eliminar ${employee.name}`}
                             title="Eliminar"
-                            className="grid h-[30px] w-[30px] place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -2247,6 +2255,48 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Cartões para ecrãs pequenos. */}
+            <div className="divide-y divide-ds-line-soft md:hidden">
+              {visibleEmployees.map((employee) => (
+                <div key={employee.id} className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => openProfile(employee)}
+                    className="flex w-full items-start gap-3 text-left"
+                  >
+                    <DsAvatar name={employee.name} src={mediaSrc(employee.photoUrl)} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-ds-label font-semibold text-ds-ink">
+                          {employee.name}
+                        </p>
+                        <DsBadge tone={employee.status === 'Ativo' ? 'success' : 'warning'} dot>
+                          {employee.status}
+                        </DsBadge>
+                      </div>
+                      <p className="mt-0.5 truncate text-ds-xs text-ds-muted">{employee.role}</p>
+                      <p className="mt-0.5 truncate text-ds-xs text-ds-muted">
+                        {employee.department} · {formatMoney(employee.salary)} AOA
+                      </p>
+                    </div>
+                  </button>
+                  <div className="mt-2.5 flex flex-wrap justify-end gap-2">
+                    <DsButton variant="secondary" size="sm" onClick={() => openProfile(employee)}>
+                      Ver ficha
+                    </DsButton>
+                    <DsButton variant="secondary" size="sm" onClick={() => openEdit(employee)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Editar
+                    </DsButton>
+                    <DsButton variant="danger" size="sm" onClick={() => setDeleteTarget(employee)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Eliminar
+                    </DsButton>
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
@@ -2287,9 +2337,15 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
             </div>
             <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum funcionário encontrado</h3>
             <p className="text-ds-label text-ds-muted">Ajuste os filtros ou crie um novo funcionário.</p>
-            <DsButton variant="secondary" className="mt-2" onClick={clearFilters}>
-              Limpar filtros
-            </DsButton>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <DsButton variant="secondary" onClick={clearFilters}>
+                Limpar filtros
+              </DsButton>
+              <DsButton variant="primary" onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                Novo funcionário
+              </DsButton>
+            </div>
           </div>
         )}
       </DsCard>

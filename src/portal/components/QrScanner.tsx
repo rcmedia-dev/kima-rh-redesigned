@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import { MdIcon } from './portalUi';
+import { ANDROID_ONLY_QR_MESSAGE, isAndroidDevice } from '../lib/platform';
 
 interface QrScannerProps {
   onResult: (text: string) => void;
@@ -18,11 +19,13 @@ export function QrScanner({ onResult, onClose }: QrScannerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const androidOnly = !isAndroidDevice();
 
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(true);
 
   useEffect(() => {
+    if (androidOnly) return;
     let cancelled = false;
     let frame = 0;
     let stream: MediaStream | null = null;
@@ -109,7 +112,28 @@ export function QrScanner({ onResult, onClose }: QrScannerProps) {
     })();
 
     return stop;
-  }, []);
+  }, [androidOnly]);
+
+  if (androidOnly) {
+    return (
+      <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 bg-[#0f172a] px-8 text-center text-white">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-white/10">
+          <MdIcon name="fa-mobile-screen-button" className="text-[24px]" />
+        </span>
+        <p className="text-[16px] font-semibold">Só disponível no Android</p>
+        <p className="max-w-[320px] text-[13px] leading-relaxed text-white/80">
+          {ANDROID_ONLY_QR_MESSAGE}
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-11 items-center justify-center rounded-ds bg-white px-[26px] text-[13px] font-semibold text-ds-brand-ink transition-[filter] hover:brightness-95"
+        >
+          Voltar
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#0f172a] text-white">

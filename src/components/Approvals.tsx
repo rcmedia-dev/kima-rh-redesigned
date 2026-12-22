@@ -8,8 +8,18 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  Paperclip,
   X,
 } from 'lucide-react';
+import { requestFocus } from '../lib/focusTarget';
+
+const QUICK_DECISION_NOTES = [
+  'Período sem conflitos com a equipa.',
+  'Equipa sem cobertura neste período.',
+  'Documento de justificação em falta.',
+  'Saldo de férias insuficiente.',
+  'Pedido aprovado conforme política interna.',
+];
 import { CURRENT_PERIOD, nextPayrollStatus } from '../mockData';
 import type { LeaveRequest } from '../mockData';
 import { formatDateRange, formatPeriod } from '../lib/dates';
@@ -170,6 +180,20 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
                         ? ` · saldo ${balance.available}/${balance.entitlement}`
                         : ''}
                     </p>
+                    {request.reason ? (
+                      <p className="mt-1 max-w-[520px] truncate text-ds-xs text-ds-body" title={request.reason}>
+                        <span className="font-semibold text-ds-muted">Motivo: </span>
+                        {request.reason}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-ds-xs text-ds-subtle">Sem motivo indicado.</p>
+                    )}
+                    {request.attachmentName && (
+                      <p className="mt-0.5 flex items-center gap-1 text-ds-xs text-ds-subtle">
+                        <Paperclip className="h-3 w-3" />
+                        {request.attachmentName}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <DsButton variant="secondary" size="sm" onClick={() => openDecision(request, 'Rejeitada')}>
@@ -266,7 +290,14 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
                   <Clock className="h-3 w-3" />
                   {record.status}
                 </DsBadge>
-                <DsButton variant="secondary" size="sm" onClick={() => onNavigate('attendance')}>
+                <DsButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    requestFocus('attendance', record.id);
+                    onNavigate('attendance');
+                  }}
+                >
                   Corrigir
                 </DsButton>
               </li>
@@ -287,6 +318,16 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
               {formatDateRange(decision.request.startDate, decision.request.endDate)}
               <span className="mt-1 block text-ds-xs">
                 Estado atual: {decision.request.status}
+              </span>
+              <span className="mt-2 block rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3 py-2 text-ds-sm text-ds-body">
+                <span className="block text-ds-xs font-bold text-ds-muted">Motivo do colaborador</span>
+                {decision.request.reason ? decision.request.reason : 'Sem motivo indicado.'}
+                {decision.request.attachmentName && (
+                  <span className="mt-1 flex items-center gap-1 text-ds-xs text-ds-subtle">
+                    <Paperclip className="h-3 w-3" />
+                    {decision.request.attachmentName}
+                  </span>
+                )}
               </span>
             </>
           ) : null
@@ -320,6 +361,18 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
             rows={3}
             placeholder="Ex.: período aprovado sem conflitos com a equipa."
           />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK_DECISION_NOTES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setNote(item)}
+                className="rounded-full border border-ds-line bg-ds-surface px-2.5 py-1 text-ds-xs font-medium text-ds-muted transition-colors hover:border-ds-brand-tint hover:bg-ds-brand-soft hover:text-ds-brand-ink"
+              >
+                {item}
+              </button>
+            ))}
+          </div>
         </DsField>
       </DsDialog>
     </div>

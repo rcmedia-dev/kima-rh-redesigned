@@ -470,13 +470,13 @@ function App() {
       case 'roles':
         return <Roles key={activeTab} onNavigate={navigate} />;
       case 'departments':
-        return <Departments key={activeTab} />;
+        return <Departments key={activeTab} onNavigate={navigate} />;
       case 'attendance':
         return <Attendance key={activeTab} />;
       case 'shift':
-        return <Shifts key={activeTab} />;
+        return <Shifts key={activeTab} onNavigate={navigate} />;
       case 'leave':
-        return <Leave key={activeTab} />;
+        return <Leave key={activeTab} onNavigate={navigate} />;
       case 'events-schedule':
         return <Events key={activeTab} />;
       case 'payroll':

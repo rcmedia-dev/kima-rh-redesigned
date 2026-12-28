@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { CalendarCheck2, Clock, FileSpreadsheet, Search, UserCheck } from 'lucide-react';
+import {
+  CalendarCheck2,
+  Clock,
+  FileSpreadsheet,
+  Search,
+  UserCheck,
+  Wallet,
+} from 'lucide-react';
 import type { PunchImport } from '../mockData';
 import { useHr } from '../store/hr';
 import { buildAttendanceRows } from '../lib/attendance/rows';
@@ -11,7 +18,6 @@ import {
   shortDate,
   weekdayOf,
 } from '../lib/attendance/format';
-import { DsCard, DsInput, DsStatCard } from './ds';
 import AttendancePersonDialog from './AttendancePersonDialog';
 
 interface AttendanceCalendarProps {
@@ -88,29 +94,25 @@ export default function AttendanceCalendar({ punchImport }: AttendanceCalendarPr
   }, [rows]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="card" aria-labelledby="att-cal-title">
+      <div className="card-head">
         <div>
-          <h2 className="flex items-center gap-2 text-ds-label font-bold text-ds-ink">
-            <CalendarCheck2 className="h-4 w-4 text-ds-brand" />
+          <h2 className="card-title" id="att-cal-title">
             Assiduidade importada · {periodLabel(punchImport.dates)}
           </h2>
-          <p className="mt-0.5 flex items-center gap-1.5 text-ds-xs text-ds-muted">
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+          <p className="card-sub" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <FileSpreadsheet className="ic" aria-hidden="true" style={{ width: 13, height: 13 }} />
             {punchImport.fileName} · {punchImport.dates.length} dia(s) · {rows.length} pessoa(s)
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="cal-filters" role="group" aria-label="Filtros rápidos da assiduidade">
           {(Object.keys(QUICK_LABELS) as QuickFilter[]).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setQuick(key)}
-              className={`h-8 rounded-ds-sm border px-3 text-[12.5px] font-semibold transition-colors ${
-                quick === key
-                  ? 'border-ds-brand-tint bg-ds-brand-soft text-ds-brand-ink'
-                  : 'border-ds-line-strong bg-ds-surface text-ds-body hover:bg-ds-surface-muted'
-              }`}
+              className={`chip-btn${quick === key ? ' on' : ''}`}
+              aria-pressed={quick === key}
             >
               {QUICK_LABELS[key]}
             </button>
@@ -118,176 +120,179 @@ export default function AttendanceCalendar({ punchImport }: AttendanceCalendarPr
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <DsStatCard
-          label="Faltas não justificadas"
-          value={`${totals.unjust} dia(s)`}
-          icon={UserCheck}
-          tone={totals.unjust > 0 ? 'warning' : 'success'}
-          hint={`${formatHours(totals.absenceHours)} de ausência · ${totals.justified} justificada(s)`}
-        />
-        <DsStatCard
-          label="Atrasos"
-          value={`${totals.lateDays} dia(s)`}
-          icon={Clock}
-          tone="warning"
-          hint="acima da tolerância da escala"
-        />
-        <DsStatCard
-          label="Só uma marcação"
-          value={`${totals.oneMark} dia(s)`}
-          icon={CalendarCheck2}
-          tone="info"
-          hint="não conta como falta"
-        />
-        <DsStatCard
-          label="Desconto na folha"
-          value={formatKz(totals.absenceDeductions + totals.lateDeductions)}
-          icon={Clock}
-          tone="brand"
-          hint={`faltas ${formatKz(totals.absenceDeductions)} · atrasos ${formatKz(totals.lateDeductions)}`}
-        />
+      <div className="att-stat-row">
+        <div className="att-stat">
+          <span className="ico tint-amber">
+            <UserCheck className="ic" />
+          </span>
+          <div className="min-w-0">
+            <span>Faltas não justificadas</span>
+            <b>{totals.unjust} dia(s)</b>
+            <small>
+              {formatHours(totals.absenceHours)} de ausência · {totals.justified} justificada(s)
+            </small>
+          </div>
+        </div>
+        <div className="att-stat">
+          <span className="ico tint-amber">
+            <Clock className="ic" />
+          </span>
+          <div className="min-w-0">
+            <span>Atrasos</span>
+            <b>{totals.lateDays} dia(s)</b>
+            <small>acima da tolerância da escala</small>
+          </div>
+        </div>
+        <div className="att-stat">
+          <span className="ico tint-info">
+            <CalendarCheck2 className="ic" />
+          </span>
+          <div className="min-w-0">
+            <span>Só uma marcação</span>
+            <b>{totals.oneMark} dia(s)</b>
+            <small>não conta como falta</small>
+          </div>
+        </div>
+        <div className="att-stat">
+          <span className="ico tint-brand">
+            <Wallet className="ic" />
+          </span>
+          <div className="min-w-0">
+            <span>Desconto na folha</span>
+            <b>{formatKz(totals.absenceDeductions + totals.lateDeductions)}</b>
+            <small>
+              faltas {formatKz(totals.absenceDeductions)} · atrasos {formatKz(totals.lateDeductions)}
+            </small>
+          </div>
+        </div>
       </div>
 
-      <DsCard>
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-ds-line-soft px-5 py-3">
-          <div className="relative min-w-[220px] max-w-[340px] flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle"
-            />
-            <DsInput
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar colaborador…"
-              aria-label="Buscar colaborador na assiduidade"
-              className="h-[34px] pl-9 text-ds-sm"
-            />
-          </div>
-          <span className="ml-auto whitespace-nowrap text-ds-sm text-ds-muted">
-            {filtered.length} de {rows.length} pessoa(s)
-          </span>
-        </div>
+      <div className="toolbar">
+        <label className="srch">
+          <Search className="ic" aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar colaborador…"
+            aria-label="Buscar colaborador na assiduidade"
+          />
+        </label>
+        <span className="tbl-count">
+          {filtered.length} de {rows.length} pessoa(s)
+        </span>
+      </div>
 
-        {filtered.length === 0 ? (
-          <p className="px-5 py-8 text-center text-ds-sm text-ds-muted">
-            Nenhuma pessoa com estes filtros.
-          </p>
-        ) : (
-          <div className="max-h-[70vh] overflow-auto">
-            <table className="min-w-full border-separate border-spacing-0 text-left">
-              <thead>
-                <tr>
-                  <th
-                    scope="col"
-                    className="sticky left-0 top-0 z-30 min-w-[220px] border-b border-r border-ds-line-soft bg-ds-surface-muted px-3 py-2 text-ds-micro font-bold text-ds-muted"
-                  >
-                    Colaborador
+      {filtered.length === 0 ? (
+        <p className="exp-empty">Nenhuma pessoa com estes filtros.</p>
+      ) : (
+        <div className="cal-scroll">
+          <table className="cal-table">
+            <thead>
+              <tr>
+                <th scope="col" className="cal-name">
+                  Colaborador
+                </th>
+                {punchImport.dates.map((date) => (
+                  <th key={date} scope="col" title={dateLong(date)}>
+                    <span style={{ display: 'block' }}>{weekdayOf(date).slice(0, 3)}</span>
+                    <span style={{ display: 'block' }}>{shortDate(date)}</span>
                   </th>
-                  {punchImport.dates.map((date) => (
-                    <th
-                      key={date}
-                      scope="col"
-                      className="sticky top-0 z-20 min-w-[82px] border-b border-r border-ds-line-soft bg-ds-surface-muted px-2 py-2 text-center text-ds-micro font-bold text-ds-muted"
-                      title={dateLong(date)}
-                    >
-                      <span className="block">{weekdayOf(date).slice(0, 3)}</span>
-                      <span className="block tabular-nums">{shortDate(date)}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(({ employee, summary }) => (
-                  <tr key={employee.id}>
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-10 border-b border-r border-ds-line-soft bg-ds-surface px-3 py-2 text-left"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setPersonId(employee.id)}
-                        className="block w-full text-left hover:text-ds-brand-ink"
-                      >
-                        <span className="block max-w-[210px] truncate text-ds-sm font-semibold text-ds-ink">
-                          {employee.name}
-                        </span>
-                        <span className="block text-ds-xs text-ds-muted tabular-nums">
-                          {employee.salary > 0 ? formatKz(employee.salary) : 'Sem salário na ficha'}
-                        </span>
-                      </button>
-                    </th>
-                    {summary.days.map((day) => {
-                      const title = `${dateLong(day.date)}\n${
-                        day.entry ? `Entrada ${day.entry}` : 'Sem entrada'
-                      } · ${day.exit ? `Saída ${day.exit}` : 'Sem saída'}${
-                        day.justification ? `\nJustificada: ${day.justification}` : ''
-                      }${day.late ? `\nAtraso ${day.lateMinutes} min além da tolerância` : ''}`;
-                      const classes =
-                        day.kind === 'worked'
-                          ? day.late
-                            ? 'bg-ds-warning-soft text-ds-warning-ink'
-                            : 'bg-ds-surface text-ds-body'
-                          : day.kind === 'one-mark'
-                            ? 'bg-ds-info-soft text-ds-info-ink'
-                            : day.kind === 'justified'
-                              ? 'bg-ds-success-soft text-ds-success-ink'
-                              : 'bg-ds-danger-soft text-ds-danger-ink';
-                      return (
-                        <td
-                          key={day.date}
-                          title={title}
-                          className={`border-b border-r border-ds-line-soft px-1.5 py-1 text-center align-middle text-[11px] leading-tight ${classes}`}
-                        >
-                          {day.kind === 'worked' && (
-                            <>
-                              <span className="block font-semibold tabular-nums">{day.entry}</span>
-                              <span className="block tabular-nums opacity-75">{day.exit}</span>
-                              {day.late && <span className="block font-bold">Atraso</span>}
-                            </>
-                          )}
-                          {day.kind === 'one-mark' && (
-                            <>
-                              <span className="block font-semibold tabular-nums">
-                                {day.entry ?? day.exit}
-                              </span>
-                              <span className="block opacity-80">Só uma</span>
-                            </>
-                          )}
-                          {day.kind === 'absent' && <span className="font-semibold">Falta</span>}
-                          {day.kind === 'justified' && (
-                            <>
-                              <span className="block font-bold">J</span>
-                              <span className="block truncate opacity-80">{day.justification}</span>
-                            </>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-xs text-ds-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm bg-ds-warning-soft" /> Atraso
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm bg-ds-info-soft" /> Só uma marcação
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm bg-ds-danger-soft" /> Falta
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm bg-ds-success-soft" /> Falta justificada
-          </span>
-          <span className="ml-auto">Clique no nome para ver os dias, justificar faltas e simular na folha.</span>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(({ employee, summary }) => (
+                <tr key={employee.id}>
+                  <th scope="row" className="cal-name">
+                    <button
+                      type="button"
+                      onClick={() => setPersonId(employee.id)}
+                      className="cal-btn"
+                    >
+                      <strong>{employee.name}</strong>
+                      <span>
+                        {employee.salary > 0 ? formatKz(employee.salary) : 'Sem salário na ficha'}
+                      </span>
+                    </button>
+                  </th>
+                  {summary.days.map((day) => {
+                    const title = `${dateLong(day.date)}\n${
+                      day.entry ? `Entrada ${day.entry}` : 'Sem entrada'
+                    } · ${day.exit ? `Saída ${day.exit}` : 'Sem saída'}${
+                      day.justification ? `\nJustificada: ${day.justification}` : ''
+                    }${day.late ? `\nAtraso ${day.lateMinutes} min além da tolerância` : ''}`;
+                    const kindClass =
+                      day.kind === 'worked'
+                        ? day.late
+                          ? 'late'
+                          : 'worked'
+                        : day.kind === 'one-mark'
+                          ? 'one'
+                          : day.kind === 'justified'
+                            ? 'just'
+                            : 'absent';
+                    return (
+                      <td key={day.date} title={title} className={`cal-cell ${kindClass}`}>
+                        {day.kind === 'worked' && (
+                          <>
+                            <span style={{ display: 'block', fontWeight: 600 }}>{day.entry}</span>
+                            <span style={{ display: 'block', opacity: 0.75 }}>{day.exit}</span>
+                            {day.late && <span style={{ display: 'block', fontWeight: 700 }}>Atraso</span>}
+                          </>
+                        )}
+                        {day.kind === 'one-mark' && (
+                          <>
+                            <span style={{ display: 'block', fontWeight: 600 }}>
+                              {day.entry ?? day.exit}
+                            </span>
+                            <span style={{ display: 'block', opacity: 0.8 }}>Só uma</span>
+                          </>
+                        )}
+                        {day.kind === 'absent' && <span style={{ fontWeight: 700 }}>Falta</span>}
+                        {day.kind === 'justified' && (
+                          <>
+                            <span style={{ display: 'block', fontWeight: 700 }}>J</span>
+                            <span
+                              style={{
+                                display: 'block',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                opacity: 0.8,
+                              }}
+                            >
+                              {day.justification}
+                            </span>
+                          </>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </DsCard>
+      )}
+
+      <div className="cal-legend">
+        <span>
+          <i className="lg-late" /> Atraso
+        </span>
+        <span>
+          <i className="lg-one" /> Só uma marcação
+        </span>
+        <span>
+          <i className="lg-absent" /> Falta
+        </span>
+        <span>
+          <i className="lg-just" /> Falta justificada
+        </span>
+        <span className="cal-hint">
+          Clique no nome para ver os dias, justificar faltas e simular na folha.
+        </span>
+      </div>
 
       {personId && (
         <AttendancePersonDialog
@@ -297,6 +302,6 @@ export default function AttendanceCalendar({ punchImport }: AttendanceCalendarPr
           onClose={() => setPersonId(null)}
         />
       )}
-    </div>
+    </section>
   );
 }

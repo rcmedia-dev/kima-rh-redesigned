@@ -1,9 +1,11 @@
 import { toast } from 'sonner';
-import {useEffect, useMemo, useState} from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { consumeFocus } from '../lib/focusTarget';
 import { useListShortcuts } from '../lib/useListShortcuts';
 import {
+  AlertCircle,
+  ArrowLeft,
   Banknote,
   Check,
   CheckCircle2,
@@ -16,7 +18,9 @@ import {
   RotateCcw,
   Search,
   Settings2,
+  ShieldCheck,
   Trash2,
+  Users,
   Wand2,
 } from 'lucide-react';
 import { CURRENT_PERIOD } from '../mockData';
@@ -27,18 +31,25 @@ import {
   nextPayrollStatus,
   payrollNet,
 } from '../mockData';
-import type { Employee, PayrollEntry, PayrollStatus, CompanySettings, AttendanceRecord, Shift, ShiftAssignment } from '../mockData';
+import type {
+  Employee,
+  PayrollEntry,
+  PayrollStatus,
+  CompanySettings,
+  AttendanceRecord,
+  Shift,
+  ShiftAssignment,
+} from '../mockData';
 import { exportExcel } from '../lib/excel';
 import { formatPeriod } from '../lib/dates';
 import { formatMoney, maskMoneyInput, parseMoney } from '../lib/money';
 import { mediaSrc } from '../lib/media';
-import { cn } from '../lib/utils';
 import { buildDeductionBreakdown } from '../lib/payroll/entryDetail';
 import { calculateEntry, employeeAllowanceLines } from '../lib/payroll/calculateEntry';
 import type { PayrollCalculationResult } from '../lib/payroll/types';
 import { resolveRules } from '../lib/payroll/rulesEngine';
 import {
-    bankAmountOf,
+  bankAmountOf,
   exportBankPayrollExcel,
   openBankLetter,
   openPayrollReceipt,
@@ -51,32 +62,85 @@ import PayrollDetail from './PayrollDetail';
 import PayrollSettings from './PayrollSettings';
 import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
-  DsAvatar,
-  DsBadge,
   DsButton,
-  DsCard,
-  DsCardBody,
-  DsCardFooter,
   DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
-  DsPageHeader,
   DsSelect,
-  DsStatCard,
   DsTextarea,
 } from './ds';
+import './employees-redesign.css';
+import './payroll-redesign.css';
 
-const STATUS_TONE: Record<PayrollStatus, 'success' | 'warning' | 'info' | 'neutral' | 'brand'> = {
-  Pago: 'success',
+const STATUS_PILL: Record<PayrollStatus, string> = {
+  Pago: 'ok',
   Aprovado: 'brand',
-  Rascunho: 'warning',
+  Rascunho: 'warn',
+};
+
+const STATUS_COLOR: Record<PayrollStatus, string> = {
+  Pago: '#6ee7b7',
+  Aprovado: '#a78bfa',
+  Rascunho: '#fbbf24',
+};
+
+const STATUS_BAR_GRADIENT: Record<PayrollStatus, string> = {
+  Pago: 'linear-gradient(90deg, #6ee7b7, #10b981)',
+  Aprovado: 'linear-gradient(90deg, #a78bfa, #7c3aed)',
+  Rascunho: 'linear-gradient(90deg, #fcd34d, #f59e0b)',
 };
 
 const STATUS_ACTION_LABEL: Record<PayrollStatus, string> = {
   Rascunho: 'Aprovar',
   Aprovado: 'Marcar como pago',
   Pago: 'Pago',
+};
+
+const AV_TONES = ['t-brand', 't-indigo', 't-mint', 't-info', 't-amber', 't-neutral'];
+
+const avToneFor = (name: string) => {
+  let sum = 0;
+  for (let i = 0; i < name.length; i += 1) sum += name.charCodeAt(i);
+  return AV_TONES[sum % AV_TONES.length];
+};
+
+const initials = (name: string) => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const first = parts[0][0];
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + last).toUpperCase();
+};
+
+const WEEKDAYS_LONG = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+];
+const MONTHS_LONG = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+const getTodayLabel = () => {
+  const now = new Date();
+  const raw = `${WEEKDAYS_LONG[now.getDay()]}, ${now.getDate()} de ${MONTHS_LONG[now.getMonth()]}`;
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
 };
 
 interface FormValues {
@@ -101,7 +165,9 @@ interface AutoDeductions {
   lateCount: number;
 }
 
-type FormErrors = Partial<Record<'employee' | 'period' | 'salary' | 'otherDeduction' | 'otherDeductionReason', string>>;
+type FormErrors = Partial<
+  Record<'employee' | 'period' | 'salary' | 'otherDeduction' | 'otherDeductionReason', string>
+>;
 
 const toFormValues = (entry: PayrollEntry | null, defaultPeriod: string): FormValues => ({
   employeeId: entry?.employeeId ?? '',
@@ -142,6 +208,7 @@ function PayrollForm({
 }: PayrollFormProps) {
   const [values, setValues] = useState<FormValues>(() => toFormValues(entry, defaultPeriod));
   const [errors, setErrors] = useState<FormErrors>({});
+  const todayLabel = getTodayLabel();
 
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -299,224 +366,470 @@ function PayrollForm({
     { label: 'Horas extra', value: overtime },
   ];
 
+  const employeeOk = Boolean(values.employeeId);
+  const periodOk = Boolean(values.period);
+  const salaryOk = salary > 0;
+  const reasonOk = otherDeductionAmount <= 0 || values.otherDeductionReason.trim().length > 0;
+  const readyOk = employeeOk && periodOk && salaryOk && reasonOk;
+
+  const checklist = [
+    { label: 'Colaborador escolhido', ok: employeeOk },
+    { label: 'Período definido', ok: periodOk },
+    { label: 'Salário base válido', ok: salaryOk },
+    { label: entry ? 'Pronto para guardar' : 'Pronto para criar', ok: readyOk },
+  ];
+
+  const requiredItems = [
+    { label: 'colaborador', ok: employeeOk },
+    { label: 'período', ok: periodOk },
+    { label: 'salário base', ok: salaryOk },
+    ...(otherDeductionAmount > 0 ? [{ label: 'motivo do ajuste', ok: reasonOk }] : []),
+  ];
+  const missing = requiredItems.filter((item) => !item.ok).map((item) => item.label);
+  const progress = Math.round(((requiredItems.length - missing.length) / requiredItems.length) * 100);
+  const progressNote =
+    missing.length === 0
+      ? 'Todos os campos obrigatórios preenchidos'
+      : `Faltam ${missing.length}: ${missing.join(', ')}`;
+
+  const submitLabel = entry ? 'Guardar alterações' : 'Criar lançamento';
+  const currentStatus: PayrollStatus = entry?.status ?? 'Rascunho';
+  const photo = mediaSrc(selectedEmployee?.photoUrl);
+
   return (
-    <DsCard>
-      <form onSubmit={handleSubmit} noValidate>
-        <DsCardBody className="space-y-6 pt-5">
-          <section>
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Lançamento</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField
-                label="Colaborador"
-                htmlFor="payroll-employee"
-                required
-                error={errors.employee}
-                hint="O cargo, o departamento e o salário base vêm da ficha do funcionário."
-              >
-                <DsSelect
-                  id="payroll-employee"
-                  value={values.employeeId}
-                  onChange={(event) => selectEmployee(event.target.value)}
-                  invalid={Boolean(errors.employee)}
-                  placeholder="Selecionar colaborador"
-                  options={employees.map((employee) => ({ value: employee.id, label: employee.name }))}
-                />
-              </DsField>
-
-              <DsField
-                label="Período"
-                htmlFor="payroll-period"
-                required
-                error={errors.period}
-                hint="Um lançamento por funcionário e por mês. O estado é gerido pelo fluxo de aprovação."
-              >
-                <DsInput
-                  id="payroll-period"
-                  type="month"
-                  value={values.period}
-                  onChange={(event) => update('period', event.target.value)}
-                  invalid={Boolean(errors.period)}
-                  disabled={Boolean(entry)}
-                />
-              </DsField>
-
-              <DsField
-                label="Salário base"
-                htmlFor="payroll-salary"
-                required
-                error={errors.salary}
-                hint={
-                  selectedEmployee
-                    ? `Na ficha: ${formatMoney(selectedEmployee.salary)} AOA. Valor bruto mensal em kwanzas.`
-                    : 'Valor bruto mensal em kwanzas (AOA).'
-                }
-              >
-                <DsInput
-                  id="payroll-salary"
-                  type="text"
-                  inputMode="numeric"
-                  value={values.salary}
-                  onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
-                  invalid={Boolean(errors.salary)}
-                  placeholder="Ex.: 480.000"
-                />
-              </DsField>
-
-              <DsField label="Subsídios" htmlFor="payroll-allowances" optional hint="Transporte, alimentação, função, etc.">
-                <DsInput
-                  id="payroll-allowances"
-                  type="text"
-                  inputMode="numeric"
-                  value={values.allowances}
-                  onChange={(event) => update('allowances', maskMoneyInput(event.target.value))}
-                  placeholder="Ex.: 50.000"
-                />
-              </DsField>
-
-              <DsField label="Horas extra" htmlFor="payroll-overtime" optional hint="Valor das horas extra a pagar neste período.">
-                <DsInput
-                  id="payroll-overtime"
-                  type="text"
-                  inputMode="numeric"
-                  value={values.overtime}
-                  onChange={(event) => update('overtime', maskMoneyInput(event.target.value))}
-                  placeholder="Ex.: 12.000"
-                />
-              </DsField>
-
-              <DsField
-                label="Ajuste avulso (opcional)"
-                htmlFor="payroll-otherDeduction"
-                optional
-                error={errors.otherDeduction}
-                hint="Só para um desconto extra neste mês (ex.: adiantamento). INSS, IRT, faltas e atrasos são automáticos."
-              >
-                <DsInput
-                  id="payroll-otherDeduction"
-                  type="text"
-                  inputMode="numeric"
-                  value={values.otherDeduction}
-                  onChange={(event) =>
-                    update('otherDeduction', maskMoneyInput(event.target.value))
-                  }
-                  placeholder="Ex.: 20.000"
-                />
-              </DsField>
-
-              <DsField
-                label="Motivo do ajuste"
-                htmlFor="payroll-otherDeductionReason"
-                optional
-                error={errors.otherDeductionReason}
-                hint="Obrigatório se houver ajuste avulso. Fica registado na folha."
-              >
-                <DsInput
-                  id="payroll-otherDeductionReason"
-                  type="text"
-                  value={values.otherDeductionReason}
-                  onChange={(event) => update('otherDeductionReason', event.target.value)}
-                  placeholder="Ex.: Adiantamento de salário"
-                />
-              </DsField>
-
-              <DsField label="Observações" htmlFor="payroll-notes" optional hint="Visível apenas para administradores de RH." className="md:col-span-2">
-                <DsTextarea
-                  id="payroll-notes"
-                  value={values.notes}
-                  onChange={(event) => update('notes', event.target.value)}
-                  rows={3}
-                  placeholder="Horas extra, ajustes, notas internas, etc."
-                />
-              </DsField>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Resumo</h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {summary.map((item) => (
-                <div key={item.label} className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-                  <span className="text-ds-micro font-bold text-ds-muted">{item.label}</span>
-                  <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(item.value)}</strong>
-                </div>
-              ))}
-              <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-3">
-                <span className="text-ds-micro font-bold text-ds-brand">Líquido a pagar</span>
-                <strong className="text-ds-heading text-ds-brand-ink tabular-nums">{formatMoney(net)}</strong>
+    <div className="emp-page payroll-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="payroll-form-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
+              </p>
+              <h1 id="payroll-form-title">
+                {entry ? 'Editar lançamento' : 'Novo lançamento'}
+              </h1>
+              <p className="lead">
+                {entry
+                  ? `Atualize o lançamento de ${entry.employee} (${formatPeriod(entry.period)}).`
+                  : 'Indique o colaborador e as variáveis do período. INSS, IRT, faltas e atrasos são calculados automaticamente.'}
+              </p>
+              <div className="hero-actions">
+                <button type="submit" form="payroll-form" className="btn-primary">
+                  <Check className="ic" />
+                  {submitLabel}
+                </button>
+                <button type="button" className="btn-ghost" onClick={onCancel}>
+                  <ArrowLeft className="ic" />
+                  Cancelar
+                </button>
               </div>
             </div>
 
-            {deductionBreakdown ? (
-              <div className="mt-4 overflow-hidden rounded-ds-sm border border-ds-line">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-line-soft bg-ds-surface-muted px-4 py-2.5">
+            <div className="queue progress" aria-label="Progresso do formulário">
+              <div className="queue-head">
+                <span className="queue-title">Progresso do lançamento</span>
+                <span className="live amber">
+                  <i />
+                  Em edição
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{progress}%</b>
+                <span>campos obrigatórios preenchidos</span>
+              </div>
+              <div className="queue-bar" aria-hidden="true">
+                <i style={{ width: `${progress}%` }} />
+              </div>
+              <div className="queue-foot">
+                <span>{progressNote}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <form id="payroll-form" onSubmit={handleSubmit} noValidate>
+          <div className="row-2 start sections-rise">
+            {/* Formulário */}
+            <div className="form-col">
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-brand" aria-hidden="true">
+                    <Banknote className="ic" />
+                  </span>
                   <div>
-                    <p className="text-ds-label font-bold text-ds-ink">Descontos (detalhe)</p>
-                    <p className="text-ds-xs text-ds-subtle">
-                      INSS, IRT, faltas por dia e por hora, atrasos e outros descontos.
+                    <h2 className="sec-title">Lançamento</h2>
+                    <p className="sec-sub">Colaborador, período, remuneração e ajustes avulsos</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Colaborador"
+                      htmlFor="payroll-employee"
+                      required
+                      error={errors.employee}
+                      hint="O cargo, o departamento e o salário base vêm da ficha do funcionário."
+                    >
+                      <DsSelect
+                        id="payroll-employee"
+                        value={values.employeeId}
+                        onChange={(event) => selectEmployee(event.target.value)}
+                        invalid={Boolean(errors.employee)}
+                        placeholder="Selecionar colaborador"
+                        options={employees.map((employee) => ({
+                          value: employee.id,
+                          label: employee.name,
+                        }))}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Período"
+                      htmlFor="payroll-period"
+                      required
+                      error={errors.period}
+                      hint="Um lançamento por funcionário e por mês. O estado é gerido pelo fluxo de aprovação."
+                    >
+                      <DsInput
+                        id="payroll-period"
+                        type="month"
+                        value={values.period}
+                        onChange={(event) => update('period', event.target.value)}
+                        invalid={Boolean(errors.period)}
+                        disabled={Boolean(entry)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Salário base"
+                      htmlFor="payroll-salary"
+                      required
+                      error={errors.salary}
+                      hint={
+                        selectedEmployee
+                          ? `Na ficha: ${formatMoney(selectedEmployee.salary)} AOA. Valor bruto mensal em kwanzas.`
+                          : 'Valor bruto mensal em kwanzas (AOA).'
+                      }
+                    >
+                      <div className="money">
+                        <DsInput
+                          id="payroll-salary"
+                          type="text"
+                          inputMode="numeric"
+                          value={values.salary}
+                          onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
+                          invalid={Boolean(errors.salary)}
+                          placeholder="Ex.: 480.000"
+                        />
+                        <span className="cur">AOA</span>
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Subsídios"
+                      htmlFor="payroll-allowances"
+                      optional
+                      hint="Transporte, alimentação, função, etc."
+                    >
+                      <div className="money">
+                        <DsInput
+                          id="payroll-allowances"
+                          type="text"
+                          inputMode="numeric"
+                          value={values.allowances}
+                          onChange={(event) =>
+                            update('allowances', maskMoneyInput(event.target.value))
+                          }
+                          placeholder="Ex.: 50.000"
+                        />
+                        <span className="cur">AOA</span>
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Horas extra"
+                      htmlFor="payroll-overtime"
+                      optional
+                      hint="Valor das horas extra a pagar neste período."
+                    >
+                      <div className="money">
+                        <DsInput
+                          id="payroll-overtime"
+                          type="text"
+                          inputMode="numeric"
+                          value={values.overtime}
+                          onChange={(event) =>
+                            update('overtime', maskMoneyInput(event.target.value))
+                          }
+                          placeholder="Ex.: 12.000"
+                        />
+                        <span className="cur">AOA</span>
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Ajuste avulso (opcional)"
+                      htmlFor="payroll-otherDeduction"
+                      optional
+                      error={errors.otherDeduction}
+                      hint="Só para um desconto extra neste mês (ex.: adiantamento). INSS, IRT, faltas e atrasos são automáticos."
+                    >
+                      <div className="money">
+                        <DsInput
+                          id="payroll-otherDeduction"
+                          type="text"
+                          inputMode="numeric"
+                          value={values.otherDeduction}
+                          onChange={(event) =>
+                            update('otherDeduction', maskMoneyInput(event.target.value))
+                          }
+                          placeholder="Ex.: 20.000"
+                        />
+                        <span className="cur">AOA</span>
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Motivo do ajuste"
+                      htmlFor="payroll-otherDeductionReason"
+                      optional={otherDeductionAmount <= 0}
+                      required={otherDeductionAmount > 0}
+                      error={errors.otherDeductionReason}
+                      hint="Obrigatório se houver ajuste avulso. Fica registado na folha."
+                      className="span-2"
+                    >
+                      <DsInput
+                        id="payroll-otherDeductionReason"
+                        type="text"
+                        value={values.otherDeductionReason}
+                        onChange={(event) => update('otherDeductionReason', event.target.value)}
+                        invalid={Boolean(errors.otherDeductionReason)}
+                        placeholder="Ex.: Adiantamento de salário"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Observações"
+                      htmlFor="payroll-notes"
+                      optional
+                      hint="Visível apenas para administradores de RH."
+                      className="span-2"
+                    >
+                      <DsTextarea
+                        id="payroll-notes"
+                        value={values.notes}
+                        onChange={(event) => update('notes', event.target.value)}
+                        rows={3}
+                        placeholder="Horas extra, ajustes, notas internas, etc."
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-info" aria-hidden="true">
+                    <Receipt className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Resumo e descontos</h2>
+                    <p className="sec-sub">
+                      Detalhe apurado automaticamente pelas regras e registos de frequência
                     </p>
                   </div>
-                  <span className="text-ds-label font-bold text-ds-danger-ink tabular-nums">
-                    − {formatMoney(deductionBreakdown.total)}
-                  </span>
                 </div>
-                <ul className="divide-y divide-ds-line-soft">
-                  {deductionBreakdown.items.map((item) => (
-                    <li key={item.id} className="flex items-start justify-between gap-3 px-4 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-ds-label font-medium text-ds-ink">{item.label}</p>
-                        <p className="mt-0.5 text-ds-xs text-ds-muted">{item.formulaOrBasis}</p>
-                        {item.meta && (
-                          <p className="mt-0.5 text-ds-xs text-ds-subtle">{item.meta}</p>
-                        )}
+                <div className="card-body">
+                  <div className="summary-strip">
+                    {summary.map((item) => (
+                      <div key={item.label} className="sum-box">
+                        <span>{item.label}</span>
+                        <strong>{formatMoney(item.value)}</strong>
                       </div>
-                      <span
-                        className={cn(
-                          'shrink-0 text-ds-label font-semibold tabular-nums',
-                          item.amount > 0 ? 'text-ds-danger-ink' : 'text-ds-subtle'
-                        )}
-                      >
-                        {formatMoney(item.amount)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex items-center justify-between gap-3 border-t border-ds-line-strong bg-ds-surface-muted px-4 py-2.5">
-                  <span className="text-ds-label font-bold text-ds-ink">Total de descontos</span>
-                  <span className="text-ds-heading font-bold text-ds-danger-ink tabular-nums">
-                    − {formatMoney(deductionBreakdown.total)}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-                  <span className="text-ds-micro font-bold text-ds-muted">Descontos</span>
-                  <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(deductions)}</strong>
-                </div>
-                <div className="flex flex-col gap-1 rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-                  <span className="text-ds-micro font-bold text-ds-muted">Faltas</span>
-                  <strong className="text-ds-heading text-ds-ink tabular-nums">{formatMoney(absenceDeductions)}</strong>
-                </div>
-              </div>
-            )}
-            <p className="mt-2 text-ds-xs text-ds-subtle">AOA · salário base + subsídios + horas extra − descontos − faltas.</p>
-          </section>
-        </DsCardBody>
+                    ))}
+                    <div className="sum-box net">
+                      <span>Líquido a pagar</span>
+                      <strong>{formatMoney(net)}</strong>
+                    </div>
+                  </div>
 
-        <DsCardFooter className="flex flex-wrap items-center justify-end gap-2.5 bg-ds-surface-muted">
-          <span className="mr-auto text-ds-xs text-ds-subtle">
-            Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
-          </span>
-          <DsButton variant="secondary" size="md" type="button" onClick={onCancel}>
-            Cancelar
-          </DsButton>
-          <DsButton variant="primary" size="md" type="submit">
-            <Check className="h-4 w-4" />
-            {entry ? 'Guardar alterações' : 'Criar lançamento'}
-          </DsButton>
-        </DsCardFooter>
-      </form>
-    </DsCard>
+                  {deductionBreakdown ? (
+                    <div className="ded-card">
+                      <div className="ded-head">
+                        <div>
+                          <strong>Descontos (detalhe)</strong>
+                          <p>
+                            INSS, IRT, faltas por dia e por hora, atrasos e outros descontos.
+                          </p>
+                        </div>
+                        <span className="ded-total-val">
+                          − {formatMoney(deductionBreakdown.total)} AOA
+                        </span>
+                      </div>
+                      <ul className="ded-list">
+                        {deductionBreakdown.items.map((item) => (
+                          <li key={item.id} className="ded-item">
+                            <div className="min-w-0">
+                              <p className="title">{item.label}</p>
+                              <p className="formula">{item.formulaOrBasis}</p>
+                              {item.meta && <p className="meta">{item.meta}</p>}
+                            </div>
+                            <span className={`ded-amt${item.amount > 0 ? '' : ' zero'}`}>
+                              {formatMoney(item.amount)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="ded-foot">
+                        <span>Total de descontos</span>
+                        <span className="ded-total-val">
+                          − {formatMoney(deductionBreakdown.total)} AOA
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="summary-strip" style={{ marginTop: 14, gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                      <div className="sum-box">
+                        <span>Descontos</span>
+                        <strong>{formatMoney(deductions)}</strong>
+                      </div>
+                      <div className="sum-box">
+                        <span>Faltas</span>
+                        <strong>{formatMoney(absenceDeductions)}</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="formula-hint">
+                    AOA · salário base + subsídios + horas extra − descontos − faltas.
+                  </p>
+                </div>
+              </section>
+            </div>
+
+            {/* Coluna lateral */}
+            <aside className="side-col">
+              <section className="card" aria-labelledby="payroll-preview-title">
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title" id="payroll-preview-title">
+                      Pré-visualização
+                    </h2>
+                    <p className="card-sub">Resumo do lançamento no período</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="side-id">
+                    {photo ? (
+                      <img className="av av-xl av-img" src={photo} alt="" />
+                    ) : (
+                      <span
+                        className={`av av-xl ${avToneFor(values.employee || 'K')}`}
+                        aria-hidden="true"
+                      >
+                        {initials(values.employee)}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="side-name">
+                        {values.employee || 'Selecionar colaborador'}
+                      </p>
+                      <p className="side-meta">
+                        {selectedEmployee?.role || entry?.role || 'Sem cargo'}
+                        {selectedEmployee?.department || entry?.department
+                          ? ` · ${selectedEmployee?.department || entry?.department}`
+                          : ''}
+                      </p>
+                      <div className="side-chips">
+                        <span className="chip brand">{formatPeriod(values.period)}</span>
+                        <span className={`pill ${STATUS_PILL[currentStatus]}`}>
+                          <i />
+                          {currentStatus}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="money-rows">
+                    <div className="mrow">
+                      <span>Salário base</span>
+                      <b>{formatMoney(salary)} AOA</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Subsídios</span>
+                      <b>{formatMoney(allowances)} AOA</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Horas extra</span>
+                      <b>{formatMoney(overtime)} AOA</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Descontos</span>
+                      <b>− {formatMoney(deductions)} AOA</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Faltas</span>
+                      <b>− {formatMoney(absenceDeductions)} AOA</b>
+                    </div>
+                    <div className="mrow total">
+                      <span>Líquido a pagar</span>
+                      <b className="num">
+                        {formatMoney(net)} <small>AOA</small>
+                      </b>
+                    </div>
+                  </div>
+
+                  <div className="checklist">
+                    {checklist.map((item) => (
+                      <div key={item.label} className={`chk${item.ok ? '' : ' todo'}`}>
+                        <span className="ok">
+                          {item.ok ? <Check className="ic" /> : <AlertCircle className="ic" />}
+                        </span>
+                        {item.label}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="side-acts">
+                    <button type="submit" className="btn-solid">
+                      <Check className="ic" />
+                      {submitLabel}
+                    </button>
+                    <button type="button" className="btn-line full" onClick={onCancel}>
+                      Cancelar
+                    </button>
+                  </div>
+                  <p className="side-note">
+                    Os campos com <span className="req">*</span> são obrigatórios.
+                  </p>
+                </div>
+              </section>
+
+              <div className="decision-note">
+                <span className="dn-ico" aria-hidden="true">
+                  <ShieldCheck className="ic" />
+                </span>
+                <div>
+                  <strong>
+                    Apuramento pelas regras em vigor
+                    {resolved ? ` (v${resolved.globalVersion.version})` : ''}
+                  </strong>
+                  <p>
+                    INSS, IRT, faltas e atrasos são recalculados automaticamente sempre que altera
+                    os valores ou o colaborador.
+                  </p>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -544,15 +857,18 @@ export default function Payroll() {
   const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
   const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [advanceTarget, setAdvanceTarget] = useState<{ entry: PayrollEntry; next: PayrollStatus } | null>(null);
+  const [advanceTarget, setAdvanceTarget] = useState<{
+    entry: PayrollEntry;
+    next: PayrollStatus;
+  } | null>(null);
 
+  const todayLabel = getTodayLabel();
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
   const employeeById = useMemo(
     () => new Map(employees.map((employee) => [employee.id, employee])),
     [employees]
   );
   const selectedEmployee = selected ? employeeById.get(selected.employeeId) ?? null : null;
-
 
   const periodEntries = useMemo(
     () => entries.filter((entry) => entry.period === periodFilter),
@@ -564,7 +880,9 @@ export default function Payroll() {
 
     return periodEntries.filter((entry) => {
       const matchesQuery =
-        !query || entry.employee.toLowerCase().includes(query) || entry.role.toLowerCase().includes(query);
+        !query ||
+        entry.employee.toLowerCase().includes(query) ||
+        entry.role.toLowerCase().includes(query);
       const matchesStatus = !statusFilter || entry.status === statusFilter;
 
       return matchesQuery && matchesStatus;
@@ -618,15 +936,36 @@ export default function Payroll() {
     selection.clear();
   };
 
-  const stats = useMemo(
-    () => ({
+  const stats = useMemo(() => {
+    const byStatus: { status: PayrollStatus; count: number; total: number }[] = [
+      'Pago',
+      'Aprovado',
+      'Rascunho',
+    ].map((status) => {
+      const group = periodEntries.filter((entry) => entry.status === status);
+      return {
+        status: status as PayrollStatus,
+        count: group.length,
+        total: group.reduce((sum, entry) => sum + payrollNet(entry), 0),
+      };
+    });
+
+    return {
       total: periodEntries.reduce((sum, entry) => sum + payrollNet(entry), 0),
       employees: periodEntries.length,
       settled: periodEntries.filter((entry) => entry.status === 'Pago').length,
+      approved: periodEntries.filter((entry) => entry.status === 'Aprovado').length,
       drafts: periodEntries.filter((entry) => entry.status === 'Rascunho').length,
-    }),
-    [periodEntries]
-  );
+      byStatus,
+    };
+  }, [periodEntries]);
+
+  const lead =
+    stats.employees === 0
+      ? `Ainda não há lançamentos em ${formatPeriod(periodFilter)}. Gere a folha do período ou crie um lançamento manual.`
+      : `${stats.employees} ${stats.employees === 1 ? 'lançamento' : 'lançamentos'} em ${formatPeriod(periodFilter)}: ${stats.settled} ${
+          stats.settled === 1 ? 'pago' : 'pagos'
+        }, ${stats.approved} ${stats.approved === 1 ? 'aprovado' : 'aprovados'} e ${stats.drafts} em rascunho. Total líquido de ${formatMoney(stats.total)} AOA.`;
 
   const openCreate = () => {
     setOrigin('list');
@@ -764,7 +1103,13 @@ export default function Payroll() {
     }
     toast(`${entry.employee} reaberto para edição.`);
     setOrigin(view === 'detail' ? 'detail' : 'list');
-    setEditing({ ...entry, status: 'Rascunho', approvedAt: undefined, paidAt: undefined, lockedAt: undefined });
+    setEditing({
+      ...entry,
+      status: 'Rascunho',
+      approvedAt: undefined,
+      paidAt: undefined,
+      lockedAt: undefined,
+    });
     setView('form');
     window.scrollTo({ top: 0 });
   };
@@ -818,7 +1163,9 @@ export default function Payroll() {
       payrollRules,
     });
     if (!opened) {
-      toast('O navegador bloqueou a janela do recibo. Permita janelas emergentes para este site.');
+      toast(
+        'O navegador bloqueou a janela do recibo. Permita janelas emergentes para este site.'
+      );
     }
   };
 
@@ -896,7 +1243,11 @@ export default function Payroll() {
   useListShortcuts({
     searchId: 'payroll-search',
     onNew: openCreate,
-    enabled: view === 'list' && advanceTarget === null && deleteTarget === null && bulkDeleteOpen === false,
+    enabled:
+      view === 'list' &&
+      advanceTarget === null &&
+      deleteTarget === null &&
+      bulkDeleteOpen === false,
   });
 
   const clearFilters = () => {
@@ -907,9 +1258,7 @@ export default function Payroll() {
   const advanceDialog = (
     <DsDialog
       open={advanceTarget !== null}
-      title={
-        advanceTarget?.next === 'Aprovado' ? 'Aprovar lançamento' : 'Marcar como pago'
-      }
+      title={advanceTarget?.next === 'Aprovado' ? 'Aprovar lançamento' : 'Marcar como pago'}
       onClose={() => setAdvanceTarget(null)}
       description={
         advanceTarget ? (
@@ -965,7 +1314,8 @@ export default function Payroll() {
         <>
           Tem a certeza de que quer eliminar o lançamento de{' '}
           <strong className="text-ds-ink">
-            {deleteTarget?.employee} ({formatMoney(deleteTarget ? payrollNet(deleteTarget) : 0)} AOA)
+            {deleteTarget?.employee} (
+            {formatMoney(deleteTarget ? payrollNet(deleteTarget) : 0)} AOA)
           </strong>
           ? Esta ação não pode ser desfeita.
         </>
@@ -985,29 +1335,18 @@ export default function Payroll() {
 
   if (view === 'form') {
     return (
-      <div className="space-y-5">
-        <DsPageHeader
-          title={editing ? 'Editar lançamento' : 'Novo lançamento'}
-          description={
-            editing
-              ? `Atualize o lançamento de ${editing.employee}.`
-              : 'Indique o colaborador e as variáveis do período.'
-          }
-          onBack={closeForm}
-        />
-        <PayrollForm
-          entry={editing}
-          employees={employees}
-          defaultPeriod={periodFilter}
-          payrollRules={payrollRules}
-          attendance={attendance}
-          shifts={shifts}
-          shiftAssignments={shiftAssignments}
-          settings={settings}
-          onSubmit={saveEntry}
-          onCancel={closeForm}
-        />
-      </div>
+      <PayrollForm
+        entry={editing}
+        employees={employees}
+        defaultPeriod={periodFilter}
+        payrollRules={payrollRules}
+        attendance={attendance}
+        shifts={shifts}
+        shiftAssignments={shiftAssignments}
+        settings={settings}
+        onSubmit={saveEntry}
+        onCancel={closeForm}
+      />
     );
   }
 
@@ -1033,411 +1372,657 @@ export default function Payroll() {
     );
   }
 
+  const maxStatusCount = Math.max(1, ...stats.byStatus.map((item) => item.count));
+
   return (
-    <div className="space-y-5">
-      <DsPageHeader
-        title="Folha de Pagamento"
-        description="Gere a folha por período, aprove e marque como paga. Pagamentos podem ser reabertos para correção."
-        actions={
-          <>
-            <DsButton variant="ghost" size="md" onClick={() => setView('settings')}>
-              <Settings2 className="h-4 w-4" />
-              Configurações
-            </DsButton>
-            <DsButton variant="secondary" size="md" onClick={exportVisible}>
-              <Download className="h-4 w-4" />
-              Exportar
-            </DsButton>
-            <DsButton variant="secondary" size="md" onClick={runGeneration}>
-              <Wand2 className="h-4 w-4" />
-              Gerar folha
-            </DsButton>
-            <DsButton variant="secondary" size="md" onClick={openBankDocuments}>
-              <Landmark className="h-4 w-4" />
-              Carta ao banco
-            </DsButton>
-            <DsButton variant="primary" size="md" onClick={openCreate}>
-              <Plus className="h-4 w-4" />
-              Novo lançamento
-            </DsButton>
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <DsStatCard label="Total líquido" value={formatMoney(stats.total)} icon={Banknote} tone="brand" hint="AOA · período selecionado" />
-        <DsStatCard label="Colaboradores" value={String(stats.employees)} icon={CheckCircle2} tone="info" hint="na folha do período" />
-        <DsStatCard label="Pagos" value={String(stats.settled)} icon={CheckCircle2} tone="success" hint="transferências concluídas" />
-        <DsStatCard label="Rascunhos" value={String(stats.drafts)} icon={Clock} tone="warning" hint="a aguardar aprovação" />
-      </div>
-
-      <DsCard>
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-ds-line-soft px-5 py-3.5">
-          <div className="relative min-w-[220px] max-w-[340px] flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
-            <DsInput
-              id="payroll-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por colaborador ou cargo… ( / )"
-              aria-label="Buscar lançamentos"
-              className="h-[34px] pl-9 text-ds-sm"
-            />
-          </div>
-
-          <DsInput
-            type="month"
-            value={periodFilter}
-            onChange={(event) => setPeriodFilter(event.target.value || CURRENT_PERIOD)}
-            aria-label="Período da folha"
-            className="h-[34px] w-auto text-ds-sm"
-          />
-
-          <DsSelect
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Filtrar por estado"
-            placeholder="Todos os estados"
-            options={PAYROLL_STATUSES.map((status) => ({ value: status, label: status }))}
-            className="h-[34px] w-auto min-w-[170px] text-ds-sm"
-          />
-
-          <span className="ml-auto whitespace-nowrap text-ds-sm text-ds-muted">
-            {periodEntries.length} {periodEntries.length === 1 ? 'lançamento' : 'lançamentos'}
-          </span>
-        </div>
-
-        {visibleEntries.length > 0 ? (
-          <>
-            <DsBulkBar count={selection.count} onClear={selection.clear}>
-              <DsButton
-                variant="secondary"
-                size="sm"
-                disabled={bulkApprovable.length === 0}
-                onClick={() => bulkSetStatus(bulkApprovable, 'Aprovado')}
-              >
-                <Check className="h-3.5 w-3.5" />
-                Aprovar rascunhos
-              </DsButton>
-              <DsButton
-                variant="secondary"
-                size="sm"
-                disabled={bulkPayable.length === 0}
-                onClick={() => bulkSetStatus(bulkPayable, 'Pago')}
-              >
-                <Banknote className="h-3.5 w-3.5" />
-                Marcar como pago
-              </DsButton>
-              <DsButton
-                variant="danger"
-                size="sm"
-                disabled={bulkDeletable.length === 0}
-                onClick={() => setBulkDeleteOpen(true)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Eliminar rascunhos
-              </DsButton>
-            </DsBulkBar>
-
-            <div
-              className="hidden overflow-x-auto md:block"
-              tabIndex={0}
-              role="region"
-              aria-label="Tabela de lançamentos da folha de pagamento"
-            >
-              <table className="w-full text-left" aria-label="Lançamentos da folha de pagamento">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
-                  <tr>
-                    <th scope="col" className="w-10 px-3 py-2.5">
-                      <DsCheckbox
-                        checked={selection.allSelected}
-                        indeterminate={selection.someSelected}
-                        onChange={selection.toggleAll}
-                        ariaLabel="Selecionar todos os lançamentos"
-                      />
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Colaborador</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Cargo</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Salário base</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Subsídios</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Extra</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Descontos</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Faltas</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Líquido</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Estado</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleEntries.map((entry) => {
-                    const editable = isPayrollEditable(entry.status);
-                    const next = nextPayrollStatus(entry.status);
-                    const entryEmployee = employeeById.get(entry.employeeId);
-
-                    return (
-                      <tr
-                        key={entry.id}
-                        onClick={() => openDetail(entry)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            openDetail(entry);
-                          }
-                        }}
-                        tabIndex={0}
-                        aria-label={`Ver detalhes da folha de ${entry.employee}`}
-                        className="cursor-pointer border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft focus-visible:bg-ds-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ds-brand"
-                      >
-                        <td className="w-10 px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
-                          <DsCheckbox
-                            checked={selection.selectedIds.has(entry.id)}
-                            onChange={() => selection.toggle(entry.id)}
-                            ariaLabel={`Selecionar lançamento de ${entry.employee}`}
-                          />
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <div className="flex min-w-[200px] items-center gap-2.5">
-                            <DsAvatar
-                              name={entry.employee}
-                              src={mediaSrc(entryEmployee?.photoUrl)}
-                              size="md"
-                            />
-                            <div className="min-w-0">
-                              <p className="truncate text-ds-label font-semibold text-ds-ink">{entry.employee}</p>
-                              <p className="truncate text-ds-xs text-ds-muted">{entry.department}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-5 py-2.5 text-ds-label">{entry.role}</td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
-                          {formatMoney(entry.salary)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
-                          {formatMoney(entry.allowances)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
-                          {formatMoney(entry.overtime)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
-                          {formatMoney(entry.deductions)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
-                          {formatMoney(entry.absenceDeductions)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-label font-bold text-ds-ink tabular-nums">
-                          {formatMoney(payrollNet(entry))}
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <DsBadge tone={STATUS_TONE[entry.status]} dot>
-                            {entry.status}
-                          </DsBadge>
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <div
-                            className="flex items-center justify-end gap-1"
-                            onClick={(event) => event.stopPropagation()}
-                            onKeyDown={(event) => event.stopPropagation()}
-                          >
-                            {next && (
-                              <button
-                                type="button"
-                                onClick={() => advance(entry)}
-                                aria-label={`${STATUS_ACTION_LABEL[entry.status]} — ${entry.employee}`}
-                                title={STATUS_ACTION_LABEL[entry.status]}
-                                className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-success-soft hover:text-ds-success-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                              >
-                                {entry.status === 'Aprovado' ? (
-                                  <Banknote className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Check className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => openReceipt(entry)}
-                              aria-label={`Gerar recibo de ${entry.employee}`}
-                              title="Recibo"
-                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                            >
-                              <Receipt className="h-3.5 w-3.5" />
-                            </button>
-                            {editable && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openEdit(entry)}
-                                  aria-label={`Editar lançamento de ${entry.employee}`}
-                                  title="Editar"
-                                  className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => requestDelete(entry)}
-                                  aria-label={`Eliminar lançamento de ${entry.employee}`}
-                                  title="Eliminar"
-                                  className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </>
-                            )}
-                            {canReopenPayroll(entry.status) && (
-                              <button
-                                type="button"
-                                onClick={() => reopen(entry)}
-                                aria-label={`Reabrir lançamento de ${entry.employee} para edição`}
-                                title="Reabrir para edição"
-                                className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-warning-soft hover:text-ds-warning-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Cartões para ecrãs pequenos. */}
-            <div className="divide-y divide-ds-line-soft md:hidden">
-              {visibleEntries.map((entry) => {
-                const editable = isPayrollEditable(entry.status);
-                const next = nextPayrollStatus(entry.status);
-                const entryEmployee = employeeById.get(entry.employeeId);
-                return (
-                  <div key={entry.id} className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => openDetail(entry)}
-                      className="flex w-full items-start gap-3 text-left"
-                    >
-                      <DsAvatar name={entry.employee} src={mediaSrc(entryEmployee?.photoUrl)} size="md" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-ds-label font-semibold text-ds-ink">{entry.employee}</p>
-                          <DsBadge tone={STATUS_TONE[entry.status]} dot>
-                            {entry.status}
-                          </DsBadge>
-                        </div>
-                        <p className="mt-0.5 truncate text-ds-xs text-ds-muted">
-                          {entry.role}
-                          {entry.department ? ` · ${entry.department}` : ''}
-                        </p>
-                        <p className="mt-1 text-ds-label font-semibold text-ds-ink tabular-nums">
-                          {formatMoney(payrollNet(entry))} AOA
-                          <span className="ml-1 text-ds-xs font-normal text-ds-muted">líquido</span>
-                        </p>
-                      </div>
-                    </button>
-                    <div className="mt-2.5 flex flex-wrap justify-end gap-2">
-                      {next && (
-                        <DsButton variant="primary" size="sm" onClick={() => advance(entry)}>
-                          {entry.status === 'Aprovado' ? (
-                            <Banknote className="h-3.5 w-3.5" />
-                          ) : (
-                            <Check className="h-3.5 w-3.5" />
-                          )}
-                          {STATUS_ACTION_LABEL[entry.status]}
-                        </DsButton>
-                      )}
-                      <DsButton variant="secondary" size="sm" onClick={() => openDetail(entry)}>
-                        Detalhes
-                      </DsButton>
-                      <DsButton variant="secondary" size="sm" onClick={() => openReceipt(entry)}>
-                        <Receipt className="h-3.5 w-3.5" />
-                        Recibo
-                      </DsButton>
-                      {editable && (
-                        <>
-                          <DsButton variant="secondary" size="sm" onClick={() => openEdit(entry)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                            Editar
-                          </DsButton>
-                          <DsButton variant="danger" size="sm" onClick={() => requestDelete(entry)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Eliminar
-                          </DsButton>
-                        </>
-                      )}
-                      {canReopenPayroll(entry.status) && (
-                        <DsButton variant="secondary" size="sm" onClick={() => reopen(entry)}>
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          Reabrir
-                        </DsButton>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
-              <span>
-                Mostrando 1–{visibleEntries.length} de {visibleEntries.length}
-              </span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Página anterior"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
-                >
-                  ‹
+    <div className="emp-page payroll-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="payroll-hero-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
+              </p>
+              <h1 id="payroll-hero-title">Folha de Pagamento</h1>
+              <p className="lead">{lead}</p>
+              <div className="hero-actions">
+                <button type="button" className="btn-primary" onClick={openCreate}>
+                  <Plus className="ic" />
+                  Novo lançamento
                 </button>
-                <button
-                  type="button"
-                  aria-current="page"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-2 text-ds-sm font-semibold text-ds-brand-ink"
-                >
-                  1
+                <button type="button" className="btn-ghost" onClick={runGeneration}>
+                  <Wand2 className="ic" />
+                  Gerar folha
                 </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Página seguinte"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
-                >
-                  ›
+                <button type="button" className="btn-ghost" onClick={openBankDocuments}>
+                  <Landmark className="ic" />
+                  Carta ao banco
+                </button>
+                <button type="button" className="btn-ghost" onClick={exportVisible}>
+                  <Download className="ic" />
+                  Exportar
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => setView('settings')}>
+                  <Settings2 className="ic" />
+                  Configurações
                 </button>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
-            <div className="grid h-11 w-11 place-items-center rounded-ds bg-ds-brand-soft text-ds-brand">
-              <Banknote className="h-5 w-5" />
-            </div>
-            <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum lançamento encontrado</h3>
-            <p className="text-ds-label text-ds-muted">
-              Gere a folha do período ou crie um lançamento manual.
-            </p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <DsButton variant="secondary" onClick={clearFilters}>
-                Limpar filtros
-              </DsButton>
-              <DsButton variant="primary" onClick={runGeneration}>
-                <Wand2 className="h-4 w-4" />
-                Gerar folha de {formatPeriod(periodFilter)}
-              </DsButton>
+
+            <div className="queue" aria-label="Estado do período">
+              <div className="queue-head">
+                <span className="queue-title">Estado · {formatPeriod(periodFilter)}</span>
+                <span className={`live${stats.drafts > 0 ? ' amber' : ''}`}>
+                  <i />
+                  {stats.drafts > 0 ? `${stats.drafts} rascunho(s)` : 'Em dia'}
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{stats.employees}</b>
+                <span>{stats.employees === 1 ? 'lançamento' : 'lançamentos'}</span>
+              </div>
+              {stats.employees > 0 && (
+                <div className="queue-bar" aria-hidden="true">
+                  {stats.byStatus.map((item) =>
+                    item.count > 0 ? (
+                      <i
+                        key={item.status}
+                        style={{
+                          width: `${(item.count / stats.employees) * 100}%`,
+                          background: STATUS_COLOR[item.status],
+                        }}
+                      />
+                    ) : null
+                  )}
+                </div>
+              )}
+              <div className="queue-foot">
+                {stats.byStatus.map((item) => (
+                  <span key={item.status}>
+                    <i style={{ background: STATUS_COLOR[item.status] }} />
+                    {item.status} {item.count}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
-        )}
-      </DsCard>
+        </section>
+
+        {/* Resumo */}
+        <section className="summary" aria-label="Resumo da folha de pagamento">
+          <div className="stat">
+            <div className="stat-ico tint-brand">
+              <Banknote className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Total líquido</p>
+              <p className="value sm">
+                {formatMoney(stats.total)} <span className="unit">AOA</span>
+              </p>
+              <p className="hint">{formatPeriod(periodFilter)}</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-info">
+              <Users className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Colaboradores</p>
+              <p className="value">{stats.employees}</p>
+              <p className="hint">na folha do período</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-mint">
+              <CheckCircle2 className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Pagos</p>
+              <p className="value">{stats.settled}</p>
+              <p className="hint">transferências concluídas</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-amber">
+              <Clock className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Rascunhos</p>
+              <p className="value">{stats.drafts}</p>
+              <p className="hint">a aguardar aprovação</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Lançamentos */}
+        <section
+          className="card"
+          id="payroll-catalog"
+          aria-labelledby="payroll-cat-title"
+          style={{ animation: 'emp-rise .5s cubic-bezier(.2,.7,.2,1) .42s both' }}
+        >
+          <div className="card-head">
+            <div>
+              <h2 className="card-title" id="payroll-cat-title">
+                Lançamentos de {formatPeriod(periodFilter)}
+              </h2>
+              <p className="card-sub">
+                Gere a folha por período, aprove e marque como paga. Pagamentos podem ser reabertos
+                para correção.
+              </p>
+            </div>
+            <button type="button" className="link-btn" onClick={openCreate}>
+              + Novo lançamento
+            </button>
+          </div>
+
+          <div className="toolbar">
+            <label className="srch">
+              <Search className="ic" aria-hidden="true" />
+              <input
+                id="payroll-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por colaborador ou cargo… ( / )"
+                aria-label="Buscar lançamentos"
+              />
+            </label>
+            <input
+              type="month"
+              className="month-input"
+              value={periodFilter}
+              onChange={(event) => setPeriodFilter(event.target.value || CURRENT_PERIOD)}
+              aria-label="Período da folha"
+            />
+            <select
+              className="select"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filtrar por estado"
+            >
+              <option value="">Todos os estados</option>
+              {PAYROLL_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+            <span className="tbl-count">
+              {visibleEntries.length}{' '}
+              {visibleEntries.length === 1 ? 'lançamento' : 'lançamentos'}
+            </span>
+          </div>
+
+          {selection.count > 0 && (
+            <div className="bulk-wrap">
+              <DsBulkBar count={selection.count} onClear={selection.clear}>
+                <DsButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={bulkApprovable.length === 0}
+                  onClick={() => bulkSetStatus(bulkApprovable, 'Aprovado')}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Aprovar rascunhos
+                </DsButton>
+                <DsButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={bulkPayable.length === 0}
+                  onClick={() => bulkSetStatus(bulkPayable, 'Pago')}
+                >
+                  <Banknote className="h-3.5 w-3.5" />
+                  Marcar como pago
+                </DsButton>
+                <DsButton
+                  variant="danger"
+                  size="sm"
+                  disabled={bulkDeletable.length === 0}
+                  onClick={() => setBulkDeleteOpen(true)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Eliminar rascunhos
+                </DsButton>
+              </DsBulkBar>
+            </div>
+          )}
+
+          {visibleEntries.length > 0 ? (
+            <>
+              <div
+                className="tbl-wrap"
+                tabIndex={0}
+                role="region"
+                aria-label="Tabela de lançamentos da folha de pagamento"
+              >
+                <table className="tbl" aria-label="Lançamentos da folha de pagamento">
+                  <thead>
+                    <tr>
+                      <th scope="col" style={{ width: 44 }}>
+                        <DsCheckbox
+                          checked={selection.allSelected}
+                          indeterminate={selection.someSelected}
+                          onChange={selection.toggleAll}
+                          ariaLabel="Selecionar todos os lançamentos"
+                          className="emp-check"
+                        />
+                      </th>
+                      <th scope="col">Colaborador</th>
+                      <th scope="col">Cargo</th>
+                      <th scope="col" className="r">
+                        Salário base
+                      </th>
+                      <th scope="col" className="r">
+                        Subsídios
+                      </th>
+                      <th scope="col" className="r">
+                        Extra
+                      </th>
+                      <th scope="col" className="r">
+                        Descontos
+                      </th>
+                      <th scope="col" className="r">
+                        Faltas
+                      </th>
+                      <th scope="col" className="r">
+                        Líquido
+                      </th>
+                      <th scope="col">Estado</th>
+                      <th scope="col" className="r">
+                        Ações
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleEntries.map((entry) => {
+                      const editable = isPayrollEditable(entry.status);
+                      const next = nextPayrollStatus(entry.status);
+                      const entryEmployee = employeeById.get(entry.employeeId);
+                      const photo = mediaSrc(entryEmployee?.photoUrl);
+
+                      return (
+                        <tr
+                          key={entry.id}
+                          onClick={() => openDetail(entry)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              openDetail(entry);
+                            }
+                          }}
+                          tabIndex={0}
+                          aria-label={`Ver detalhes da folha de ${entry.employee}`}
+                          className="is-clickable"
+                        >
+                          <td onClick={(event) => event.stopPropagation()}>
+                            <DsCheckbox
+                              checked={selection.selectedIds.has(entry.id)}
+                              onChange={() => selection.toggle(entry.id)}
+                              ariaLabel={`Selecionar lançamento de ${entry.employee}`}
+                              className="emp-check"
+                            />
+                          </td>
+                          <td>
+                            <div className="who">
+                              {photo ? (
+                                <img className="av av-img" src={photo} alt="" />
+                              ) : (
+                                <span
+                                  className={`av ${avToneFor(entry.employee)}`}
+                                  aria-hidden="true"
+                                >
+                                  {initials(entry.employee)}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <strong>{entry.employee}</strong>
+                                <span>{entry.department || '—'}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="role">{entry.role || '—'}</td>
+                          <td className="r num-cell">{formatMoney(entry.salary)}</td>
+                          <td className="r num-cell">{formatMoney(entry.allowances)}</td>
+                          <td className="r num-cell">{formatMoney(entry.overtime)}</td>
+                          <td className="r num-cell">{formatMoney(entry.deductions)}</td>
+                          <td className="r num-cell">{formatMoney(entry.absenceDeductions)}</td>
+                          <td className="r net-cell">{formatMoney(payrollNet(entry))}</td>
+                          <td>
+                            <span className={`pill ${STATUS_PILL[entry.status]}`}>
+                              <i />
+                              {entry.status}
+                            </span>
+                          </td>
+                          <td>
+                            <div
+                              className="row-actions"
+                              onClick={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              {next && (
+                                <button
+                                  type="button"
+                                  className="ico-act ok"
+                                  onClick={() => advance(entry)}
+                                  aria-label={`${STATUS_ACTION_LABEL[entry.status]} — ${entry.employee}`}
+                                  title={STATUS_ACTION_LABEL[entry.status]}
+                                >
+                                  {entry.status === 'Aprovado' ? (
+                                    <Banknote className="ic" />
+                                  ) : (
+                                    <Check className="ic" />
+                                  )}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="ico-act"
+                                onClick={() => openReceipt(entry)}
+                                aria-label={`Gerar recibo de ${entry.employee}`}
+                                title="Recibo"
+                              >
+                                <Receipt className="ic" />
+                              </button>
+                              {editable && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="ico-act"
+                                    onClick={() => openEdit(entry)}
+                                    aria-label={`Editar lançamento de ${entry.employee}`}
+                                    title="Editar"
+                                  >
+                                    <Pencil className="ic" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ico-act danger"
+                                    onClick={() => requestDelete(entry)}
+                                    aria-label={`Eliminar lançamento de ${entry.employee}`}
+                                    title="Eliminar"
+                                  >
+                                    <Trash2 className="ic" />
+                                  </button>
+                                </>
+                              )}
+                              {canReopenPayroll(entry.status) && (
+                                <button
+                                  type="button"
+                                  className="ico-act warn"
+                                  onClick={() => reopen(entry)}
+                                  aria-label={`Reabrir lançamento de ${entry.employee} para edição`}
+                                  title="Reabrir para edição"
+                                >
+                                  <RotateCcw className="ic" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Cartões para ecrãs pequenos. */}
+              <div className="m-cards" aria-label="Lançamentos da folha de pagamento">
+                {visibleEntries.map((entry) => {
+                  const editable = isPayrollEditable(entry.status);
+                  const next = nextPayrollStatus(entry.status);
+                  const entryEmployee = employeeById.get(entry.employeeId);
+                  const photo = mediaSrc(entryEmployee?.photoUrl);
+
+                  return (
+                    <div key={entry.id} className="m-item">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(entry)}
+                        className="m-item-btn"
+                      >
+                        <div className="m-top">
+                          {photo ? (
+                            <img className="av av-img" src={photo} alt="" />
+                          ) : (
+                            <span
+                              className={`av ${avToneFor(entry.employee)}`}
+                              aria-hidden="true"
+                            >
+                              {initials(entry.employee)}
+                            </span>
+                          )}
+                          <div className="m-id">
+                            <div className="m-name">
+                              <strong>{entry.employee}</strong>
+                              <span className={`pill ${STATUS_PILL[entry.status]}`}>
+                                <i />
+                                {entry.status}
+                              </span>
+                            </div>
+                            <p className="m-meta">
+                              {entry.role}
+                              {entry.department ? ` · ${entry.department}` : ''}
+                            </p>
+                            <p className="m-net">
+                              {formatMoney(payrollNet(entry))} AOA <span>líquido</span>
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                      <div className="m-acts">
+                        {next && (
+                          <button
+                            type="button"
+                            className="btn-line sm"
+                            onClick={() => advance(entry)}
+                          >
+                            {entry.status === 'Aprovado' ? (
+                              <Banknote className="ic" />
+                            ) : (
+                              <Check className="ic" />
+                            )}
+                            {STATUS_ACTION_LABEL[entry.status]}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          onClick={() => openDetail(entry)}
+                        >
+                          Detalhes
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          onClick={() => openReceipt(entry)}
+                        >
+                          <Receipt className="ic" />
+                          Recibo
+                        </button>
+                        {editable && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn-line sm"
+                              onClick={() => openEdit(entry)}
+                            >
+                              <Pencil className="ic" />
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-line sm"
+                              onClick={() => requestDelete(entry)}
+                            >
+                              <Trash2 className="ic" />
+                              Eliminar
+                            </button>
+                          </>
+                        )}
+                        {canReopenPayroll(entry.status) && (
+                          <button
+                            type="button"
+                            className="btn-line sm"
+                            onClick={() => reopen(entry)}
+                          >
+                            <RotateCcw className="ic" />
+                            Reabrir
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="tbl-foot">
+                <span>
+                  Mostrando 1–{visibleEntries.length} de {visibleEntries.length}
+                </span>
+                <div className="pager">
+                  <button type="button" className="pg" disabled aria-label="Página anterior">
+                    ‹
+                  </button>
+                  <button type="button" className="pg" aria-current="page">
+                    1
+                  </button>
+                  <button type="button" className="pg" disabled aria-label="Página seguinte">
+                    ›
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="emp-empty">
+              <span className="emp-empty-ico">
+                <Banknote className="ic" />
+              </span>
+              <h3>Nenhum lançamento encontrado</h3>
+              <p>Gere a folha do período ou crie um lançamento manual.</p>
+              <div className="emp-empty-acts">
+                <button type="button" className="btn-line sm" onClick={clearFilters}>
+                  Limpar filtros
+                </button>
+                <button type="button" className="btn-line sm" onClick={runGeneration}>
+                  <Wand2 className="ic" />
+                  Gerar folha de {formatPeriod(periodFilter)}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Resumo por estado + ações */}
+        <div className="row-2 start sections-rise">
+          <section className="card" aria-labelledby="payroll-status-title">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title" id="payroll-status-title">
+                  Resumo por estado
+                </h2>
+                <p className="card-sub">
+                  Totais líquidos e volume de lançamentos em {formatPeriod(periodFilter)}
+                </p>
+              </div>
+              <button type="button" className="link-btn" onClick={() => setView('settings')}>
+                Configurações
+              </button>
+            </div>
+            <div className="card-body">
+              {stats.byStatus.map((item) => (
+                <div key={item.status} className="dep">
+                  <div className="dep-top">
+                    <span className={`pill ${STATUS_PILL[item.status]}`}>
+                      <i />
+                      {item.status}
+                    </span>
+                    <span className="dep-count">
+                      {item.count} {item.count === 1 ? 'lançamento' : 'lançamentos'}
+                    </span>
+                    <span className="dep-val num">{formatMoney(item.total)} AOA</span>
+                  </div>
+                  <div className="dep-bar">
+                    <i
+                      style={{
+                        width: `${stats.employees > 0 ? (item.count / maxStatusCount) * 100 : 0}%`,
+                        background: STATUS_BAR_GRADIENT[item.status],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="stack">
+            <section className="card" aria-labelledby="payroll-actions-title">
+              <div className="card-head">
+                <div>
+                  <h2 className="card-title" id="payroll-actions-title">
+                    Ações rápidas
+                  </h2>
+                  <p className="card-sub">O que costumas fazer nesta área</p>
+                </div>
+              </div>
+              <div className="card-body">
+                <div className="actions">
+                  <button type="button" className="action" onClick={openCreate}>
+                    <span className="action-ico tint-brand">
+                      <Plus className="ic" />
+                    </span>
+                    <span className="action-label">Novo lançamento</span>
+                  </button>
+                  <button type="button" className="action" onClick={runGeneration}>
+                    <span className="action-ico tint-info">
+                      <Wand2 className="ic" />
+                    </span>
+                    <span className="action-label">Gerar folha</span>
+                  </button>
+                  <button type="button" className="action" onClick={openBankDocuments}>
+                    <span className="action-ico tint-mint">
+                      <Landmark className="ic" />
+                    </span>
+                    <span className="action-label">Carta ao banco</span>
+                  </button>
+                  <button type="button" className="action" onClick={() => setView('settings')}>
+                    <span className="action-ico tint-amber">
+                      <Settings2 className="ic" />
+                    </span>
+                    <span className="action-label">Configurações</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div className="decision-note">
+              <span className="dn-ico" aria-hidden="true">
+                <ShieldCheck className="ic" />
+              </span>
+              <div>
+                <strong>Cálculo automático de impostos e frequência</strong>
+                <p>
+                  INSS, IRT, faltas e atrasos são apurados com base nas regras publicadas e nos
+                  registos de frequência do período selecionado.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <DsBulkConfirmDialog
         open={bulkDeleteOpen}
         title="Eliminar rascunhos"
         description={
           <>
-            Eliminar <strong className="text-ds-ink">{bulkDeletable.length}</strong> lançamento(s) em rascunho? Só
-            rascunhos são eliminados. Esta ação não pode ser desfeita.
+            Eliminar <strong className="text-ds-ink">{bulkDeletable.length}</strong> lançamento(s)
+            em rascunho? Só rascunhos são eliminados. Esta ação não pode ser desfeita.
           </>
         }
         confirmLabel="Eliminar"

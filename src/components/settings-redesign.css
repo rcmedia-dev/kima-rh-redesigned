@@ -1,0 +1,260 @@
+/* Estilos com âmbito do redesign de "Configurações".
+   Complementa employees-redesign.css (a página usa também a classe .emp-page).
+   Sem sombras nem elevação. */
+
+.set-page,
+.set-page * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.set-page .queue-total b.sm {
+  font-size: 29px;
+  letter-spacing: -0.03em;
+}
+
+/* ── Grelha: navegação + painel ─────────────────────────────────────────── */
+.set-page .set-grid {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.set-page .set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  position: sticky;
+  top: 84px;
+}
+
+.set-page .set-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--body);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.set-page .set-nav-btn .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--subtle);
+  flex: none;
+}
+
+.set-page .set-nav-btn:hover {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+
+.set-page .set-nav-btn.on {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 700;
+}
+
+.set-page .set-nav-btn.on .ic {
+  color: var(--brand);
+}
+
+.set-page .set-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Rodapé dos cartões ─────────────────────────────────────────────────── */
+.set-page .form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+}
+
+.set-page .form-foot .foot-note {
+  font-size: 11.5px;
+  color: var(--subtle);
+}
+
+.set-page .form-foot .foot-note .req {
+  color: var(--rose);
+}
+
+.set-page .form-foot .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.set-page .form-foot .btn-line,
+.set-page .form-foot .btn-solid {
+  width: auto;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font-size: 12.5px;
+}
+
+.set-page .btn-line.danger {
+  color: var(--rose-ink);
+}
+
+.set-page .btn-line.danger:hover {
+  border-color: var(--rose-soft);
+  background: var(--rose-soft);
+  color: var(--rose-ink);
+}
+
+/* ── Logótipo da empresa ────────────────────────────────────────────────── */
+.set-page .logo-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.set-page .logo-prev {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.set-page .logo-prev img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+
+.set-page .logo-txt strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.set-page .logo-txt span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.set-page .logo-err {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rose-ink);
+}
+
+.set-page .logo-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+/* ── Métricas (dados e backup) ──────────────────────────────────────────── */
+.set-page .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.set-page .metric {
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.set-page .metric span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.set-page .metric b {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Responsivo ─────────────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .set-page .set-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .set-page .set-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .set-page .set-nav-btn {
+    width: auto;
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .set-page .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .set-page .form-foot {
+    padding: 14px 18px;
+  }
+
+  .set-page .form-foot .acts {
+    width: 100%;
+  }
+
+  .set-page .form-foot .btn-line,
+  .set-page .form-foot .btn-solid {
+    flex: 1;
+  }
+}

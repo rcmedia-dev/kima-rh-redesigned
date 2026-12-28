@@ -1,0 +1,256 @@
+/* Estilos com âmbito do redesign de "Licenças e Férias" e "Novo / Editar pedido".
+   Complementa employees-redesign.css (a página usa também a classe .emp-page).
+   Sem sombras nem elevação. */
+
+.leave-page,
+.leave-page * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* ── Pills de estado ────────────────────────────────────────────────────── */
+.leave-page .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.leave-page .pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.leave-page .pill.ok { background: var(--mint-soft); color: var(--mint-ink); }
+.leave-page .pill.warn { background: var(--amber-soft); color: var(--amber-ink); }
+.leave-page .pill.bad { background: var(--rose-soft); color: var(--rose-ink); }
+
+/* ── Chips e tons adicionais ────────────────────────────────────────────── */
+.leave-page .chip.info {
+  background: #eef3ff;
+  color: #1d4ed8;
+}
+
+.dark .leave-page .chip.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+.leave-page .tint-rose {
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.leave-page .tint-neutral {
+  background: #f1f0f7;
+  color: var(--muted);
+}
+
+.dark .leave-page .tint-neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ── Tabela ─────────────────────────────────────────────────────────────── */
+.leave-page .tbl {
+  min-width: 1100px;
+}
+
+.leave-page .tbl tbody tr {
+  cursor: default;
+}
+
+.leave-page .tbl .period-cell {
+  font-size: 12.5px;
+  color: var(--body);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-page .tbl .reason-cell {
+  display: block;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--body);
+}
+
+.leave-page .tbl .muted-cell {
+  font-size: 12.5px;
+  color: var(--subtle);
+}
+
+.leave-page .tbl .days-cell {
+  font-size: 12.5px;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-page .tbl .days-cell span {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.leave-page .tbl .balance-cell {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--body);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-page .tbl .balance-cell.empty {
+  color: var(--rose-ink);
+  font-weight: 700;
+}
+
+.leave-page .tbl .notes {
+  display: block;
+  margin-top: 3px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--subtle);
+}
+
+.leave-page .tbl .attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--subtle);
+}
+
+.leave-page .tbl .attach .ic {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+
+.leave-page .ico-act.ok:hover {
+  background: var(--mint-soft);
+  color: var(--mint-ink);
+}
+
+/* ── Formulário: saldo de férias ────────────────────────────────────────── */
+.leave-page .balance-box {
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--brand-tint);
+  background: var(--brand-soft);
+}
+
+.leave-page .balance-box .b-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.leave-page .balance-box .b-val {
+  margin-top: 3px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--brand-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-page .balance-box .b-val span {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--brand);
+}
+
+.leave-page .balance-box.over {
+  border-color: var(--rose-soft);
+  background: var(--rose-soft);
+}
+
+.leave-page .balance-box.over .b-warn {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rose-ink);
+}
+
+.leave-page .form-hint-foot {
+  margin-top: 14px;
+  font-size: 11.5px;
+  color: var(--subtle);
+}
+
+/* ── Coluna lateral do formulário ───────────────────────────────────────── */
+.leave-page .side-desc {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.leave-page .side-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+.leave-page .side-attach .ic {
+  width: 12px;
+  height: 12px;
+}
+
+/* ── Cartões móveis ─────────────────────────────────────────────────────── */
+.leave-page .m-check {
+  margin-top: 2px;
+}
+
+.leave-page .m-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--subtle);
+}
+
+.leave-page .m-attach .ic {
+  width: 11px;
+  height: 11px;
+}
+
+.leave-page .m-acts {
+  padding-left: 72px;
+}
+
+@media (max-width: 639px) {
+  .leave-page .m-acts {
+    padding-left: 0;
+  }
+}

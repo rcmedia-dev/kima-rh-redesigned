@@ -1,7 +1,24 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Check, Clock, Download, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calculator,
+  CalendarCheck2,
+  CalendarOff,
+  Check,
+  Clock,
+  Download,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   COMPANY_WIDE_DEPARTMENT,
   SHIFT_DAYS,
@@ -23,24 +40,84 @@ import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsBadge,
   DsButton,
-  DsCard,
-  DsCardBody,
-  DsCardFooter,
   DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
-  DsPageHeader,
-  DsSegmented,
   DsSelect,
-  DsStatCard,
-  DsSwitch,
   DsTextarea,
 } from './ds';
+import './employees-redesign.css';
+import './shifts-redesign.css';
 
 const SHIFT_OPTIONS: Shift['shift'][] = ['Manhã', 'Tarde', 'Noite'];
 
+const SHIFT_CHIP: Record<Shift['shift'], string> = {
+  Manhã: 'amber',
+  Tarde: 'brand',
+  Noite: 'info',
+};
+
+const SHIFT_ICO: Record<Shift['shift'], string> = {
+  Manhã: 'tint-amber',
+  Tarde: 'tint-brand',
+  Noite: 'tint-info',
+};
+
+const SHIFT_BAR_COLOR: Record<Shift['shift'], string> = {
+  Manhã: '#fbbf24',
+  Tarde: '#a78bfa',
+  Noite: '#7dd3fc',
+};
+
+const SHIFT_BAR_GRADIENT: Record<Shift['shift'], string> = {
+  Manhã: 'linear-gradient(90deg, #fcd34d, #f59e0b)',
+  Tarde: 'linear-gradient(90deg, #a78bfa, #7c3aed)',
+  Noite: 'linear-gradient(90deg, #7dd3fc, #38bdf8)',
+};
+
+const DEPT_TONES: Record<string, string> = {
+  Engenharia: 'd-brand',
+  Marketing: 'd-mint',
+  Vendas: 'd-amber',
+  RH: 'd-indigo',
+  Design: 'd-any',
+};
+
+const deptTone = (department: string) =>
+  department === COMPANY_WIDE_DEPARTMENT ? 'd-info' : DEPT_TONES[department] ?? 'd-any';
+
 const today = () => new Date().toISOString().slice(0, 10);
+
+const WEEKDAYS_LONG = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+];
+const MONTHS_LONG = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+const getTodayLabel = () => {
+  const now = new Date();
+  const raw = `${WEEKDAYS_LONG[now.getDay()]}, ${now.getDate()} de ${MONTHS_LONG[now.getMonth()]}`;
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+};
 
 interface FormValues {
   name: string;
@@ -96,6 +173,7 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
   const { employees, departments } = useHr();
   const [values, setValues] = useState<FormValues>(() => toFormValues(shift, employees));
   const [errors, setErrors] = useState<FormErrors>({});
+  const todayLabel = getTodayLabel();
 
   const activeEmployees = useMemo(
     () => employees.filter((employee) => employee.status === 'Ativo'),
@@ -179,7 +257,9 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
   const toggleDay = (day: string) => {
     setValues((prev) => ({
       ...prev,
-      days: prev.days.includes(day) ? prev.days.filter((item) => item !== day) : [...prev.days, day],
+      days: prev.days.includes(day)
+        ? prev.days.filter((item) => item !== day)
+        : [...prev.days, day],
     }));
   };
 
@@ -218,281 +298,556 @@ function ShiftForm({ shift, onSubmit, onCancel }: ShiftFormProps) {
   };
 
   const overnight = values.startTime && values.endTime && values.endTime < values.startTime;
+  const nameOk = values.name.trim().length >= 3;
+  const deptOk = companyWide || Boolean(values.department);
+  const daysOk = values.days.length > 0;
+  const timeOk = Boolean(values.startTime && values.endTime && hours.dailyMinutes > 0);
+  const coverageOk = companyWide || Number(values.requiredHeadcount) >= 1;
+  const readyOk = nameOk && deptOk && daysOk && timeOk && coverageOk && values.active;
+
+  const checklist = [
+    { label: 'Nome definido', ok: nameOk },
+    { label: 'Área abrangida', ok: deptOk },
+    { label: 'Dias de trabalho', ok: daysOk },
+    { label: 'Horário válido', ok: timeOk },
+    { label: shift ? 'Pronta para guardar' : 'Pronta para criar', ok: readyOk },
+  ];
+
+  const requiredItems = [
+    { label: 'nome', ok: nameOk },
+    ...(!companyWide ? [{ label: 'departamento', ok: deptOk }] : []),
+    { label: 'dias', ok: daysOk },
+    { label: 'horário', ok: timeOk },
+    ...(!companyWide ? [{ label: 'cobertura', ok: coverageOk }] : []),
+  ];
+  const missing = requiredItems.filter((item) => !item.ok).map((item) => item.label);
+  const progress = Math.round(((requiredItems.length - missing.length) / requiredItems.length) * 100);
+  const progressNote =
+    missing.length === 0
+      ? 'Todos os campos obrigatórios preenchidos'
+      : `Faltam ${missing.length}: ${missing.join(', ')}`;
+
+  const submitLabel = shift ? 'Guardar alterações' : 'Criar escala';
+  const orderedDays = SHIFT_DAYS.filter((day) => values.days.includes(day));
+  const coverageSummary = companyWide
+    ? `Toda a empresa (${activeEmployees.length})`
+    : `${Math.max(0, Number(values.requiredHeadcount) || 0)} pessoa(s)`;
 
   return (
-    <DsCard>
-      <form onSubmit={handleSubmit} noValidate>
-        <DsCardBody className="space-y-6 pt-5">
-          <section>
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Identificação</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Nome da escala" htmlFor="shift-name" required error={errors.name} hint="Como a escala aparece na lista e nos relatórios.">
-                <DsInput
-                  id="shift-name"
-                  value={values.name}
-                  onChange={(event) => update('name', event.target.value)}
-                  invalid={Boolean(errors.name)}
-                  placeholder="Ex.: Turno da Manhã"
-                />
-              </DsField>
+    <div className="emp-page shifts-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="shift-form-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
+              </p>
+              <h1 id="shift-form-title">{shift ? 'Editar escala' : 'Nova escala'}</h1>
+              <p className="lead">
+                {shift
+                  ? `Atualize a informação de ${shift.name}. As alterações refletem-se na frequência e na folha.`
+                  : 'Defina o turno, os dias, a cobertura necessária e a equipa. Os campos com * são obrigatórios.'}
+              </p>
+              <div className="hero-actions">
+                <button type="submit" form="shift-form" className="btn-primary">
+                  <Check className="ic" />
+                  {submitLabel}
+                </button>
+                <button type="button" className="btn-ghost" onClick={onCancel}>
+                  <ArrowLeft className="ic" />
+                  Cancelar
+                </button>
+              </div>
+            </div>
 
-              <DsField
-                label="Departamento"
-                htmlFor="shift-department"
-                required={!companyWide}
-                error={errors.department}
-                hint="Área abrangida. Escolha «Toda a empresa» para abranger todo o quadro."
-              >
-                <DsSelect
-                  id="shift-department"
-                  value={values.department}
-                  onChange={(event) => changeDepartment(event.target.value)}
-                  invalid={Boolean(errors.department)}
-                  placeholder="Selecionar departamento"
-                  options={departmentOptions}
-                />
-              </DsField>
+            <div className="queue progress" aria-label="Progresso do formulário">
+              <div className="queue-head">
+                <span className="queue-title">Progresso da escala</span>
+                <span className="live amber">
+                  <i />
+                  Em edição
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{progress}%</b>
+                <span>campos obrigatórios preenchidos</span>
+              </div>
+              <div className="queue-bar" aria-hidden="true">
+                <i style={{ width: `${progress}%` }} />
+              </div>
+              <div className="queue-foot">
+                <span>{progressNote}</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
-              <DsField label="Turno" required hint={`Referência: ${SHIFT_TIMES[values.shift]}.`} className="md:col-span-2">
-                <DsSegmented
-                  name="shift-shift"
-                  value={values.shift}
-                  onChange={(value) => changeShift(value as Shift['shift'])}
-                  options={SHIFT_OPTIONS.map((option) => ({ value: option, label: option }))}
-                  ariaLabel="Turno"
-                />
-              </DsField>
+        <form id="shift-form" onSubmit={handleSubmit} noValidate>
+          <div className="row-2 start sections-rise">
+            {/* Formulário */}
+            <div className="form-col">
+              {/* Identificação */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-brand" aria-hidden="true">
+                    <Clock className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Identificação e horário</h2>
+                    <p className="sec-sub">Designação, turno, pausa, cobertura e dias de trabalho</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Nome da escala"
+                      htmlFor="shift-name"
+                      required
+                      error={errors.name}
+                      hint="Como a escala aparece na lista e nos relatórios."
+                    >
+                      <DsInput
+                        id="shift-name"
+                        value={values.name}
+                        onChange={(event) => update('name', event.target.value)}
+                        invalid={Boolean(errors.name)}
+                        placeholder="Ex.: Turno da Manhã"
+                      />
+                    </DsField>
 
-              <DsField label="Hora de início" htmlFor="shift-startTime" required error={errors.startTime}>
-                <DsInput
-                  id="shift-startTime"
-                  type="time"
-                  value={values.startTime}
-                  onChange={(event) => update('startTime', event.target.value)}
-                  invalid={Boolean(errors.startTime)}
-                />
-              </DsField>
+                    <DsField
+                      label="Departamento"
+                      htmlFor="shift-department"
+                      required={!companyWide}
+                      error={errors.department}
+                      hint="Área abrangida. Escolha «Toda a empresa» para abranger todo o quadro."
+                    >
+                      <DsSelect
+                        id="shift-department"
+                        value={values.department}
+                        onChange={(event) => changeDepartment(event.target.value)}
+                        invalid={Boolean(errors.department)}
+                        placeholder="Selecionar departamento"
+                        options={departmentOptions}
+                      />
+                    </DsField>
 
-              <DsField
-                label="Hora de fim"
-                htmlFor="shift-endTime"
-                required
-                error={errors.endTime}
-                hint={overnight ? 'Turno noturno: termina no dia seguinte.' : 'Fim do turno no mesmo dia.'}
-              >
-                <DsInput
-                  id="shift-endTime"
-                  type="time"
-                  value={values.endTime}
-                  onChange={(event) => update('endTime', event.target.value)}
-                  invalid={Boolean(errors.endTime)}
-                />
-              </DsField>
+                    <DsField
+                      label="Turno"
+                      required
+                      hint={`Referência: ${SHIFT_TIMES[values.shift]}.`}
+                      className="span-2"
+                    >
+                      <div className="seg" role="radiogroup" aria-label="Turno">
+                        {SHIFT_OPTIONS.map((option) => (
+                          <label key={option} className={values.shift === option ? 'on' : ''}>
+                            <input
+                              type="radio"
+                              name="shift-shift"
+                              value={option}
+                              checked={values.shift === option}
+                              onChange={() => changeShift(option)}
+                            />
+                            {option}
+                          </label>
+                        ))}
+                      </div>
+                    </DsField>
 
-              <DsField label="Pausa (minutos)" htmlFor="shift-breakMinutes" hint="Intervalo não pago dentro do turno.">
-                <DsInput
-                  id="shift-breakMinutes"
-                  type="number"
-                  min={0}
-                  value={values.breakMinutes}
-                  onChange={(event) => update('breakMinutes', event.target.value)}
-                />
-              </DsField>
+                    <DsField
+                      label="Hora de início"
+                      htmlFor="shift-startTime"
+                      required
+                      error={errors.startTime}
+                    >
+                      <DsInput
+                        id="shift-startTime"
+                        type="time"
+                        value={values.startTime}
+                        onChange={(event) => update('startTime', event.target.value)}
+                        invalid={Boolean(errors.startTime)}
+                      />
+                    </DsField>
 
-              <DsField label="Tolerância de atraso (minutos)" htmlFor="shift-toleranceMinutes" hint="Usada para marcar atrasos automaticamente.">
-                <DsInput
-                  id="shift-toleranceMinutes"
-                  type="number"
-                  min={0}
-                  value={values.toleranceMinutes}
-                  onChange={(event) => update('toleranceMinutes', event.target.value)}
-                />
-              </DsField>
+                    <DsField
+                      label="Hora de fim"
+                      htmlFor="shift-endTime"
+                      required
+                      error={errors.endTime}
+                      hint={
+                        overnight
+                          ? 'Turno noturno: termina no dia seguinte.'
+                          : 'Fim do turno no mesmo dia.'
+                      }
+                    >
+                      <DsInput
+                        id="shift-endTime"
+                        type="time"
+                        value={values.endTime}
+                        onChange={(event) => update('endTime', event.target.value)}
+                        invalid={Boolean(errors.endTime)}
+                      />
+                    </DsField>
 
-              <DsField
-                label="Pessoas necessárias por dia"
-                required
-                error={errors.requiredHeadcount}
-                hint="Base da comparação entre cobertura necessária e alocada."
-                className="md:col-span-2"
-              >
-                <div className="space-y-3">
-                  <DsSegmented
-                    name="shift-coverage"
-                    value={values.coverage}
-                    onChange={(value) => changeCoverage(value as FormValues['coverage'])}
-                    options={[
-                      { value: 'count', label: 'Número de pessoas' },
-                      { value: 'company', label: 'Toda a empresa' },
-                    ]}
-                    ariaLabel="Cobertura necessária"
-                  />
+                    <DsField
+                      label="Pausa (minutos)"
+                      htmlFor="shift-breakMinutes"
+                      hint="Intervalo não pago dentro do turno."
+                    >
+                      <DsInput
+                        id="shift-breakMinutes"
+                        type="number"
+                        min={0}
+                        value={values.breakMinutes}
+                        onChange={(event) => update('breakMinutes', event.target.value)}
+                      />
+                    </DsField>
 
-                  {companyWide ? (
-                    <p className="text-ds-sm text-ds-body">
-                      <strong className="text-ds-ink">{activeEmployees.length}</strong>{' '}
-                      colaborador(es) ativo(s). A cobertura acompanha automaticamente o quadro da
-                      empresa.
+                    <DsField
+                      label="Tolerância de atraso (minutos)"
+                      htmlFor="shift-toleranceMinutes"
+                      hint="Usada para marcar atrasos automaticamente."
+                    >
+                      <DsInput
+                        id="shift-toleranceMinutes"
+                        type="number"
+                        min={0}
+                        value={values.toleranceMinutes}
+                        onChange={(event) => update('toleranceMinutes', event.target.value)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Pessoas necessárias por dia"
+                      required
+                      error={errors.requiredHeadcount}
+                      hint="Base da comparação entre cobertura necessária e alocada."
+                      className="span-2"
+                    >
+                      <div className="coverage-stack">
+                        <div className="seg" role="radiogroup" aria-label="Cobertura necessária">
+                          <label className={values.coverage === 'count' ? 'on' : ''}>
+                            <input
+                              type="radio"
+                              name="shift-coverage"
+                              value="count"
+                              checked={values.coverage === 'count'}
+                              onChange={() => changeCoverage('count')}
+                            />
+                            Número de pessoas
+                          </label>
+                          <label className={values.coverage === 'company' ? 'on' : ''}>
+                            <input
+                              type="radio"
+                              name="shift-coverage"
+                              value="company"
+                              checked={values.coverage === 'company'}
+                              onChange={() => changeCoverage('company')}
+                            />
+                            Toda a empresa
+                          </label>
+                        </div>
+
+                        {companyWide ? (
+                          <p className="scope-note">
+                            <strong>{activeEmployees.length}</strong> colaborador(es) ativo(s). A
+                            cobertura acompanha automaticamente o quadro da empresa.
+                          </p>
+                        ) : (
+                          <DsInput
+                            id="shift-requiredHeadcount"
+                            type="number"
+                            min={1}
+                            value={values.requiredHeadcount}
+                            onChange={(event) => update('requiredHeadcount', event.target.value)}
+                            invalid={Boolean(errors.requiredHeadcount)}
+                            className="coverage-input"
+                          />
+                        )}
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Dias de trabalho"
+                      required
+                      error={errors.days}
+                      hint="Selecione pelo menos um dia."
+                      className="span-2"
+                    >
+                      <div
+                        id="shift-days"
+                        role="group"
+                        aria-label="Dias de trabalho"
+                        aria-invalid={Boolean(errors.days) || undefined}
+                        tabIndex={-1}
+                        className="days-group"
+                      >
+                        {SHIFT_DAYS.map((day) => {
+                          const checked = values.days.includes(day);
+
+                          return (
+                            <label key={day} className="day-chip">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleDay(day)}
+                              />
+                              <span>{day}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Equipa"
+                      htmlFor={companyWide ? undefined : 'shift-team'}
+                      required={!companyWide}
+                      optional={companyWide}
+                      error={errors.department}
+                      hint={
+                        companyWide
+                          ? 'A escala abrange todos os colaboradores ativos da empresa.'
+                          : 'O template inclui os colaboradores ativos desta equipa. O roster por dia continua a ser gerido na lista.'
+                      }
+                      className="span-2"
+                    >
+                      {companyWide ? (
+                        <p className="scope-note">
+                          <strong>Toda a empresa</strong>
+                        </p>
+                      ) : (
+                        <>
+                          <DsSelect
+                            id="shift-team"
+                            value={values.department}
+                            onChange={(event) => changeDepartment(event.target.value)}
+                            invalid={Boolean(errors.department)}
+                            placeholder="Selecionar equipa ou departamento"
+                            options={teamOptions}
+                          />
+                          <p className="text-ds-xs">
+                            {employees.length === 0
+                              ? 'Ainda não existem colaboradores. Pode criar a escala e alocar a equipa depois.'
+                              : `${teamCount} colaborador(es) ativo(s) desta equipa entram no template.`}
+                          </p>
+                        </>
+                      )}
+                    </DsField>
+
+                    <DsField
+                      label="Observações"
+                      htmlFor="shift-notes"
+                      optional
+                      hint="Visível apenas para administradores de RH."
+                      className="span-2"
+                    >
+                      <DsTextarea
+                        id="shift-notes"
+                        value={values.notes}
+                        onChange={(event) => update('notes', event.target.value)}
+                        rows={3}
+                        placeholder="Regras de cobertura, rotatividade, prémio noturno, etc."
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Impacto na folha */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-info" aria-hidden="true">
+                    <Calculator className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Impacto na folha</h2>
+                    <p className="sec-sub">
+                      Horas efetivas usadas no cálculo do salário/hora e descontos
                     </p>
-                  ) : (
-                    <DsInput
-                      id="shift-requiredHeadcount"
-                      type="number"
-                      min={1}
-                      value={values.requiredHeadcount}
-                      onChange={(event) => update('requiredHeadcount', event.target.value)}
-                      invalid={Boolean(errors.requiredHeadcount)}
-                      className="max-w-[180px]"
-                    />
-                  )}
+                  </div>
                 </div>
-              </DsField>
-
-              <DsField label="Dias de trabalho" required error={errors.days} hint="Selecione pelo menos um dia." className="md:col-span-2">
-                <div
-                  id="shift-days"
-                  role="group"
-                  aria-label="Dias de trabalho"
-                  aria-invalid={Boolean(errors.days) || undefined}
-                  tabIndex={-1}
-                  className="flex flex-wrap gap-1.5 outline-none"
-                >
-                  {SHIFT_DAYS.map((day) => {
-                    const checked = values.days.includes(day);
-
-                    return (
-                      <label key={day} className="relative cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleDay(day)}
-                          className="peer sr-only"
-                        />
-                        <span
-                          className={cn(
-                            'inline-flex h-[30px] min-w-[46px] items-center justify-center rounded-ds-sm border px-2.5 text-ds-sm font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ds-ring',
-                            checked
-                              ? 'border-ds-brand-tint bg-ds-brand-soft text-ds-brand-ink'
-                              : 'border-ds-line-strong bg-ds-surface text-ds-muted'
-                          )}
-                        >
-                          {day}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </DsField>
-
-              <DsField
-                label="Equipa"
-                htmlFor={companyWide ? undefined : 'shift-team'}
-                required={!companyWide}
-                optional={companyWide}
-                error={errors.department}
-                hint={
-                  companyWide
-                    ? 'A escala abrange todos os colaboradores ativos da empresa.'
-                    : 'O template inclui os colaboradores ativos desta equipa. O roster por dia continua a ser gerido na lista.'
-                }
-                className="md:col-span-2"
-              >
-                {companyWide ? (
-                  <p className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5 text-ds-label font-semibold text-ds-ink">
-                    Toda a empresa
+                <div className="card-body">
+                  <div className="impact-grid">
+                    <div className="impact-box">
+                      <p className="i-lbl">Jornada efetiva</p>
+                      <p className="i-val">
+                        {formatHours(hours.dailyHours)} <span>h/dia</span>
+                      </p>
+                    </div>
+                    <div className="impact-box">
+                      <p className="i-lbl">Horário semanal</p>
+                      <p className="i-val">
+                        {formatHours(hours.weeklyHours)} <span>h/sem</span>
+                      </p>
+                    </div>
+                    <div className="impact-box">
+                      <p className="i-lbl">Tolerância</p>
+                      <p className="i-val">
+                        {Math.max(0, Number(values.toleranceMinutes) || 0)} <span>min</span>
+                      </p>
+                    </div>
+                  </div>
+                  <p className="formula-note">
+                    Salário/hora = salário mensal × 12 ÷ (52 ×{' '}
+                    <strong>{formatHours(hours.weeklyHours) || '0'}</strong>). Faltas e atrasos são
+                    descontados ao minuto com esta base na folha.
                   </p>
-                ) : (
-                  <>
-                    <DsSelect
-                      id="shift-team"
-                      value={values.department}
-                      onChange={(event) => changeDepartment(event.target.value)}
-                      invalid={Boolean(errors.department)}
-                      placeholder="Selecionar equipa ou departamento"
-                      options={teamOptions}
+                </div>
+              </section>
+
+              {/* Estado */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-mint" aria-hidden="true">
+                    <Check className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Estado</h2>
+                    <p className="sec-sub">Disponibilidade da escala na cobertura diária</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={values.active}
+                      onChange={(event) => update('active', event.target.checked)}
+                      aria-label="Escala ativa"
                     />
-                    <p className="mt-1.5 text-ds-xs text-ds-muted">
-                      {employees.length === 0
-                        ? 'Ainda não existem colaboradores. Pode criar a escala e alocar a equipa depois.'
-                        : `${teamCount} colaborador(es) ativo(s) desta equipa entram no template.`}
-                    </p>
-                  </>
-                )}
-              </DsField>
-
-              <DsField label="Observações" htmlFor="shift-notes" optional hint="Visível apenas para administradores de RH." className="md:col-span-2">
-                <DsTextarea
-                  id="shift-notes"
-                  value={values.notes}
-                  onChange={(event) => update('notes', event.target.value)}
-                  rows={3}
-                  placeholder="Regras de cobertura, rotatividade, prémio noturno, etc."
-                />
-              </DsField>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Impacto na folha</h2>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
-                <p className="text-ds-micro font-bold text-ds-muted">Jornada efetiva</p>
-                <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
-                  {formatHours(hours.dailyHours)} h/dia
-                </p>
-              </div>
-              <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
-                <p className="text-ds-micro font-bold text-ds-muted">Horário semanal</p>
-                <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
-                  {formatHours(hours.weeklyHours)} h/semana
-                </p>
-              </div>
-              <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5">
-                <p className="text-ds-micro font-bold text-ds-muted">Tolerância</p>
-                <p className="mt-0.5 text-ds-label font-semibold text-ds-ink tabular-nums">
-                  {Math.max(0, Number(values.toleranceMinutes) || 0)} min
-                </p>
-              </div>
+                    <span className={`switch ${values.active ? 'on' : ''}`} aria-hidden="true">
+                      <i />
+                    </span>
+                    <span className="switch-txt">
+                      <strong>{values.active ? 'Escala ativa' : 'Escala inativa'}</strong>
+                      <p>
+                        Escalas inativas não entram na cobertura diária, mas mantêm o histórico e o
+                        roster registado.
+                      </p>
+                    </span>
+                  </label>
+                </div>
+              </section>
             </div>
 
-            <p className="mt-3 text-ds-sm text-ds-body">
-              Salário/hora = salário mensal × 12 ÷ (52 ×{' '}
-              <strong className="text-ds-ink">{formatHours(hours.weeklyHours) || '0'}</strong>).
-              Faltas e atrasos são descontados ao minuto com esta base na folha.
-            </p>
-          </section>
+            {/* Coluna lateral */}
+            <aside className="side-col">
+              <section className="card" aria-labelledby="shift-preview-title">
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title" id="shift-preview-title">
+                      Pré-visualização
+                    </h2>
+                    <p className="card-sub">Como a escala aparece no catálogo</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="side-id">
+                    <span className={`role-ico lg ${SHIFT_ICO[values.shift]}`} aria-hidden="true">
+                      <Clock className="ic" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="side-name">{values.name.trim() || 'Nome da escala'}</p>
+                      <p className="side-meta">
+                        {values.department || 'Sem departamento'} · {values.shift.toLowerCase()}
+                      </p>
+                      <div className="side-chips">
+                        <span className={`chip ${SHIFT_CHIP[values.shift]}`}>{values.shift}</span>
+                        <span className={`chip ${values.active ? 'mint' : 'neutral'}`}>
+                          {values.active ? 'Ativa' : 'Inativa'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Estado</h2>
-            <DsSwitch
-              checked={values.active}
-              onChange={(checked) => update('active', checked)}
-              label={values.active ? 'Escala ativa' : 'Escala inativa'}
-              ariaLabel="Escala ativa"
-            />
-            <p className="mt-1.5 text-ds-xs text-ds-subtle">Escalas inativas não entram na cobertura diária.</p>
-          </section>
-        </DsCardBody>
+                  <div className="money-rows">
+                    <div className="mrow">
+                      <span>Horário</span>
+                      <b>
+                        {values.startTime || '—'}–{values.endTime || '—'}
+                      </b>
+                    </div>
+                    <div className="mrow">
+                      <span>Dias</span>
+                      <b>{orderedDays.length > 0 ? orderedDays.join(' · ') : '—'}</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Pausa</span>
+                      <b>{Math.max(0, Number(values.breakMinutes) || 0)} min</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Cobertura</span>
+                      <b>{coverageSummary}</b>
+                    </div>
+                    <div className="mrow total">
+                      <span>Horário semanal</span>
+                      <b className="num">
+                        {formatHours(hours.weeklyHours)}{' '}
+                        <small>h/sem</small>
+                      </b>
+                    </div>
+                  </div>
 
-        <DsCardFooter className="flex flex-wrap items-center justify-end gap-2.5 bg-ds-surface-muted">
-          <span className="mr-auto text-ds-xs text-ds-subtle">
-            Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
-          </span>
-          <DsButton variant="secondary" size="md" type="button" onClick={onCancel}>
-            Cancelar
-          </DsButton>
-          <DsButton variant="primary" size="md" type="submit">
-            <Check className="h-4 w-4" />
-            {shift ? 'Guardar alterações' : 'Criar escala'}
-          </DsButton>
-        </DsCardFooter>
-      </form>
-    </DsCard>
+                  <p className="side-desc">
+                    {values.notes.trim() || 'Sem observações definidas.'}
+                  </p>
+
+                  <div className="checklist">
+                    {checklist.map((item) => (
+                      <div key={item.label} className={`chk${item.ok ? '' : ' todo'}`}>
+                        <span className="ok">
+                          {item.ok ? <Check className="ic" /> : <AlertCircle className="ic" />}
+                        </span>
+                        {item.label}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="side-acts">
+                    <button type="submit" className="btn-solid">
+                      <Check className="ic" />
+                      {submitLabel}
+                    </button>
+                    <button type="button" className="btn-line full" onClick={onCancel}>
+                      Cancelar
+                    </button>
+                  </div>
+                  <p className="side-note">
+                    Os campos com <span className="req">*</span> são obrigatórios.
+                  </p>
+                </div>
+              </section>
+
+              <div className="decision-note">
+                <span className="dn-ico" aria-hidden="true">
+                  <ShieldCheck className="ic" />
+                </span>
+                <div>
+                  <strong>Ligado à frequência e à folha</strong>
+                  <p>
+                    As escalas definem quem devia registar ponto em cada dia e o divisor de horas
+                    semanais usado no cálculo de atrasos e faltas na folha.
+                  </p>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 
-export default function Shifts() {
+interface ShiftsProps {
+  onNavigate?: (tab: string) => void;
+}
+
+export default function Shifts({ onNavigate }: ShiftsProps) {
   const {
     shifts,
     employees,
@@ -514,6 +869,7 @@ export default function Shifts() {
   const [assignmentEmployeeId, setAssignmentEmployeeId] = useState('');
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
+  const todayLabel = getTodayLabel();
 
   const visibleShifts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -574,15 +930,36 @@ export default function Shifts() {
 
   const stats = useMemo(() => {
     const active = shifts.filter((shift) => shift.status === 'Ativa');
+    const inactive = shifts.length - active.length;
+    const allocated = active.reduce(
+      (sum, shift) => sum + shiftScopeEmployees(shift, employees).length,
+      0
+    );
+    const byShift = SHIFT_OPTIONS.map((period) => {
+      const group = shifts.filter((shift) => shift.shift === period);
+      const people = group
+        .filter((shift) => shift.status === 'Ativa')
+        .reduce((sum, shift) => sum + shiftScopeEmployees(shift, employees).length, 0);
+      return { shift: period, count: group.length, people };
+    });
+
     return {
       total: shifts.length,
       active: active.length,
-      employees: active.reduce(
-        (sum, shift) => sum + shiftScopeEmployees(shift, employees).length,
-        0
-      ),
+      inactive,
+      employees: allocated,
+      byShift,
     };
   }, [shifts, employees]);
+
+  const lead =
+    stats.total === 0
+      ? 'Ainda não há escalas definidas. Crie a primeira escala para começar.'
+      : `${stats.total} ${stats.total === 1 ? 'escala definida' : 'escalas definidas'}: ${stats.active} ${
+          stats.active === 1 ? 'ativa' : 'ativas'
+        } e ${stats.inactive} ${stats.inactive === 1 ? 'inativa' : 'inativas'}. ${stats.employees} ${
+          stats.employees === 1 ? 'colaborador alocado' : 'colaboradores alocados'
+        } nas escalas em operação.`;
 
   const rosterAssignments = useMemo(
     () =>
@@ -734,275 +1111,549 @@ export default function Shifts() {
     setStatusFilter('');
   };
 
+  const showInactive = () => {
+    setStatusFilter('Inativa');
+    document.getElementById('shifts-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   if (view === 'form') {
-    return (
-      <div className="space-y-5">
-        <DsPageHeader
-          title={editing ? 'Editar escala' : 'Nova escala'}
-          description={
-            editing
-              ? `Atualize a informação de ${editing.name}.`
-              : 'Defina o turno, os dias, a cobertura necessária e a equipa.'
-          }
-        />
-        <ShiftForm shift={editing} onSubmit={saveShift} onCancel={closeForm} />
-      </div>
-    );
+    return <ShiftForm shift={editing} onSubmit={saveShift} onCancel={closeForm} />;
   }
 
+  const maxShiftCount = Math.max(1, ...stats.byShift.map((item) => item.count));
+
   return (
-    <div className="space-y-5">
-      <DsPageHeader
-        title="Escalas"
-        description="Defina turnos, equipas e cobertura por dia. O roster atribui pessoas a dias concretos."
-        actions={
-          <>
-            <DsButton variant="secondary" size="md" onClick={exportVisible}>
-              <Download className="h-4 w-4" />
-              Exportar
-            </DsButton>
-            <DsButton variant="primary" size="md" onClick={openCreate}>
-              <Plus className="h-4 w-4" />
-              Nova escala
-            </DsButton>
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <DsStatCard label="Escalas" value={String(stats.total)} icon={Clock} tone="brand" hint="registadas" />
-        <DsStatCard label="Ativas" value={String(stats.active)} icon={Check} tone="success" hint="em operação" />
-        <DsStatCard
-          label="Colaboradores alocados"
-          value={String(stats.employees)}
-          icon={Users}
-          tone="info"
-          hint="soma das escalas ativas"
-        />
-      </div>
-
-      <DsCard>
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-ds-line-soft px-5 py-3.5">
-          <div className="relative min-w-[220px] max-w-[340px] flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
-            <DsInput
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por escala ou departamento…"
-              aria-label="Buscar escalas"
-              className="h-[34px] pl-9 text-ds-sm"
-            />
-          </div>
-
-          <DsSelect
-            value={shiftFilter}
-            onChange={(event) => setShiftFilter(event.target.value)}
-            aria-label="Filtrar por turno"
-            placeholder="Todos os turnos"
-            options={SHIFT_OPTIONS.map((option) => ({ value: option, label: option }))}
-            className="h-[34px] w-auto min-w-[160px] text-ds-sm"
-          />
-
-          <DsSelect
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Filtrar por estado"
-            placeholder="Todos os estados"
-            options={[
-              { value: 'Ativa', label: 'Ativa' },
-              { value: 'Inativa', label: 'Inativa' },
-            ]}
-            className="h-[34px] w-auto min-w-[160px] text-ds-sm"
-          />
-
-          <span className="ml-auto whitespace-nowrap text-ds-sm text-ds-muted">
-            {shifts.length} {shifts.length === 1 ? 'escala' : 'escalas'}
-          </span>
-        </div>
-
-        {visibleShifts.length > 0 ? (
-          <>
-            <DsBulkBar count={selection.count} onClear={selection.clear}>
-              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Ativa')}>
-                <Check className="h-3.5 w-3.5" />
-                Ativar
-              </DsButton>
-              <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Inativa')}>
-                Desativar
-              </DsButton>
-              <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
-                <Trash2 className="h-3.5 w-3.5" />
-                Eliminar
-              </DsButton>
-            </DsBulkBar>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left" aria-label="Lista de escalas">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
-                  <tr>
-                    <th scope="col" className="w-10 px-3 py-2.5">
-                      <DsCheckbox
-                        checked={selection.allSelected}
-                        indeterminate={selection.someSelected}
-                        onChange={selection.toggleAll}
-                        ariaLabel="Selecionar todas as escalas"
-                      />
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Escala</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Turno</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Dias</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Departamento</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Cobertura</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Estado</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleShifts.map((shift) => {
-                    const covered = shiftScopeEmployees(shift, employees).length;
-                    const required = shiftRequiredHeadcount(shift, employees);
-                    const short = covered < required;
-
-                    return (
-                      <tr
-                        key={shift.id}
-                        className="border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft"
-                      >
-                        <td className="w-10 px-3 py-2.5">
-                          <DsCheckbox
-                            checked={selection.selectedIds.has(shift.id)}
-                            onChange={() => selection.toggle(shift.id)}
-                            ariaLabel={`Selecionar ${shift.name}`}
-                          />
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <div className="min-w-[210px]">
-                            <p className="truncate text-ds-label font-semibold text-ds-ink">{shift.name}</p>
-                            <p className="truncate text-ds-xs text-ds-muted">{shift.notes || 'Sem observações'}</p>
-                          </div>
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <DsBadge tone="brand">{shift.shift}</DsBadge>
-                          <span className="mt-0.5 block text-ds-xs text-ds-muted tabular-nums">
-                            {shift.startTime}–{shift.endTime} · pausa {shift.breakMinutes} min
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-ds-sm text-ds-body">
-                          {shift.days.join(' · ')}
-                        </td>
-                        <td className="px-5 py-2.5 text-ds-label">{shift.department}</td>
-                        <td className="px-5 py-2.5">
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1.5 text-ds-sm tabular-nums',
-                              short ? 'font-semibold text-ds-warning-ink' : 'text-ds-muted'
-                            )}
-                          >
-                            <Users aria-hidden="true" className="h-3.5 w-3.5" />
-                            {covered} / {required}
-                          </span>
-                          {short && (
-                            <span className="mt-0.5 block text-ds-xs text-ds-warning-ink">
-                              faltam {required - covered}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <DsBadge tone={shift.status === 'Ativa' ? 'success' : 'neutral'} dot>
-                            {shift.status}
-                          </DsBadge>
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openRoster(shift)}
-                              aria-label={`Gerir roster de ${shift.name}`}
-                              title="Roster"
-                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-info-soft hover:text-ds-info-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                            >
-                              <Users className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(shift)}
-                              aria-label={`Editar ${shift.name}`}
-                              title="Editar"
-                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(shift)}
-                              aria-label={`Eliminar ${shift.name}`}
-                              title="Eliminar"
-                              className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
-              <span>
-                Mostrando 1–{visibleShifts.length} de {visibleShifts.length}
-              </span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Página anterior"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
-                >
-                  ‹
+    <div className="emp-page shifts-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="shifts-hero-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
+              </p>
+              <h1 id="shifts-hero-title">Escalas</h1>
+              <p className="lead">{lead}</p>
+              <div className="hero-actions">
+                <button type="button" className="btn-primary" onClick={openCreate}>
+                  <Plus className="ic" />
+                  Nova escala
                 </button>
-                <button
-                  type="button"
-                  aria-current="page"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-2 text-ds-sm font-semibold text-ds-brand-ink"
-                >
-                  1
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Página seguinte"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
-                >
-                  ›
+                <button type="button" className="btn-ghost" onClick={exportVisible}>
+                  <Download className="ic" />
+                  Exportar CSV
                 </button>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
-            <div className="grid h-11 w-11 place-items-center rounded-ds bg-ds-brand-soft text-ds-brand">
-              <Clock className="h-5 w-5" />
+
+            <div className="queue" aria-label="Mapa de turnos">
+              <div className="queue-head">
+                <span className="queue-title">Mapa de turnos</span>
+                <span className="live">
+                  <i />
+                  Em direto
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{stats.total}</b>
+                <span>{stats.total === 1 ? 'escala registada' : 'escalas registadas'}</span>
+              </div>
+              {stats.total > 0 && (
+                <div className="queue-bar" aria-hidden="true">
+                  {stats.byShift.map((item) =>
+                    item.count > 0 ? (
+                      <i
+                        key={item.shift}
+                        style={{
+                          width: `${(item.count / stats.total) * 100}%`,
+                          background: SHIFT_BAR_COLOR[item.shift],
+                        }}
+                      />
+                    ) : null
+                  )}
+                </div>
+              )}
+              <div className="queue-foot">
+                {stats.byShift.map((item) => (
+                  <span key={item.shift}>
+                    <i style={{ background: SHIFT_BAR_COLOR[item.shift] }} />
+                    {item.shift} {item.count}
+                  </span>
+                ))}
+              </div>
             </div>
-            <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhuma escala encontrada</h3>
-            <p className="text-ds-label text-ds-muted">Ajuste os filtros ou crie uma nova escala.</p>
-            <DsButton variant="secondary" className="mt-2" onClick={clearFilters}>
-              Limpar filtros
-            </DsButton>
           </div>
-        )}
-      </DsCard>
+        </section>
+
+        {/* Resumo */}
+        <section className="summary" aria-label="Resumo das escalas">
+          <div className="stat">
+            <div className="stat-ico tint-brand">
+              <Clock className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Escalas</p>
+              <p className="value">{stats.total}</p>
+              <p className="hint">registadas no sistema</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-mint">
+              <Check className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Ativas</p>
+              <p className="value">{stats.active}</p>
+              <p className="hint">em operação diária</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-amber">
+              <CalendarOff className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Inativas</p>
+              <p className="value">{stats.inactive}</p>
+              <p className="hint">fora da cobertura</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-info">
+              <Users className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Alocados</p>
+              <p className="value">{stats.employees}</p>
+              <p className="hint">soma das escalas ativas</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Catálogo */}
+        <section
+          className="card"
+          id="shifts-catalog"
+          aria-labelledby="shifts-cat-title"
+          style={{ animation: 'emp-rise .5s cubic-bezier(.2,.7,.2,1) .42s both' }}
+        >
+          <div className="card-head">
+            <div>
+              <h2 className="card-title" id="shifts-cat-title">
+                Catálogo de escalas
+              </h2>
+              <p className="card-sub">
+                Defina turnos, equipas e cobertura por dia. O roster atribui pessoas a dias
+                concretos.
+              </p>
+            </div>
+            <button type="button" className="link-btn" onClick={openCreate}>
+              + Nova escala
+            </button>
+          </div>
+
+          <div className="toolbar">
+            <label className="srch">
+              <Search className="ic" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por escala ou departamento…"
+                aria-label="Buscar escalas"
+              />
+            </label>
+            <select
+              className="select"
+              value={shiftFilter}
+              onChange={(event) => setShiftFilter(event.target.value)}
+              aria-label="Filtrar por turno"
+            >
+              <option value="">Todos os turnos</option>
+              {SHIFT_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <select
+              className="select"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filtrar por estado"
+            >
+              <option value="">Todos os estados</option>
+              <option value="Ativa">Ativa</option>
+              <option value="Inativa">Inativa</option>
+            </select>
+            <span className="tbl-count">
+              {visibleShifts.length} {visibleShifts.length === 1 ? 'escala' : 'escalas'}
+            </span>
+          </div>
+
+          {selection.count > 0 && (
+            <div className="bulk-wrap">
+              <DsBulkBar count={selection.count} onClear={selection.clear}>
+                <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Ativa')}>
+                  <Check className="h-3.5 w-3.5" />
+                  Ativar
+                </DsButton>
+                <DsButton variant="secondary" size="sm" onClick={() => bulkSetStatus('Inativa')}>
+                  Desativar
+                </DsButton>
+                <DsButton variant="danger" size="sm" onClick={() => setBulkDeleteOpen(true)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Eliminar
+                </DsButton>
+              </DsBulkBar>
+            </div>
+          )}
+
+          {visibleShifts.length > 0 ? (
+            <>
+              <div className="tbl-wrap">
+                <table className="tbl" aria-label="Lista de escalas">
+                  <thead>
+                    <tr>
+                      <th scope="col" style={{ width: 44 }}>
+                        <DsCheckbox
+                          checked={selection.allSelected}
+                          indeterminate={selection.someSelected}
+                          onChange={selection.toggleAll}
+                          ariaLabel="Selecionar todas as escalas"
+                          className="emp-check"
+                        />
+                      </th>
+                      <th scope="col">Escala</th>
+                      <th scope="col">Turno</th>
+                      <th scope="col">Dias</th>
+                      <th scope="col">Departamento</th>
+                      <th scope="col">Cobertura</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col" className="r">
+                        Ações
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleShifts.map((shift) => {
+                      const covered = shiftScopeEmployees(shift, employees).length;
+                      const required = shiftRequiredHeadcount(shift, employees);
+                      const short = covered < required;
+
+                      return (
+                        <tr key={shift.id} className={shift.status === 'Inativa' ? 'is-off' : ''}>
+                          <td>
+                            <DsCheckbox
+                              checked={selection.selectedIds.has(shift.id)}
+                              onChange={() => selection.toggle(shift.id)}
+                              ariaLabel={`Selecionar ${shift.name}`}
+                              className="emp-check"
+                            />
+                          </td>
+                          <td>
+                            <div className="role-cell">
+                              <span
+                                className={`role-ico ${SHIFT_ICO[shift.shift]}`}
+                                aria-hidden="true"
+                              >
+                                <Clock className="ic" />
+                              </span>
+                              <div className="min-w-0">
+                                <strong>{shift.name}</strong>
+                                <span title={shift.notes || 'Sem observações'}>
+                                  {shift.notes || 'Sem observações'}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`chip ${SHIFT_CHIP[shift.shift]}`}>{shift.shift}</span>
+                            <span className="shift-meta">
+                              {shift.startTime}–{shift.endTime} · pausa {shift.breakMinutes} min
+                            </span>
+                          </td>
+                          <td className="days-cell">{shift.days.join(' · ')}</td>
+                          <td>
+                            <span className={`dept ${deptTone(shift.department)}`}>
+                              {shift.department}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`count${short ? ' warn' : ''}`}>
+                              <Users className="ic" aria-hidden="true" />
+                              {covered} / {required}
+                            </span>
+                            {short && (
+                              <span className="cov-note">faltam {required - covered}</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`status${shift.status === 'Ativa' ? '' : ' off'}`}>
+                              <i />
+                              {shift.status}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="ico-act"
+                                onClick={() => openRoster(shift)}
+                                aria-label={`Gerir roster de ${shift.name}`}
+                                title="Roster"
+                              >
+                                <Users className="ic" />
+                              </button>
+                              <button
+                                type="button"
+                                className="ico-act"
+                                onClick={() => openEdit(shift)}
+                                aria-label={`Editar ${shift.name}`}
+                                title="Editar"
+                              >
+                                <Pencil className="ic" />
+                              </button>
+                              <button
+                                type="button"
+                                className="ico-act danger"
+                                onClick={() => setDeleteTarget(shift)}
+                                aria-label={`Eliminar ${shift.name}`}
+                                title="Eliminar"
+                              >
+                                <Trash2 className="ic" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Cartões para ecrãs pequenos. */}
+              <div className="m-cards" aria-label="Lista de escalas">
+                {visibleShifts.map((shift) => {
+                  const covered = shiftScopeEmployees(shift, employees).length;
+                  const required = shiftRequiredHeadcount(shift, employees);
+                  const short = covered < required;
+
+                  return (
+                    <div key={shift.id} className="m-item">
+                      <div className="m-top">
+                        <span
+                          className={`role-ico ${SHIFT_ICO[shift.shift]}`}
+                          aria-hidden="true"
+                        >
+                          <Clock className="ic" />
+                        </span>
+                        <div className="m-id">
+                          <div className="m-name">
+                            <strong>{shift.name}</strong>
+                            <span className={`chip ${SHIFT_CHIP[shift.shift]}`}>{shift.shift}</span>
+                          </div>
+                          <p className="m-meta">
+                            {shift.startTime}–{shift.endTime} · {shift.days.join(' · ')}
+                          </p>
+                          <p className="m-meta">
+                            {shift.department} · {covered}/{required} pessoas
+                            {short ? ` (faltam ${required - covered})` : ''}
+                          </p>
+                        </div>
+                        <span className={`status${shift.status === 'Ativa' ? '' : ' off'}`}>
+                          <i />
+                          {shift.status}
+                        </span>
+                      </div>
+                      <div className="m-acts">
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          onClick={() => openRoster(shift)}
+                        >
+                          <Users className="ic" />
+                          Roster
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          onClick={() => openEdit(shift)}
+                        >
+                          <Pencil className="ic" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          onClick={() => setDeleteTarget(shift)}
+                        >
+                          <Trash2 className="ic" />
+                          Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="tbl-foot">
+                <span>
+                  Mostrando 1–{visibleShifts.length} de {visibleShifts.length}
+                </span>
+                <div className="pager">
+                  <button type="button" className="pg" disabled aria-label="Página anterior">
+                    ‹
+                  </button>
+                  <button type="button" className="pg" aria-current="page">
+                    1
+                  </button>
+                  <button type="button" className="pg" disabled aria-label="Página seguinte">
+                    ›
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="emp-empty">
+              <span className="emp-empty-ico">
+                <Clock className="ic" />
+              </span>
+              <h3>Nenhuma escala encontrada</h3>
+              <p>Ajuste os filtros ou crie uma nova escala.</p>
+              <div className="emp-empty-acts">
+                <button type="button" className="btn-line sm" onClick={clearFilters}>
+                  Limpar filtros
+                </button>
+                <button type="button" className="btn-line sm" onClick={openCreate}>
+                  <Plus className="ic" />
+                  Nova escala
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Distribuição por turno + ações */}
+        <div className="row-2 start sections-rise">
+          <section className="card" aria-labelledby="shifts-breakdown-title">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title" id="shifts-breakdown-title">
+                  Escalas por turno
+                </h2>
+                <p className="card-sub">
+                  Distribuição das escalas registadas e cobertura ativa por período
+                </p>
+              </div>
+              {onNavigate && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => onNavigate('attendance')}
+                >
+                  Ver frequência
+                </button>
+              )}
+            </div>
+            <div className="card-body">
+              {stats.byShift.map((item) => (
+                <div key={item.shift} className="dep">
+                  <div className="dep-top">
+                    <span className={`chip ${SHIFT_CHIP[item.shift]}`}>{item.shift}</span>
+                    <span className="dep-count">
+                      {item.people} {item.people === 1 ? 'alocado' : 'alocados'}
+                    </span>
+                    <span className="dep-val num">
+                      {item.count} {item.count === 1 ? 'escala' : 'escalas'}
+                    </span>
+                  </div>
+                  <div className="dep-bar">
+                    <i
+                      style={{
+                        width: `${stats.total > 0 ? (item.count / maxShiftCount) * 100 : 0}%`,
+                        background: SHIFT_BAR_GRADIENT[item.shift],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="stack">
+            <section className="card" aria-labelledby="shifts-actions-title">
+              <div className="card-head">
+                <div>
+                  <h2 className="card-title" id="shifts-actions-title">
+                    Ações rápidas
+                  </h2>
+                  <p className="card-sub">O que costumas fazer nesta área</p>
+                </div>
+              </div>
+              <div className="card-body">
+                <div className="actions">
+                  <button type="button" className="action" onClick={openCreate}>
+                    <span className="action-ico tint-brand">
+                      <Plus className="ic" />
+                    </span>
+                    <span className="action-label">Nova escala</span>
+                  </button>
+                  <button type="button" className="action" onClick={exportVisible}>
+                    <span className="action-ico tint-mint">
+                      <Download className="ic" />
+                    </span>
+                    <span className="action-label">Exportar CSV</span>
+                  </button>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      className="action"
+                      onClick={() => onNavigate('attendance')}
+                    >
+                      <span className="action-ico tint-info">
+                        <CalendarCheck2 className="ic" />
+                      </span>
+                      <span className="action-label">Ver frequência</span>
+                    </button>
+                  )}
+                  <button type="button" className="action" onClick={showInactive}>
+                    <span className="action-ico tint-amber">
+                      <CalendarOff className="ic" />
+                    </span>
+                    <span className="action-label">Ver inativas</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div className="decision-note">
+              <span className="dn-ico" aria-hidden="true">
+                <ShieldCheck className="ic" />
+              </span>
+              <div>
+                <strong>Ligado à frequência e à folha</strong>
+                <p>
+                  Cada escala define o horário esperado na frequência e a base semanal usada no
+                  cálculo de atrasos e faltas. Escalas inativas ficam fora da cobertura diária.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <DsBulkConfirmDialog
         open={bulkDeleteOpen}
         title="Eliminar escalas"
         description={
           <>
-            Tem a certeza de que quer eliminar <strong className="text-ds-ink">{selection.count}</strong> escala(s),
-            incluindo o roster associado? Esta ação não pode ser desfeita.
+            Tem a certeza de que quer eliminar{' '}
+            <strong className="text-ds-ink">{selection.count}</strong> escala(s), incluindo o
+            roster associado? Esta ação não pode ser desfeita.
           </>
         }
         confirmLabel="Eliminar"
@@ -1064,7 +1715,9 @@ export default function Shifts() {
 
           <div className="rounded-ds-sm border border-ds-line bg-ds-surface-muted px-3.5 py-2.5 text-ds-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-ds-ink">Cobertura em {formatDateShort(rosterDate)}</span>
+              <span className="font-semibold text-ds-ink">
+                Cobertura em {formatDateShort(rosterDate)}
+              </span>
               <span
                 className={cn(
                   'font-semibold tabular-nums',
@@ -1077,7 +1730,8 @@ export default function Shifts() {
               </span>
             </div>
             <p className="mt-0.5 text-ds-xs text-ds-muted">
-              {weekdayLabel(rosterDate)} · template {rosterTemplate.length} · roster {rosterAssignments.length}
+              {weekdayLabel(rosterDate)} · template {rosterTemplate.length} · roster{' '}
+              {rosterAssignments.length}
             </p>
           </div>
 
@@ -1135,8 +1789,9 @@ export default function Shifts() {
         onClose={() => setDeleteTarget(null)}
         description={
           <>
-            Tem a certeza de que quer eliminar <strong className="text-ds-ink">{deleteTarget?.name}</strong>? O
-            roster desta escala também será removido.
+            Tem a certeza de que quer eliminar{' '}
+            <strong className="text-ds-ink">{deleteTarget?.name}</strong>? O roster desta escala
+            também será removido.
           </>
         }
         footer={

@@ -1,0 +1,147 @@
+/* Estilos com âmbito do redesign de "Atividade da equipa".
+   Complementa employees-redesign.css (a página usa também a classe .emp-page).
+   Sem sombras nem elevação. */
+
+.activity-page,
+.activity-page * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* ── Chips e tons adicionais ────────────────────────────────────────────── */
+.activity-page .chip.info {
+  background: #eef3ff;
+  color: #1d4ed8;
+}
+
+.dark .activity-page .chip.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+.activity-page .chip.rose {
+  background: var(--rose-soft);
+  color: var(--rose-ink);
+}
+
+.activity-page .tint-rose {
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.activity-page .tint-neutral {
+  background: #f1f0f7;
+  color: var(--muted);
+}
+
+.dark .activity-page .tint-neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ── Lista de atividade ─────────────────────────────────────────────────── */
+.activity-page .act-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.activity-page .act-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background-color 0.15s;
+}
+
+.activity-page .act-item:last-child {
+  border-bottom: 0;
+}
+
+.activity-page .act-item:hover {
+  background: var(--surface-2);
+}
+
+.activity-page .act-item .av {
+  width: 36px;
+  height: 36px;
+  font-size: 11.5px;
+  margin-top: 1px;
+}
+
+.activity-page .act-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-page .act-msg {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+
+.activity-page .act-msg strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.activity-page .act-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.activity-page .act-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.activity-page .act-time .ic {
+  width: 12px;
+  height: 12px;
+  color: var(--subtle);
+}
+
+.activity-page .act-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--body);
+  white-space: nowrap;
+}
+
+.activity-page .act-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+
+@media (max-width: 639px) {
+  .activity-page .act-item {
+    padding: 13px 18px;
+    flex-wrap: wrap;
+  }
+
+  .activity-page .act-side {
+    width: 100%;
+    padding-left: 48px;
+    align-items: flex-start;
+  }
+}

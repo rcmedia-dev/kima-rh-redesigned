@@ -1,0 +1,172 @@
+/* Estilos com âmbito do redesign de "Departamentos" e "Novo / Editar departamento".
+   Complementa employees-redesign.css (a página usa também a classe .emp-page).
+   Sem sombras nem elevação. */
+
+/* ── Ícone do departamento ──────────────────────────────────────────────── */
+.dept-page .role-ico {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex: none;
+  line-height: 0;
+}
+
+.dept-page .role-ico .ic {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.dept-page .role-ico.lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+}
+
+.dept-page .role-ico.lg .ic {
+  width: 21px;
+  height: 21px;
+}
+
+/* ── Célula do departamento na tabela ───────────────────────────────────── */
+.dept-page .role-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+}
+
+.dept-page .role-cell strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.dept-page .role-cell > div span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.dept-page .mgr-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 170px;
+}
+
+.dept-page .mgr-cell strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dept-page .muted-cell {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dept-page .tbl {
+  min-width: 1000px;
+}
+
+.dept-page .tbl tbody tr {
+  cursor: default;
+}
+
+.dept-page .tbl tbody tr.is-off td {
+  opacity: 0.72;
+}
+
+.dept-page .tbl .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dept-page .tbl .count .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── Tons adicionais ────────────────────────────────────────────────────── */
+.dept-page .tint-neutral {
+  background: #f1f0f7;
+  color: var(--muted);
+}
+
+.dark .dept-page .tint-neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.dept-page .dept.d-any,
+.dept-page .dept.d-neutral {
+  background: #f1f0f7;
+  color: var(--muted);
+}
+
+.dark .dept-page .dept.d-any,
+.dark .dept-page .dept.d-neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.dept-page .queue-total b.sm {
+  font-size: 29px;
+  letter-spacing: -0.03em;
+}
+
+.dept-page .dep-bar .b-eng {
+  background: linear-gradient(90deg, #c4b5fd, #7c3aed);
+}
+
+/* ── Coluna lateral do formulário ───────────────────────────────────────── */
+.dept-page .side-desc {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Cartões móveis ─────────────────────────────────────────────────────── */
+.dept-page .m-top .role-ico {
+  width: 38px;
+  height: 38px;
+  margin-top: 1px;
+}
+
+.dept-page .m-acts {
+  padding-left: 49px;
+}
+
+@media (max-width: 639px) {
+  .dept-page .m-acts {
+    padding-left: 0;
+  }
+}
+
+/* Sem sombras nem elevação (garante o pedido mesmo com estilos base). */
+.dept-page,
+.dept-page * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}

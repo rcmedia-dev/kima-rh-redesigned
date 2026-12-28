@@ -2,18 +2,16 @@ import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { toast } from 'sonner';
 import { Building2, Info, Lock, Upload, Check, CalendarDays, Database, Users } from 'lucide-react';
-import { cn } from '../lib/utils';
 import type { CompanySettings } from '../mockData';
 import { useHr } from '../store/hr';
-import { DsCard, DsCardHeader, DsCardTitle, DsCardDescription } from './ds/Card';
-import { DsPageHeader } from './ds/PageHeader';
 import { DsField, DsInput, DsSelect } from './ds/Form';
-import { DsButton } from './ds/Button';
 import { APP_STATE_VERSION } from '../lib/appState';
 import { passwordProblem } from '../lib/auth';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { AboutPanel } from './AboutPanel';
 import { TeamPermissions } from './TeamPermissions';
+import './employees-redesign.css';
+import './settings-redesign.css';
 
 /* ── Types ── */
 type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'sobre' | 'equipa';
@@ -53,6 +51,15 @@ const SIZE_OPTIONS = [
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const WEEKDAYS_LONG = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const getTodayLabel = () => {
+  const now = new Date();
+  const raw = `${WEEKDAYS_LONG[now.getDay()]}, ${now.getDate()} de ${MONTHS_LONG[now.getMonth()]}`;
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+};
 
 /* ── Empresa panel ── */
 interface EmpresaForm {
@@ -165,59 +172,67 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
   const logoSrc = mediaSrc(form.logoUrl);
 
   return (
-    <div className="flex flex-col gap-5">
-      <DsCard>
-        <DsCardHeader className="border-b border-ds-line-soft">
-          <div>
-            <DsCardTitle>Dados da empresa</DsCardTitle>
-            <DsCardDescription>Informações legais e de identificação.</DsCardDescription>
-          </div>
-        </DsCardHeader>
+    <section className="card" aria-labelledby="set-empresa-title">
+      <div className="sec-head">
+        <span className="sec-ico tint-brand" aria-hidden="true">
+          <Building2 className="ic" />
+        </span>
+        <div>
+          <h2 className="sec-title" id="set-empresa-title">
+            Dados da empresa
+          </h2>
+          <p className="sec-sub">Informações legais e de identificação.</p>
+        </div>
+      </div>
 
+      <div className="card-body">
         {/* Logo */}
-        <div className="flex items-center gap-4 border-b border-ds-line-soft px-5 py-4">
+        <div className="logo-row">
           {logoSrc ? (
-            <img
-              src={logoSrc}
-              alt="Logótipo da empresa"
-              className="h-[60px] w-[60px] shrink-0 rounded-ds border border-ds-line object-contain"
-            />
+            <span className="logo-prev">
+              <img src={logoSrc} alt="Logótipo da empresa" />
+            </span>
           ) : (
-            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-ds bg-ds-brand-gradient text-[22px] font-bold text-white">
+            <span className="logo-prev" aria-hidden="true">
               {initial}
-            </div>
+            </span>
           )}
-          <div>
-            <p className="text-ds-label font-semibold text-ds-ink">Logótipo</p>
-            <p className="mt-0.5 text-ds-xs text-ds-muted">PNG, JPG ou SVG, máx. 5 MB.</p>
-            {errors.logo && <p className="mt-1 text-ds-xs text-ds-danger-ink">{errors.logo}</p>}
-            <div className="mt-2 flex gap-2">
+          <div className="min-w-0">
+            <div className="logo-txt">
+              <strong>Logótipo</strong>
+              <span>PNG, JPG ou SVG, máx. 5 MB.</span>
+            </div>
+            {errors.logo && <span className="logo-err">{errors.logo}</span>}
+            <div className="logo-acts">
               <input
                 ref={logoInputRef}
                 type="file"
                 accept="image/png,image/jpeg,image/svg+xml"
-                className="hidden"
+                className="sr-only"
                 onChange={(event) => void handleLogo(event)}
               />
-              <DsButton variant="secondary" size="sm" onClick={() => logoInputRef.current?.click()}>
-                <Upload className="h-3.5 w-3.5" />
+              <button
+                type="button"
+                className="btn-line sm"
+                onClick={() => logoInputRef.current?.click()}
+              >
+                <Upload className="ic" />
                 Carregar
-              </DsButton>
-              <DsButton
-                variant="ghost"
-                size="sm"
+              </button>
+              <button
+                type="button"
+                className="btn-line sm danger"
                 disabled={!form.logoUrl}
                 onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
-                className="text-ds-danger-ink hover:bg-ds-danger-soft disabled:opacity-50"
               >
                 Remover
-              </DsButton>
+              </button>
             </div>
           </div>
         </div>
 
         {/* Fields */}
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 px-5 py-5 sm:grid-cols-2">
+        <div className="fgrid">
           <DsField label="Nome da empresa" htmlFor="compName" required error={errors.name}>
             <DsInput
               id="compName"
@@ -253,7 +268,7 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
             />
           </DsField>
 
-          <DsField label="Morada" htmlFor="compAddress" className="sm:col-span-2">
+          <DsField label="Morada" htmlFor="compAddress" className="span-2">
             <DsInput
               id="compAddress"
               value={form.address}
@@ -296,22 +311,23 @@ function PanelEmpresa({ onSave }: { onSave: (msg: string, tone: 'success' | 'inf
             />
           </DsField>
         </div>
+      </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 border-t border-ds-line-soft bg-ds-surface-muted px-5 py-3.5">
-          <span className="mr-auto text-ds-xs text-ds-subtle">
-            Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
-          </span>
-          <DsButton variant="secondary" size="md" onClick={handleCancel}>
+      <div className="form-foot">
+        <span className="foot-note">
+          Os campos com <span className="req">*</span> são obrigatórios.
+        </span>
+        <div className="acts">
+          <button type="button" className="btn-line" onClick={handleCancel}>
             Cancelar
-          </DsButton>
-          <DsButton variant="primary" size="md" onClick={handleSave}>
-            <Check className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" className="btn-solid" onClick={handleSave}>
+            <Check className="ic" />
             Guardar alterações
-          </DsButton>
+          </button>
         </div>
-      </DsCard>
-    </div>
+      </div>
+    </section>
   );
 }
 
@@ -339,44 +355,56 @@ function PanelPoliticas({
   }
 
   return (
-    <DsCard>
-      <DsCardHeader className="border-b border-ds-line-soft">
+    <section className="card" aria-labelledby="set-policy-title">
+      <div className="sec-head">
+        <span className="sec-ico tint-amber" aria-hidden="true">
+          <CalendarDays className="ic" />
+        </span>
         <div>
-          <DsCardTitle>Políticas de RH</DsCardTitle>
-          <DsCardDescription>
-            Regras usadas nos saldos e validações de ausências.
-          </DsCardDescription>
+          <h2 className="sec-title" id="set-policy-title">
+            Políticas de RH
+          </h2>
+          <p className="sec-sub">Regras usadas nos saldos e validações de ausências.</p>
         </div>
-      </DsCardHeader>
-
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 px-5 py-5 sm:grid-cols-2">
-        <DsField
-          label="Dias de férias por ano"
-          htmlFor="policyVacationDays"
-          required
-          hint="Direito anual por colaborador. Os saldos e conflitos de férias usam este valor."
-        >
-          <DsInput
-            id="policyVacationDays"
-            type="number"
-            min={0}
-            max={60}
-            value={days}
-            onChange={(event) => setDays(event.target.value)}
-          />
-        </DsField>
       </div>
 
-      <div className="flex items-center justify-end gap-2.5 border-t border-ds-line-soft bg-ds-surface-muted px-5 py-3.5">
-        <DsButton variant="secondary" size="md" onClick={() => setDays(String(settings.vacationDaysPerYear))}>
-          Cancelar
-        </DsButton>
-        <DsButton variant="primary" size="md" onClick={handleSave}>
-          <Check className="h-3.5 w-3.5" />
-          Guardar política
-        </DsButton>
+      <div className="card-body">
+        <div className="fgrid">
+          <DsField
+            label="Dias de férias por ano"
+            htmlFor="policyVacationDays"
+            required
+            hint="Direito anual por colaborador. Os saldos e conflitos de férias usam este valor."
+          >
+            <DsInput
+              id="policyVacationDays"
+              type="number"
+              min={0}
+              max={60}
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+            />
+          </DsField>
+        </div>
       </div>
-    </DsCard>
+
+      <div className="form-foot">
+        <span className="foot-note">Aplica-se aos saldos de férias do ano atual.</span>
+        <div className="acts">
+          <button
+            type="button"
+            className="btn-line"
+            onClick={() => setDays(String(settings.vacationDaysPerYear))}
+          >
+            Cancelar
+          </button>
+          <button type="button" className="btn-solid" onClick={handleSave}>
+            <Check className="ic" />
+            Guardar política
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -432,39 +460,49 @@ function PanelDados() {
   }
 
   return (
-    <DsCard>
-      <DsCardHeader className="border-b border-ds-line-soft">
+    <section className="card" aria-labelledby="set-data-title">
+      <div className="sec-head">
+        <span className="sec-ico tint-info" aria-hidden="true">
+          <Database className="ic" />
+        </span>
         <div>
-          <DsCardTitle>Dados e backup</DsCardTitle>
-          <DsCardDescription>Estado atual dos dados sincronizados com o Supabase.</DsCardDescription>
+          <h2 className="sec-title" id="set-data-title">
+            Dados e backup
+          </h2>
+          <p className="sec-sub">Estado atual dos dados sincronizados com o Supabase.</p>
         </div>
-      </DsCardHeader>
-
-      <dl className="grid grid-cols-2 gap-3 px-5 py-5 sm:grid-cols-4">
-        {[
-          { label: 'Funcionários', value: employees.length },
-          { label: 'Folha', value: payroll.length },
-          { label: 'Frequência', value: attendance.length },
-          { label: 'Licenças', value: leaveRequests.length },
-          { label: 'Escalas', value: shifts.length },
-          { label: 'Eventos', value: events.length },
-          { label: 'Atividade', value: activity.length },
-          { label: 'Moeda', value: settings.currency },
-        ].map((item) => (
-          <div key={item.label} className="rounded-ds-sm border border-ds-line bg-ds-surface px-3.5 py-3">
-            <dt className="text-ds-micro font-bold text-ds-muted">{item.label}</dt>
-            <dd className="mt-0.5 text-ds-heading text-ds-ink tabular-nums">{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="flex items-center justify-end gap-2.5 border-t border-ds-line-soft bg-ds-surface-muted px-5 py-3.5">
-        <DsButton variant="secondary" size="md" onClick={handleExport}>
-          <Database className="h-3.5 w-3.5" />
-          Exportar backup JSON
-        </DsButton>
       </div>
-    </DsCard>
+
+      <div className="card-body">
+        <div className="metrics">
+          {[
+            { label: 'Funcionários', value: employees.length },
+            { label: 'Folha', value: payroll.length },
+            { label: 'Frequência', value: attendance.length },
+            { label: 'Licenças', value: leaveRequests.length },
+            { label: 'Escalas', value: shifts.length },
+            { label: 'Eventos', value: events.length },
+            { label: 'Atividade', value: activity.length },
+            { label: 'Moeda', value: settings.currency },
+          ].map((item) => (
+            <div key={item.label} className="metric">
+              <span>{item.label}</span>
+              <b>{item.value}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="form-foot">
+        <span className="foot-note">O backup inclui todos os módulos do tenant.</span>
+        <div className="acts">
+          <button type="button" className="btn-line" onClick={handleExport}>
+            <Database className="ic" />
+            Exportar backup JSON
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -534,84 +572,101 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
   }
 
   return (
-    <DsCard>
-      <DsCardHeader className="border-b border-ds-line-soft">
-        <div>
-          <DsCardTitle>Alterar palavra-passe</DsCardTitle>
-          <DsCardDescription>Escolha uma palavra-passe segura para proteger a sua conta.</DsCardDescription>
-        </div>
-      </DsCardHeader>
-
-      <div className="flex flex-col gap-3.5 px-5 py-5" style={{ maxWidth: 380 }}>
-        <DsField
-          label="Palavra-passe atual"
-          htmlFor="pwCurrent"
-          required
-          error={errors.current}
-        >
-          <DsInput
-            id="pwCurrent"
-            type="password"
-            placeholder="••••••••"
-            autoComplete="current-password"
-            value={form.current}
-            onChange={(e) => set('current')(e.target.value)}
-            invalid={!!errors.current}
-            disabled={busy}
-          />
-        </DsField>
-
-        <DsField
-          label="Nova palavra-passe"
-          htmlFor="pwNew"
-          required
-          hint="Mínimo de 8 caracteres, com letras e números."
-          error={errors.next}
-        >
-          <DsInput
-            id="pwNew"
-            type="password"
-            placeholder="••••••••"
-            autoComplete="new-password"
-            value={form.next}
-            onChange={(e) => set('next')(e.target.value)}
-            invalid={!!errors.next}
-            disabled={busy}
-          />
-        </DsField>
-
-        <DsField
-          label="Confirmar nova palavra-passe"
-          htmlFor="pwConfirm"
-          required
-          error={errors.confirm}
-        >
-          <DsInput
-            id="pwConfirm"
-            type="password"
-            placeholder="••••••••"
-            autoComplete="new-password"
-            value={form.confirm}
-            onChange={(e) => set('confirm')(e.target.value)}
-            invalid={!!errors.confirm}
-            disabled={busy}
-          />
-        </DsField>
-      </div>
-
-      <div className="flex items-center justify-end gap-2.5 border-t border-ds-line-soft bg-ds-surface-muted px-5 py-3.5">
-        <span className="mr-auto text-ds-xs text-ds-subtle">
-          Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
+    <section className="card" aria-labelledby="set-pw-title">
+      <div className="sec-head">
+        <span className="sec-ico tint-neutral" aria-hidden="true">
+          <Lock className="ic" />
         </span>
-        <DsButton variant="secondary" size="md" onClick={handleCancel} disabled={busy}>
-          Cancelar
-        </DsButton>
-        <DsButton variant="primary" size="md" onClick={() => void handleSave()} disabled={busy}>
-          <Check className="h-3.5 w-3.5" />
-          {busy ? 'A alterar…' : 'Alterar palavra-passe'}
-        </DsButton>
+        <div>
+          <h2 className="sec-title" id="set-pw-title">
+            Alterar palavra-passe
+          </h2>
+          <p className="sec-sub">Escolha uma palavra-passe segura para proteger a sua conta.</p>
+        </div>
       </div>
-    </DsCard>
+
+      <div className="card-body">
+        <div className="fgrid" style={{ maxWidth: 420 }}>
+          <DsField
+            label="Palavra-passe atual"
+            htmlFor="pwCurrent"
+            required
+            error={errors.current}
+            className="span-2"
+          >
+            <DsInput
+              id="pwCurrent"
+              type="password"
+              placeholder="••••••••"
+              autoComplete="current-password"
+              value={form.current}
+              onChange={(e) => set('current')(e.target.value)}
+              invalid={!!errors.current}
+              disabled={busy}
+            />
+          </DsField>
+
+          <DsField
+            label="Nova palavra-passe"
+            htmlFor="pwNew"
+            required
+            hint="Mínimo de 8 caracteres, com letras e números."
+            error={errors.next}
+            className="span-2"
+          >
+            <DsInput
+              id="pwNew"
+              type="password"
+              placeholder="••••••••"
+              autoComplete="new-password"
+              value={form.next}
+              onChange={(e) => set('next')(e.target.value)}
+              invalid={!!errors.next}
+              disabled={busy}
+            />
+          </DsField>
+
+          <DsField
+            label="Confirmar nova palavra-passe"
+            htmlFor="pwConfirm"
+            required
+            error={errors.confirm}
+            className="span-2"
+          >
+            <DsInput
+              id="pwConfirm"
+              type="password"
+              placeholder="••••••••"
+              autoComplete="new-password"
+              value={form.confirm}
+              onChange={(e) => set('confirm')(e.target.value)}
+              invalid={!!errors.confirm}
+              disabled={busy}
+            />
+          </DsField>
+        </div>
+      </div>
+
+      <div className="form-foot">
+        <span className="foot-note">
+          Os campos com <span className="req">*</span> são obrigatórios.
+        </span>
+        <div className="acts">
+          <button type="button" className="btn-line" onClick={handleCancel} disabled={busy}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn-solid"
+            onClick={() => void handleSave()}
+            disabled={busy}
+          >
+            <Check className="ic" />
+            {busy ? 'A alterar…' : 'Alterar palavra-passe'}
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -623,8 +678,10 @@ interface SettingsProps {
 }
 
 export default function Settings({ canManageTeam = false, currentUser }: SettingsProps) {
+  const { settings, employees } = useHr();
   const [active, setActive] = useState<Panel>(canManageTeam ? 'equipa' : 'empresa');
   const navItems = NAV_ITEMS.filter((item) => item.id !== 'equipa' || canManageTeam);
+  const todayLabel = getTodayLabel();
 
   function showToast(message: string, tone: 'success' | 'info' | 'error') {
     if (tone === 'success') toast.success(message);
@@ -632,58 +689,87 @@ export default function Settings({ canManageTeam = false, currentUser }: Setting
     else toast.info(message);
   }
 
+  const activeLabel = navItems.find((item) => item.id === active)?.label ?? 'Configurações';
+
   return (
-    <div className="flex flex-col gap-5">
-      <DsPageHeader
-        title="Configurações"
-        description={
-          canManageTeam
-            ? 'Equipa, dados da empresa e segurança da conta.'
-            : 'Dados da empresa e segurança da conta.'
-        }
-      />
+    <div className="emp-page set-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="set-hero-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
+              </p>
+              <h1 id="set-hero-title">Configurações</h1>
+              <p className="lead">
+                {canManageTeam
+                  ? 'Equipa, dados da empresa e segurança da conta.'
+                  : 'Dados da empresa e segurança da conta.'}
+              </p>
+            </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_1fr]">
+            <div className="queue" aria-label="Resumo da conta">
+              <div className="queue-head">
+                <span className="queue-title">Resumo da conta</span>
+                <span className="live">
+                  <i />
+                  Em direto
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{navItems.length}</b>
+                <span>{navItems.length === 1 ? 'secção disponível' : 'secções disponíveis'}</span>
+              </div>
+              <div className="queue-foot">
+                <span>
+                  <i style={{ background: '#a78bfa' }} />
+                  {settings.name || 'Empresa'}
+                </span>
+                <span>
+                  <i style={{ background: '#fbbf24' }} />
+                  {employees.length} colaborador(es)
+                </span>
+                <span>
+                  <i style={{ background: '#6ee7b7' }} />
+                  Moeda {settings.currency}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        {/* ── Sidebar nav ── */}
-        <nav
-          aria-label="Secções de configurações"
-          className="flex flex-row flex-wrap gap-1 rounded-ds border border-ds-line bg-ds-surface p-2 lg:flex-col"
-        >
-          {navItems.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActive(id)}
-              aria-current={active === id ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-2.5 rounded-ds-sm px-3 py-2 text-ds-label transition-colors focus-visible:ring-2 focus-visible:ring-ds-ring',
-                active === id
-                  ? 'bg-ds-brand-soft font-semibold text-ds-brand-ink'
-                  : 'text-ds-body hover:bg-ds-brand-soft hover:text-ds-brand-ink',
-              )}
-            >
-              <Icon
-                className={cn(
-                  'h-[15px] w-[15px] shrink-0',
-                  active === id ? 'text-ds-brand' : 'text-ds-subtle',
-                )}
-              />
-              {label}
-            </button>
-          ))}
-        </nav>
+        {/* Navegação + painel */}
+        <div className="set-grid sections-rise">
+          <aside className="card set-nav" aria-label="Secções de configurações">
+            {navItems.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActive(id)}
+                aria-current={active === id ? 'page' : undefined}
+                className={`set-nav-btn${active === id ? ' on' : ''}`}
+              >
+                <Icon className="ic" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </aside>
 
-        {/* ── Panels ── */}
-        <div>
-          {active === 'equipa' && canManageTeam && currentUser && (
-            <TeamPermissions currentUser={currentUser} />
-          )}
-          {active === 'empresa'   && <PanelEmpresa onSave={showToast} />}
-          {active === 'politicas' && <PanelPoliticas onSave={showToast} />}
-          {active === 'dados'     && <PanelDados />}
-          {active === 'senha'     && <PanelSenha   onSave={showToast} />}
-          {active === 'sobre'     && <AboutPanel />}
+          <div className="set-panel" aria-label={activeLabel}>
+            {active === 'equipa' && canManageTeam && currentUser && (
+              <TeamPermissions currentUser={currentUser} />
+            )}
+            {active === 'empresa'   && <PanelEmpresa onSave={showToast} />}
+            {active === 'politicas' && <PanelPoliticas onSave={showToast} />}
+            {active === 'dados'     && <PanelDados />}
+            {active === 'senha'     && <PanelSenha   onSave={showToast} />}
+            {active === 'sobre'     && <AboutPanel />}
+          </div>
         </div>
       </div>
     </div>

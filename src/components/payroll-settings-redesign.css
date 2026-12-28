@@ -1,9 +1,19 @@
-/* Scoped styles for the PayrollSettings redesign (mirrors public/payroll-settings-redesign.html). */
+/* Scoped styles for the PayrollSettings redesign aligned to the .emp-page aesthetic. */
 
 .ps-root,
-.ps-root * { box-sizing: border-box; }
-.ps-root { --ds-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -32px rgba(15, 23, 42, 0.35); }
-.dark .ps-root { --ds-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -28px rgba(0, 0, 0, 0.7); }
+.ps-root * {
+  box-sizing: border-box;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.ps-root {
+  --ds-shadow: none;
+  --display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+.dark .ps-root { --ds-shadow: none; }
 
   
 
@@ -176,13 +186,97 @@
   .ps-root .section { display: flex; flex-direction: column; gap: 14px; animation: ps-rise 260ms ease both; }
   @keyframes ps-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   
-  .ps-root .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
-  
-  .ps-root .page-title h1 { margin: 2px 0 0; font-size: 23px; letter-spacing: -0.03em; color: var(--ds-ink); }
-  
-  .ps-root .page-title p { margin: 5px 0 0; max-width: 72ch; color: var(--ds-muted); font-size: 12.5px; }
-  
+  .ps-root .page-head {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 28px 30px;
+    border-radius: 26px;
+    color: #fff;
+    background:
+      radial-gradient(440px 280px at 90% -6%, rgba(251, 146, 60, 0.4), transparent 66%),
+      radial-gradient(560px 340px at 8% 112%, rgba(99, 102, 241, 0.48), transparent 66%),
+      linear-gradient(118deg, #1b1540 0%, #261b5e 52%, #3b1f86 100%);
+  }
+
+  .ps-root .page-head::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.3px);
+    background-size: 18px 18px;
+    -webkit-mask-image: linear-gradient(104deg, transparent 24%, #000 86%);
+    mask-image: linear-gradient(104deg, transparent 24%, #000 86%);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .ps-root .page-title,
+  .ps-root .head-actions {
+    position: relative;
+    z-index: 1;
+  }
+
+  .ps-root .page-title .eyebrow {
+    color: #fbbf24;
+  }
+
+  .ps-root .page-title h1 {
+    margin: 6px 0 0;
+    font-family: var(--display);
+    font-size: 30px;
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: #fff;
+  }
+
+  .ps-root .page-title p {
+    margin: 8px 0 0;
+    max-width: 60ch;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
   .ps-root .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .ps-root .page-head .btn.secondary {
+    height: 40px;
+    border-radius: 12px;
+    border-color: rgba(255, 255, 255, 0.24);
+    background: transparent;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .ps-root .page-head .btn.secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.34);
+    color: #fff;
+  }
+
+  .ps-root .page-head .btn.primary {
+    height: 40px;
+    border-radius: 12px;
+    background: #fff;
+    color: #241646;
+    font-weight: 700;
+  }
+
+  .ps-root .page-head .btn.primary:hover {
+    background: #f4f1ff;
+    filter: none;
+    transform: none;
+  }
+
+  .ps-root .page-head .btn.primary .pill.soft {
+    background: #ede9fe !important;
+    color: #5b21b6 !important;
+  }
 
   
   .ps-root .btn {

@@ -31,6 +31,9 @@ const toActivity = (doc: RemoteDocument): ActivityEntry => ({
   actor: typeof doc.actor === 'string' ? doc.actor : '',
   message: typeof doc.message === 'string' ? doc.message : '',
   kind: kindOf(doc.kind),
+  actorId: typeof doc.actorId === 'string' ? doc.actorId : undefined,
+  actorRole: typeof doc.actorRole === 'string' ? doc.actorRole : undefined,
+  module: typeof doc.module === 'string' ? doc.module : undefined,
 });
 
 const activityData = (entry: ActivityEntry) => ({
@@ -39,6 +42,9 @@ const activityData = (entry: ActivityEntry) => ({
   actor: entry.actor,
   message: entry.message,
   kind: entry.kind,
+  actorId: entry.actorId,
+  actorRole: entry.actorRole,
+  module: entry.module,
   version: 1,
   clientUpdatedAt: nowIso(),
   originDevice: getDeviceId(),

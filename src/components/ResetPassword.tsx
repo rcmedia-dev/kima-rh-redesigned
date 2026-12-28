@@ -7,11 +7,10 @@ import {
   KeyRound,
   Lock,
   Mail,
-  ShieldQuestion,
 } from 'lucide-react';
 import AuthLayout from './auth/AuthLayout';
 import AuthField from './auth/AuthField';
-import { isRemoteAuth, isValidEmail, passwordProblem } from '../lib/auth';
+import { isValidEmail, passwordProblem } from '../lib/auth';
 import type { ResetPasswordInput, ResetRequestResult } from '../lib/auth';
 import { cn } from '../lib/utils';
 
@@ -32,9 +31,7 @@ export default function ResetPassword({ onRequestReset, onResetPassword, onBackT
   const [step, setStep] = useState<'request' | 'set' | 'done'>('request');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [demoCode, setDemoCode] = useState<string | null>(null);
   const [resetUserId, setResetUserId] = useState<string | undefined>(undefined);
-  const remote = isRemoteAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
@@ -65,7 +62,6 @@ export default function ResetPassword({ onRequestReset, onResetPassword, onBackT
     try {
       const result = await onRequestReset(trimmedEmail);
       setEmail(result.email);
-      setDemoCode(result.code ?? null);
       setResetUserId(result.userId);
       setStep('set');
     } catch (error) {
@@ -151,39 +147,19 @@ export default function ResetPassword({ onRequestReset, onResetPassword, onBackT
     return (
       <AuthLayout
         title="Definir nova palavra-passe"
-        subtitle={
-          remote
-            ? `Introduza o código de 6 dígitos enviado para ${email}.`
-            : `Introduza o código de recuperação para ${email}.`
-        }
+        subtitle={`Introduza o código de 6 dígitos enviado para ${email}.`}
       >
         <form onSubmit={handleReset} className="mt-8 space-y-5" noValidate>
-          {remote ? (
-            <div
-              role="status"
-              className="flex items-start gap-2 rounded-ds-sm border border-ds-info/30 bg-ds-info-soft px-3 py-2.5 text-ds-xs text-ds-info-ink"
-            >
-              <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                Enviámos um código de 6 dígitos para <span className="font-semibold">{email}</span>.
-                Verifique a caixa de entrada e o spam. O código é válido durante 15 minutos.
-              </span>
-            </div>
-          ) : (
-            demoCode && (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-ds-sm border border-ds-info/30 bg-ds-info-soft px-3 py-2.5 text-ds-xs text-ds-info-ink"
-              >
-                <ShieldQuestion className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  Ambiente local: não há envio de e-mail. Use o código{' '}
-                  <span className="font-mono text-ds-label font-bold tracking-[0.2em]">{demoCode}</span>,
-                  válido durante 15 minutos.
-                </span>
-              </div>
-            )
-          )}
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-ds-sm border border-ds-info/30 bg-ds-info-soft px-3 py-2.5 text-ds-xs text-ds-info-ink"
+          >
+            <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Enviámos um código de 6 dígitos para <span className="font-semibold">{email}</span>.
+              Verifique a caixa de entrada e o spam. O código é válido durante 15 minutos.
+            </span>
+          </div>
 
           <AuthField
             id="reset-code"
@@ -270,7 +246,6 @@ export default function ResetPassword({ onRequestReset, onResetPassword, onBackT
           onClick={() => {
             setStep('request');
             setCode('');
-            setDemoCode(null);
             setResetUserId(undefined);
             setErrors({});
             setFormError(null);
@@ -286,11 +261,7 @@ export default function ResetPassword({ onRequestReset, onResetPassword, onBackT
   return (
     <AuthLayout
       title="Recuperar palavra-passe"
-      subtitle={
-        remote
-          ? 'Indique o e-mail da sua conta para receber um código de recuperação.'
-          : 'Indique o e-mail da sua conta para gerar um código de recuperação.'
-      }
+      subtitle="Indique o e-mail da sua conta para receber um código de recuperação."
       footer={
         <p className="mt-6 text-ds-sm text-ds-muted">
           Lembrou-se da palavra-passe?{' '}
@@ -340,7 +311,7 @@ export default function ResetPassword({ onRequestReset, onResetPassword, onBackT
           )}
         >
           {isLoading ? (
-            remote ? 'A enviar código...' : 'A gerar código...'
+            'A enviar código...'
           ) : (
             <>
               Continuar

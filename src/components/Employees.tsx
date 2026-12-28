@@ -3,6 +3,8 @@ import {useMemo, useRef, useState} from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useListShortcuts } from '../lib/useListShortcuts';
 import {
+  AlertCircle,
+  ArrowLeft,
   Banknote,
   Briefcase,
   Building2,
@@ -22,10 +24,14 @@ import {
   Plus,
   ScanText,
   Search,
+  Send,
+  ShieldCheck,
   Trash2,
+  UserCheck,
   UserPlus,
   UserRound,
   Users,
+  UserX,
   Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -70,12 +76,11 @@ import {
   DsField,
   DsInput,
   DsPageHeader,
-  DsSegmented,
   DsSelect,
   DsStatCard,
-  DsSwitch,
   DsTextarea,
 } from './ds';
+import './employees-redesign.css';
 
 interface FormValues {
   name: string;
@@ -297,6 +302,68 @@ const PAYROLL_TONE: Record<PayrollStatus, 'success' | 'warning' | 'info' | 'neut
   Rascunho: 'warning',
 };
 
+const AV_TONES = ['t-indigo', 't-mint', 't-amber', 't-brand', 't-info'] as const;
+
+const hashTone = (value: string, tones: readonly string[]) => {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
+  }
+  return tones[hash % tones.length];
+};
+
+const DEPT_TONES: Record<string, string> = {
+  Engenharia: 'd-brand',
+  Vendas: 'd-amber',
+  Design: 'd-mint',
+  RH: 'd-indigo',
+  Marketing: 'd-mint',
+  Financeiro: 'd-mint',
+};
+
+const DEPT_BARS: Record<string, string> = {
+  Engenharia: '',
+  Vendas: 'b-vnd',
+  Design: 'b-dsg',
+  RH: 'b-rh',
+  Marketing: 'b-mkt',
+  Financeiro: 'b-mkt',
+};
+
+const DEPT_COLORS: Record<string, string> = {
+  Engenharia: '#c4b5fd',
+  Marketing: '#fbbf24',
+  Vendas: '#7dd3fc',
+  RH: '#4ade80',
+  Design: '#f9a8d4',
+};
+const FALLBACK_COLORS = ['#a78bfa', '#fb923c', '#34d399', '#60a5fa', '#f472b6'];
+
+const WEEKDAYS_LONG = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+function EmpAvatar({ name, src, className = '' }: { name: string; src?: string; className?: string }) {
+  if (src) {
+    return <img className={`av av-img ${className}`.trim()} src={src} alt="" />;
+  }
+  return (
+    <span className={`av ${hashTone(name || 'x', AV_TONES)} ${className}`.trim()} aria-hidden="true">
+      {initials(name) || '＋'}
+    </span>
+  );
+}
+
 interface EmployeeFormProps {
   employee: Employee | null;
   initialValues?: Partial<FormValues>;
@@ -494,578 +561,1127 @@ function EmployeeForm({
     parseMoney(values.bonus) +
     values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0);
 
+  const todayLabel = (() => {
+    const now = new Date();
+    const label = `${WEEKDAYS_LONG[now.getDay()]}, ${now.getDate()} de ${MONTHS_LONG[now.getMonth()]}`;
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  })();
+
+  const phoneDigits = values.phone.replace(/\D/g, '');
+  const nationalPhone =
+    phoneDigits.startsWith('244') && phoneDigits.length === 12 ? phoneDigits.slice(3) : phoneDigits;
+  const phoneValid = /^9\d{8}$/.test(nationalPhone);
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim());
+  const has = (value: string) => value.trim().length > 0;
+  const hoursOk = (value: string, max: number) => {
+    const parsed = Number(value.replace(',', '.'));
+    return Number.isFinite(parsed) && parsed > 0 && parsed <= max;
+  };
+
+  const salaryNumber = parseMoney(values.salary);
+  const bonusNumber = parseMoney(values.bonus);
+  const allowancesTotal = values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0);
+
+  const requiredItems: {
+    section: 'pessoal' | 'documentos' | 'morada' | 'habilitacoes' | 'profissional' | 'remuneracao';
+    label: string;
+    ok: boolean;
+  }[] = [
+    { section: 'pessoal', label: 'nome completo', ok: values.name.trim().length >= 3 },
+    { section: 'pessoal', label: 'data de nascimento', ok: Boolean(values.birthDate) },
+    { section: 'pessoal', label: 'género', ok: Boolean(values.gender) },
+    { section: 'pessoal', label: 'estado civil', ok: Boolean(values.maritalStatus) },
+    { section: 'pessoal', label: 'nacionalidade', ok: has(values.nationality) },
+    { section: 'pessoal', label: 'e-mail ou telefone', ok: emailValid || phoneValid },
+    { section: 'documentos', label: 'NIF', ok: has(values.nif) },
+    { section: 'documentos', label: 'NISS', ok: has(values.niss) },
+    { section: 'documentos', label: 'tipo de documento', ok: Boolean(values.documentType) },
+    { section: 'documentos', label: 'número do documento', ok: has(values.documentNumber) },
+    { section: 'documentos', label: 'data de emissão', ok: has(values.documentIssuedAt) },
+    { section: 'documentos', label: 'validade do documento', ok: has(values.documentExpiresAt) },
+    { section: 'morada', label: 'morada completa', ok: has(values.address) },
+    { section: 'habilitacoes', label: 'nível académico', ok: Boolean(values.educationLevel) },
+    { section: 'profissional', label: 'departamento', ok: has(values.department) },
+    { section: 'profissional', label: 'cargo', ok: has(values.role) },
+    { section: 'profissional', label: 'categoria profissional', ok: has(values.professionalCategory) },
+    { section: 'profissional', label: 'centro de trabalho', ok: has(values.workCenter) },
+    { section: 'profissional', label: 'situação profissional', ok: Boolean(values.professionalSituation) },
+    { section: 'profissional', label: 'data de admissão', ok: has(values.joinDate) },
+    { section: 'profissional', label: 'horas diárias', ok: hoursOk(values.dailyHours, 24) },
+    { section: 'profissional', label: 'horas semanais', ok: hoursOk(values.weeklyHours, 168) },
+    { section: 'remuneracao', label: 'salário base', ok: salaryNumber > 0 },
+  ];
+
+  const missing = requiredItems.filter((item) => !item.ok).map((item) => item.label);
+  const filledRequired = requiredItems.length - missing.length;
+  const progress = Math.round((filledRequired / requiredItems.length) * 100);
+  const sectionOk = (section: (typeof requiredItems)[number]['section']) =>
+    requiredItems.filter((item) => item.section === section).every((item) => item.ok);
+
+  const checklist = [
+    { label: 'Dados pessoais', ok: sectionOk('pessoal') },
+    { label: 'Documentação', ok: sectionOk('documentos') },
+    { label: 'Morada e habilitações', ok: sectionOk('morada') && sectionOk('habilitacoes') },
+    { label: 'Contrato e função', ok: sectionOk('profissional') },
+    { label: 'Remuneração', ok: sectionOk('remuneracao') },
+  ];
+
+  const submitLabel = employee ? 'Guardar alterações' : 'Criar funcionário';
+  const progressNote =
+    missing.length === 0
+      ? 'Todos os campos obrigatórios preenchidos'
+      : `Faltam ${missing.length}: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` +${missing.length - 3}` : ''}`;
+
   return (
-    <DsCard>
-      <form onSubmit={handleSubmit} noValidate>
-        <DsCardBody className="space-y-6 pt-5">
-          {ocrConfidence && (
-            <div className="flex items-start gap-2.5 rounded-ds-sm bg-ds-info-soft px-3.5 py-3 text-ds-sm text-ds-info-ink">
-              <ScanText className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-semibold">Dados extraídos do Bilhete de Identidade por OCR</p>
-                <p className="mt-0.5">
-                  Reveja os campos assinalados com OCR antes de guardar. Pode corrigir qualquer
-                  valor.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <section className="flex flex-wrap items-center gap-4">
-            <DsAvatar name={values.name || 'Novo colaborador'} src={photoSrc} size="xl" />
-            <div className="min-w-0">
-              <p className="text-ds-label font-bold text-ds-ink">Foto do colaborador</p>
-              <p className="mt-0.5 text-ds-xs text-ds-muted">
-                PNG ou JPG, máx. 5 MB. A imagem é redimensionada automaticamente.
+    <div className="emp-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="emp-form-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    void handlePhoto(file);
-                  }}
-                />
-                <DsButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => photoInputRef.current?.click()}
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                  Carregar foto
-                </DsButton>
-                <DsButton
-                  variant="ghost"
-                  size="sm"
-                  disabled={!values.photoUrl}
-                  onClick={handlePhotoRemove}
-                  className="text-ds-danger-ink hover:bg-ds-danger-soft disabled:opacity-50"
-                >
-                  Remover
-                </DsButton>
+              <h1 id="emp-form-title">{employee ? 'Editar funcionário' : 'Novo funcionário'}</h1>
+              <p className="lead">
+                {employee
+                  ? `Atualize os dados de ${employee.name}. As alterações ao salário base sincronizam os lançamentos em aberto.`
+                  : 'Preenche a ficha de admissão. O registo fica ligado à folha do período e ao portal do colaborador.'}
+              </p>
+              <div className="hero-actions">
+                <button type="submit" form="employee-form" className="btn-primary">
+                  <Check className="ic" />
+                  {submitLabel}
+                </button>
+                <button type="button" className="btn-ghost" onClick={handleCancel}>
+                  <ArrowLeft className="ic" />
+                  Cancelar
+                </button>
               </div>
             </div>
-          </section>
 
-          <section>
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Dados pessoais</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Nome completo" htmlFor="employee-name" required error={errors.name} hint="Como aparecerá no diretório interno." className="md:col-span-2" badge={ocrBadge('name')}>
-                <DsInput
-                  id="employee-name"
-                  value={values.name}
-                  onChange={(event) => update('name', event.target.value)}
-                  invalid={Boolean(errors.name)}
-                  placeholder="Ex.: Joana Cardoso"
-                  autoComplete="name"
-                />
-              </DsField>
-
-              <DsField label="Data de nascimento" htmlFor="employee-birthDate" required error={errors.birthDate} badge={ocrBadge('birthDate')}>
-                <DsInput
-                  id="employee-birthDate"
-                  type="date"
-                  value={values.birthDate}
-                  onChange={(event) => update('birthDate', event.target.value)}
-                  invalid={Boolean(errors.birthDate)}
-                />
-              </DsField>
-
-              <DsField label="Género" htmlFor="employee-gender" required error={errors.gender} badge={ocrBadge('gender')}>
-                <DsSelect
-                  id="employee-gender"
-                  value={values.gender}
-                  onChange={(event) => update('gender', event.target.value as FormValues['gender'])}
-                  invalid={Boolean(errors.gender)}
-                  placeholder="Selecionar género"
-                  options={GENDERS.map((gender) => ({ value: gender, label: gender }))}
-                />
-              </DsField>
-
-              <DsField label="Estado civil" htmlFor="employee-maritalStatus" required error={errors.maritalStatus} badge={ocrBadge('maritalStatus')}>
-                <DsSelect
-                  id="employee-maritalStatus"
-                  value={values.maritalStatus}
-                  onChange={(event) => update('maritalStatus', event.target.value as FormValues['maritalStatus'])}
-                  invalid={Boolean(errors.maritalStatus)}
-                  placeholder="Selecionar estado civil"
-                  options={MARITAL_STATUSES.map((status) => ({ value: status, label: status }))}
-                />
-              </DsField>
-
-              <DsField label="Nacionalidade" htmlFor="employee-nationality" required error={errors.nationality} hint="Comece a escrever para ver sugestões. Tab aceita a sugestão." badge={ocrBadge('nationality')}>
-                <DsAutocomplete
-                  id="employee-nationality"
-                  value={values.nationality}
-                  onChange={(next) => update('nationality', next)}
-                  suggestions={NATIONALITY_SUGGESTIONS}
-                  invalid={Boolean(errors.nationality)}
-                  placeholder="Angolana"
-                />
-              </DsField>
-
-              <DsField label="Naturalidade" htmlFor="employee-birthPlace" optional hint="Província ou município de nascimento." badge={ocrBadge('birthPlace')}>
-                <DsAutocomplete
-                  id="employee-birthPlace"
-                  value={values.birthPlace}
-                  onChange={(next) => update('birthPlace', next)}
-                  suggestions={birthPlaceOptions}
-                  placeholder="Ex.: Luanda"
-                />
-              </DsField>
-
-
-              <DsField label="E-mail" htmlFor="employee-email" optional error={errors.email} hint="Opcional se indicar telefone angolano. Usado para acesso e convites.">
-                <DsInput
-                  id="employee-email"
-                  type="email"
-                  value={values.email}
-                  onChange={(event) => update('email', event.target.value)}
-                  invalid={Boolean(errors.email)}
-                  placeholder="nome@empresa.com"
-                  autoComplete="email"
-                />
-              </DsField>
-
-              <DsField label="Telefone" htmlFor="employee-phone" optional error={errors.phone} hint="Telefone angolano. Obrigatório se não indicar e-mail.">
-                <DsInput
-                  id="employee-phone"
-                  type="tel"
-                  value={values.phone}
-                  onChange={(event) => update('phone', event.target.value)}
-                  placeholder="+244 900 000 000"
-                  autoComplete="tel"
-                  invalid={Boolean(errors.phone)}
-                />
-              </DsField>
+            <div className="queue progress" aria-label="Progresso do formulário">
+              <div className="queue-head">
+                <span className="queue-title">Progresso da ficha</span>
+                <span className="live amber">
+                  <i />
+                  Em edição
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{progress}%</b>
+                <span>campos obrigatórios preenchidos</span>
+              </div>
+              <div className="queue-bar" aria-hidden="true">
+                <i style={{ width: `${progress}%` }} />
+              </div>
+              <div className="queue-foot">
+                <span>{progressNote}</span>
+              </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Documentação e segurança social</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="NIF" htmlFor="employee-nif" required error={errors.nif} hint="Para cidadãos nacionais é o número do BI (ex.: 001234567LA012)." badge={ocrBadge('nif')}>
-                <DsInput
-                  id="employee-nif"
-                  value={values.nif}
-                  onChange={(event) =>
-                    update('nif', event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14))
-                  }
-                  placeholder="Ex.: 004123456"
-                  autoComplete="off"
-                  invalid={Boolean(errors.nif)}
-                />
-              </DsField>
-
-              <DsField label="NISS" htmlFor="employee-niss" required error={errors.niss} hint="Número de beneficiário da Segurança Social (INSS).">
-                <DsInput
-                  id="employee-niss"
-                  inputMode="numeric"
-                  value={values.niss}
-                  onChange={(event) => update('niss', event.target.value.replace(/\D/g, '').slice(0, 11))}
-                  placeholder="Ex.: 123456789"
-                  invalid={Boolean(errors.niss)}
-                />
-              </DsField>
-
-              <DsField label="Tipo de documento" htmlFor="employee-documentType" required error={errors.documentType} badge={ocrBadge('documentType')}>
-                <DsSelect
-                  id="employee-documentType"
-                  value={values.documentType}
-                  onChange={(event) => update('documentType', event.target.value as FormValues['documentType'])}
-                  invalid={Boolean(errors.documentType)}
-                  placeholder="Selecionar documento"
-                  options={DOCUMENT_TYPES.map((type) => ({ value: type, label: type }))}
-                />
-              </DsField>
-
-              <DsField label="Número do documento" htmlFor="employee-documentNumber" required error={errors.documentNumber} badge={ocrBadge('documentNumber')}>
-                <DsInput
-                  id="employee-documentNumber"
-                  value={values.documentNumber}
-                  onChange={(event) => update('documentNumber', event.target.value)}
-                  invalid={Boolean(errors.documentNumber)}
-                  placeholder="Ex.: 001234567LA012"
-                />
-              </DsField>
-
-              <DsField label="Data de emissão" htmlFor="employee-documentIssuedAt" required error={errors.documentIssuedAt} badge={ocrBadge('documentIssuedAt')}>
-                <DsInput
-                  id="employee-documentIssuedAt"
-                  type="date"
-                  value={values.documentIssuedAt}
-                  onChange={(event) => update('documentIssuedAt', event.target.value)}
-                  invalid={Boolean(errors.documentIssuedAt)}
-                />
-              </DsField>
-
-              <DsField label="Data de validade" htmlFor="employee-documentExpiresAt" required error={errors.documentExpiresAt} badge={ocrBadge('documentExpiresAt')}>
-                <DsInput
-                  id="employee-documentExpiresAt"
-                  type="date"
-                  value={values.documentExpiresAt}
-                  onChange={(event) => update('documentExpiresAt', event.target.value)}
-                  invalid={Boolean(errors.documentExpiresAt)}
-                />
-              </DsField>
-
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Morada</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-
-
-              <DsField label="Morada completa" htmlFor="employee-address" required error={errors.address} className="md:col-span-2" badge={ocrBadge('address')}>
-                <DsInput
-                  id="employee-address"
-                  value={values.address}
-                  onChange={(event) => update('address', event.target.value)}
-                  invalid={Boolean(errors.address)}
-                  placeholder="Rua, número, bairro"
-                />
-              </DsField>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Habilitações literárias</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Nível académico" htmlFor="employee-educationLevel" required error={errors.educationLevel}>
-                <DsSelect
-                  id="employee-educationLevel"
-                  value={values.educationLevel}
-                  onChange={(event) => update('educationLevel', event.target.value as FormValues['educationLevel'])}
-                  invalid={Boolean(errors.educationLevel)}
-                  placeholder="Selecionar nível"
-                  options={EDUCATION_LEVELS.map((level) => ({ value: level, label: level }))}
-                />
-              </DsField>
-
-
-
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Informação profissional</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="Departamento" htmlFor="employee-department" required error={errors.department} hint="Equipa a que o colaborador pertence.">
-                <DsSelect
-                  id="employee-department"
-                  value={values.department}
-                  onChange={(event) => update('department', event.target.value)}
-                  invalid={Boolean(errors.department)}
-                  placeholder="Selecionar departamento"
-                  options={buildSelectOptions(
-                    departments.map((department) => department.name),
-                    values.department
-                  )}
-                />
-              </DsField>
-
-              <DsField label="Cargo" htmlFor="employee-role" required error={errors.role} hint="Função exercida atualmente.">
-                <DsSelect
-                  id="employee-role"
-                  value={values.role}
-                  onChange={(event) => update('role', event.target.value)}
-                  invalid={Boolean(errors.role)}
-                  placeholder="Selecionar cargo"
-                  options={buildSelectOptions(
-                    roles.map((role) => role.name),
-                    values.role
-                  )}
-                />
-              </DsField>
-
-
-              <DsField label="Categoria profissional" htmlFor="employee-professionalCategory" required error={errors.professionalCategory} hint="Sugestões a partir das categorias já usadas na empresa.">
-                <DsAutocomplete
-                  id="employee-professionalCategory"
-                  value={values.professionalCategory}
-                  onChange={(next) => update('professionalCategory', next)}
-                  suggestions={categoryOptions}
-                  invalid={Boolean(errors.professionalCategory)}
-                  placeholder="Ex.: Técnico Superior"
-                />
-              </DsField>
-
-              <DsField label="Centro de trabalho" htmlFor="employee-workCenter" required error={errors.workCenter} hint="Sugestões a partir dos centros já registados.">
-                <DsAutocomplete
-                  id="employee-workCenter"
-                  value={values.workCenter}
-                  onChange={(next) => update('workCenter', next)}
-                  suggestions={workCenterOptions}
-                  invalid={Boolean(errors.workCenter)}
-                  placeholder="Ex.: Sede - Luanda"
-                />
-              </DsField>
-
-              <DsField label="Data de admissão" htmlFor="employee-joinDate" required error={errors.joinDate} hint="Início efetivo do contrato.">
-                <DsInput
-                  id="employee-joinDate"
-                  type="date"
-                  value={values.joinDate}
-                  onChange={(event) => update('joinDate', event.target.value)}
-                  invalid={Boolean(errors.joinDate)}
-                />
-              </DsField>
-
-              <DsField label="Tipo de contrato" hint="Define o regime aplicado na folha.">
-                <DsSegmented
-                  name="employee-contract"
-                  value={values.contract}
-                  onChange={(value) => update('contract', value as Employee['contract'])}
-                  options={CONTRACT_TYPES.map((contract) => ({ value: contract, label: contract }))}
-                  ariaLabel="Tipo de contrato"
-                />
-              </DsField>
-
-              <DsField label="Fim do contrato" htmlFor="employee-contractEndDate" error={errors.contractEndDate} hint="Deixe vazio se não houver data de fim.">
-                <DsInput
-                  id="employee-contractEndDate"
-                  type="date"
-                  value={values.contractEndDate}
-                  onChange={(event) => update('contractEndDate', event.target.value)}
-                  invalid={Boolean(errors.contractEndDate)}
-                />
-              </DsField>
-
-              <DsField label="Situação profissional" htmlFor="employee-professionalSituation" required error={errors.professionalSituation}>
-                <DsSelect
-                  id="employee-professionalSituation"
-                  value={values.professionalSituation}
-                  onChange={(event) => update('professionalSituation', event.target.value as FormValues['professionalSituation'])}
-                  invalid={Boolean(errors.professionalSituation)}
-                  placeholder="Selecionar situação"
-                  options={PROFESSIONAL_SITUATIONS.map((situation) => ({ value: situation, label: situation }))}
-                />
-              </DsField>
-
-              <DsField label="Horas de trabalho diárias" htmlFor="employee-dailyHours" required error={errors.dailyHours}>
-                <DsInput
-                  id="employee-dailyHours"
-                  type="number"
-                  min={1}
-                  max={24}
-                  value={values.dailyHours}
-                  onChange={(event) => update('dailyHours', event.target.value)}
-                  invalid={Boolean(errors.dailyHours)}
-                />
-              </DsField>
-
-              <DsField label="Horas de trabalho semanais" htmlFor="employee-weeklyHours" required error={errors.weeklyHours}>
-                <DsInput
-                  id="employee-weeklyHours"
-                  type="number"
-                  min={1}
-                  max={168}
-                  value={values.weeklyHours}
-                  onChange={(event) => update('weeklyHours', event.target.value)}
-                  invalid={Boolean(errors.weeklyHours)}
-                />
-              </DsField>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-1 text-ds-label font-bold text-ds-ink">Remuneração</h2>
-            <p className="mb-3 text-ds-xs text-ds-subtle">
-              O salário base é usado como referência na folha de pagamento deste colaborador.
-            </p>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField
-                label="Salário base"
-                htmlFor="employee-salary"
-                required
-                error={errors.salary}
-                hint="Valor bruto mensal em kwanzas (AOA)."
-              >
-                <div className="relative">
-                  <DsInput
-                    id="employee-salary"
-                    type="text"
-                    inputMode="numeric"
-                    value={values.salary}
-                    onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
-                    invalid={Boolean(errors.salary)}
-                    placeholder="Ex.: 480.000"
-                    className="pr-14"
-                  />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">
-                    AOA
-                  </span>
-                </div>
-              </DsField>
-
-              <DsField
-                label="Bónus mensal"
-                htmlFor="employee-bonus"
-                optional
-                error={errors.bonus}
-                hint="Bónus fixo mensal (AOA). Entra automaticamente na folha."
-              >
-                <div className="relative">
-                  <DsInput
-                    id="employee-bonus"
-                    type="text"
-                    inputMode="numeric"
-                    value={values.bonus}
-                    onChange={(event) => update('bonus', maskMoneyInput(event.target.value))}
-                    invalid={Boolean(errors.bonus)}
-                    placeholder="Ex.: 25.000"
-                    className="pr-14"
-                  />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
-                </div>
-              </DsField>
-
-              <div className="md:col-span-2">
-                <p className="mb-1 text-ds-label font-semibold text-ds-ink">Subsídios mensais</p>
-                <p className="mb-2 text-ds-xs text-ds-muted">Ex.: Transporte — 150.000 AOA. Todos entram automaticamente na folha.</p>
-                {values.extraAllowances.map((item, index) => (
-                  <div key={item.id} className="mb-2 flex items-start gap-2">
-                    <DsInput
-                      id={`employee-extra-${index}-label`}
-                      value={item.label}
-                      onChange={(event) => {
-                        const next = [...values.extraAllowances];
-                        next[index] = { ...item, label: event.target.value };
-                        update('extraAllowances', next);
-                      }}
-                      placeholder="Nome (ex.: Transporte)"
-                      invalid={Boolean(errors[`extra-${index}` as keyof FormValues])}
-                    />
-                    <div className="relative w-36 shrink-0">
-                      <DsInput
-                        id={`employee-extra-${index}-amount`}
-                        type="text"
-                        inputMode="numeric"
-                        value={item.amount}
-                        onChange={(event) => {
-                          const next = [...values.extraAllowances];
-                          next[index] = { ...item, amount: maskMoneyInput(event.target.value) };
-                          update('extraAllowances', next);
-                        }}
-                        invalid={Boolean(errors[`extra-${index}` as keyof FormValues])}
-                        placeholder="150.000"
-                        className="pr-14"
-                      />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-xs font-bold text-ds-subtle">AOA</span>
-                    </div>
-                    <DsButton variant="ghost" size="sm" type="button" onClick={() => update('extraAllowances', values.extraAllowances.filter((_, i) => i !== index))} aria-label="Remover subsídio">
-                      <Trash2 className="h-4 w-4" />
-                    </DsButton>
+        <form id="employee-form" onSubmit={handleSubmit} noValidate>
+          <div className="row-2 start sections-rise">
+            {/* Formulário */}
+            <div className="form-col">
+              {ocrConfidence && (
+                <div className="ocr-note">
+                  <ScanText className="ic" />
+                  <div>
+                    <strong>Dados extraídos do Bilhete de Identidade por OCR</strong>
+                    <p>
+                      Reveja os campos assinalados com OCR antes de guardar. Pode corrigir qualquer
+                      valor.
+                    </p>
                   </div>
-                ))}
-                {values.extraAllowances.length > 0 && (
-                  <p className="mb-2 text-ds-xs text-ds-muted">
-                    Subtotal dos subsídios: {formatMoney(values.extraAllowances.reduce((sum, item) => sum + parseMoney(item.amount), 0))} AOA
-                  </p>
-                )}
-                <DsButton variant="secondary" size="sm" type="button" onClick={() => update('extraAllowances', [...values.extraAllowances, { id: crypto.randomUUID(), label: '', amount: '' }])}>
-                  <Plus className="h-4 w-4" />
-                  Adicionar subsídio
-                </DsButton>
-              </div>
+                </div>
+              )}
 
-              <div className="flex items-end">
-                <div className="w-full rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-3.5 py-2.5">
-                  <p className="text-ds-micro font-bold text-ds-brand">Impacto na folha</p>
-                  <p className="mt-0.5 text-ds-label font-semibold text-ds-brand-ink tabular-nums">
-                    {formatMoney(salary)} AOA <span className="font-normal text-ds-brand">/ mês</span>
+              {/* Dados pessoais */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-brand">
+                    <UserRound className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Dados pessoais</h2>
+                    <p className="sec-sub">Identificação e contactos do colaborador</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="photo-row">
+                    <EmpAvatar
+                      name={values.name || 'Novo colaborador'}
+                      src={photoSrc}
+                      className="av-xl"
+                    />
+                    <div className="min-w-0">
+                      <p className="photo-title">Foto do colaborador</p>
+                      <p className="photo-sub">
+                        PNG ou JPG, máx. 5 MB. A imagem é redimensionada automaticamente.
+                      </p>
+                      <div className="photo-acts">
+                        <input
+                          ref={photoInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = '';
+                            void handlePhoto(file);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          onClick={() => photoInputRef.current?.click()}
+                        >
+                          <Camera className="ic" />
+                          Carregar foto
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-line sm"
+                          disabled={!values.photoUrl}
+                          onClick={handlePhotoRemove}
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="fgrid">
+                    <DsField
+                      label="Nome completo"
+                      htmlFor="employee-name"
+                      required
+                      error={errors.name}
+                      hint="Como aparecerá no diretório interno."
+                      className="span-2"
+                      badge={ocrBadge('name')}
+                    >
+                      <DsInput
+                        id="employee-name"
+                        value={values.name}
+                        onChange={(event) => update('name', event.target.value)}
+                        invalid={Boolean(errors.name)}
+                        placeholder="Ex.: Joana Cardoso"
+                        autoComplete="name"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Data de nascimento"
+                      htmlFor="employee-birthDate"
+                      required
+                      error={errors.birthDate}
+                      badge={ocrBadge('birthDate')}
+                    >
+                      <DsInput
+                        id="employee-birthDate"
+                        type="date"
+                        value={values.birthDate}
+                        onChange={(event) => update('birthDate', event.target.value)}
+                        invalid={Boolean(errors.birthDate)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Género"
+                      htmlFor="employee-gender"
+                      required
+                      error={errors.gender}
+                      badge={ocrBadge('gender')}
+                    >
+                      <DsSelect
+                        id="employee-gender"
+                        value={values.gender}
+                        onChange={(event) =>
+                          update('gender', event.target.value as FormValues['gender'])
+                        }
+                        invalid={Boolean(errors.gender)}
+                        placeholder="Selecionar género"
+                        options={GENDERS.map((gender) => ({ value: gender, label: gender }))}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Estado civil"
+                      htmlFor="employee-maritalStatus"
+                      required
+                      error={errors.maritalStatus}
+                      badge={ocrBadge('maritalStatus')}
+                    >
+                      <DsSelect
+                        id="employee-maritalStatus"
+                        value={values.maritalStatus}
+                        onChange={(event) =>
+                          update('maritalStatus', event.target.value as FormValues['maritalStatus'])
+                        }
+                        invalid={Boolean(errors.maritalStatus)}
+                        placeholder="Selecionar estado civil"
+                        options={MARITAL_STATUSES.map((status) => ({ value: status, label: status }))}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Nacionalidade"
+                      htmlFor="employee-nationality"
+                      required
+                      error={errors.nationality}
+                      hint="Comece a escrever para ver sugestões. Tab aceita a sugestão."
+                      badge={ocrBadge('nationality')}
+                    >
+                      <DsAutocomplete
+                        id="employee-nationality"
+                        value={values.nationality}
+                        onChange={(next) => update('nationality', next)}
+                        suggestions={NATIONALITY_SUGGESTIONS}
+                        invalid={Boolean(errors.nationality)}
+                        placeholder="Angolana"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Naturalidade"
+                      htmlFor="employee-birthPlace"
+                      optional
+                      hint="Província ou município de nascimento."
+                      badge={ocrBadge('birthPlace')}
+                    >
+                      <DsAutocomplete
+                        id="employee-birthPlace"
+                        value={values.birthPlace}
+                        onChange={(next) => update('birthPlace', next)}
+                        suggestions={birthPlaceOptions}
+                        placeholder="Ex.: Luanda"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="E-mail"
+                      htmlFor="employee-email"
+                      optional
+                      error={errors.email}
+                      hint="Opcional se indicar telefone angolano. Usado para acesso e convites."
+                    >
+                      <DsInput
+                        id="employee-email"
+                        type="email"
+                        value={values.email}
+                        onChange={(event) => update('email', event.target.value)}
+                        invalid={Boolean(errors.email)}
+                        placeholder="nome@empresa.com"
+                        autoComplete="email"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Telefone"
+                      htmlFor="employee-phone"
+                      optional
+                      error={errors.phone}
+                      hint="Telefone angolano. Obrigatório se não indicar e-mail."
+                    >
+                      <DsInput
+                        id="employee-phone"
+                        type="tel"
+                        value={values.phone}
+                        onChange={(event) => update('phone', event.target.value)}
+                        placeholder="+244 900 000 000"
+                        autoComplete="tel"
+                        invalid={Boolean(errors.phone)}
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Documentação */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-info">
+                    <FileText className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Documentação e segurança social</h2>
+                    <p className="sec-sub">NIF, NISS e documento de identificação</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="NIF"
+                      htmlFor="employee-nif"
+                      required
+                      error={errors.nif}
+                      hint="Para cidadãos nacionais é o número do BI (ex.: 001234567LA012)."
+                      badge={ocrBadge('nif')}
+                    >
+                      <DsInput
+                        id="employee-nif"
+                        value={values.nif}
+                        onChange={(event) =>
+                          update(
+                            'nif',
+                            event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14)
+                          )
+                        }
+                        placeholder="Ex.: 004123456"
+                        autoComplete="off"
+                        invalid={Boolean(errors.nif)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="NISS"
+                      htmlFor="employee-niss"
+                      required
+                      error={errors.niss}
+                      hint="Número de beneficiário da Segurança Social (INSS)."
+                    >
+                      <DsInput
+                        id="employee-niss"
+                        inputMode="numeric"
+                        value={values.niss}
+                        onChange={(event) =>
+                          update('niss', event.target.value.replace(/\D/g, '').slice(0, 11))
+                        }
+                        placeholder="Ex.: 123456789"
+                        invalid={Boolean(errors.niss)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Tipo de documento"
+                      htmlFor="employee-documentType"
+                      required
+                      error={errors.documentType}
+                      badge={ocrBadge('documentType')}
+                    >
+                      <DsSelect
+                        id="employee-documentType"
+                        value={values.documentType}
+                        onChange={(event) =>
+                          update('documentType', event.target.value as FormValues['documentType'])
+                        }
+                        invalid={Boolean(errors.documentType)}
+                        placeholder="Selecionar documento"
+                        options={DOCUMENT_TYPES.map((type) => ({ value: type, label: type }))}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Número do documento"
+                      htmlFor="employee-documentNumber"
+                      required
+                      error={errors.documentNumber}
+                      badge={ocrBadge('documentNumber')}
+                    >
+                      <DsInput
+                        id="employee-documentNumber"
+                        value={values.documentNumber}
+                        onChange={(event) => update('documentNumber', event.target.value)}
+                        invalid={Boolean(errors.documentNumber)}
+                        placeholder="Ex.: 001234567LA012"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Data de emissão"
+                      htmlFor="employee-documentIssuedAt"
+                      required
+                      error={errors.documentIssuedAt}
+                      badge={ocrBadge('documentIssuedAt')}
+                    >
+                      <DsInput
+                        id="employee-documentIssuedAt"
+                        type="date"
+                        value={values.documentIssuedAt}
+                        onChange={(event) => update('documentIssuedAt', event.target.value)}
+                        invalid={Boolean(errors.documentIssuedAt)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Data de validade"
+                      htmlFor="employee-documentExpiresAt"
+                      required
+                      error={errors.documentExpiresAt}
+                      badge={ocrBadge('documentExpiresAt')}
+                    >
+                      <DsInput
+                        id="employee-documentExpiresAt"
+                        type="date"
+                        value={values.documentExpiresAt}
+                        onChange={(event) => update('documentExpiresAt', event.target.value)}
+                        invalid={Boolean(errors.documentExpiresAt)}
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Morada */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-amber">
+                    <MapPin className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Morada</h2>
+                    <p className="sec-sub">Residência declarada pelo colaborador</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Morada completa"
+                      htmlFor="employee-address"
+                      required
+                      error={errors.address}
+                      className="span-2"
+                      badge={ocrBadge('address')}
+                    >
+                      <DsInput
+                        id="employee-address"
+                        value={values.address}
+                        onChange={(event) => update('address', event.target.value)}
+                        invalid={Boolean(errors.address)}
+                        placeholder="Rua, número, bairro"
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Habilitações */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-mint">
+                    <GraduationCap className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Habilitações literárias</h2>
+                    <p className="sec-sub">Formação académica registada</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Nível académico"
+                      htmlFor="employee-educationLevel"
+                      required
+                      error={errors.educationLevel}
+                    >
+                      <DsSelect
+                        id="employee-educationLevel"
+                        value={values.educationLevel}
+                        onChange={(event) =>
+                          update(
+                            'educationLevel',
+                            event.target.value as FormValues['educationLevel']
+                          )
+                        }
+                        invalid={Boolean(errors.educationLevel)}
+                        placeholder="Selecionar nível"
+                        options={EDUCATION_LEVELS.map((level) => ({ value: level, label: level }))}
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Informação profissional */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-info">
+                    <Briefcase className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Informação profissional</h2>
+                    <p className="sec-sub">Departamento, cargo e condições de trabalho</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Departamento"
+                      htmlFor="employee-department"
+                      required
+                      error={errors.department}
+                      hint="Equipa a que o colaborador pertence."
+                    >
+                      <DsSelect
+                        id="employee-department"
+                        value={values.department}
+                        onChange={(event) => update('department', event.target.value)}
+                        invalid={Boolean(errors.department)}
+                        placeholder="Selecionar departamento"
+                        options={buildSelectOptions(
+                          departments.map((department) => department.name),
+                          values.department
+                        )}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Cargo"
+                      htmlFor="employee-role"
+                      required
+                      error={errors.role}
+                      hint="Função exercida atualmente."
+                    >
+                      <DsSelect
+                        id="employee-role"
+                        value={values.role}
+                        onChange={(event) => update('role', event.target.value)}
+                        invalid={Boolean(errors.role)}
+                        placeholder="Selecionar cargo"
+                        options={buildSelectOptions(
+                          roles.map((role) => role.name),
+                          values.role
+                        )}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Categoria profissional"
+                      htmlFor="employee-professionalCategory"
+                      required
+                      error={errors.professionalCategory}
+                      hint="Sugestões a partir das categorias já usadas na empresa."
+                    >
+                      <DsAutocomplete
+                        id="employee-professionalCategory"
+                        value={values.professionalCategory}
+                        onChange={(next) => update('professionalCategory', next)}
+                        suggestions={categoryOptions}
+                        invalid={Boolean(errors.professionalCategory)}
+                        placeholder="Ex.: Técnico Superior"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Centro de trabalho"
+                      htmlFor="employee-workCenter"
+                      required
+                      error={errors.workCenter}
+                      hint="Sugestões a partir dos centros já registados."
+                    >
+                      <DsAutocomplete
+                        id="employee-workCenter"
+                        value={values.workCenter}
+                        onChange={(next) => update('workCenter', next)}
+                        suggestions={workCenterOptions}
+                        invalid={Boolean(errors.workCenter)}
+                        placeholder="Ex.: Sede - Luanda"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Data de admissão"
+                      htmlFor="employee-joinDate"
+                      required
+                      error={errors.joinDate}
+                      hint="Início efetivo do contrato."
+                    >
+                      <DsInput
+                        id="employee-joinDate"
+                        type="date"
+                        value={values.joinDate}
+                        onChange={(event) => update('joinDate', event.target.value)}
+                        invalid={Boolean(errors.joinDate)}
+                      />
+                    </DsField>
+
+                    <DsField label="Tipo de contrato" hint="Define o regime aplicado na folha.">
+                      <div className="seg" role="radiogroup" aria-label="Tipo de contrato">
+                        {CONTRACT_TYPES.map((contract) => (
+                          <label key={contract} className={values.contract === contract ? 'on' : ''}>
+                            <input
+                              type="radio"
+                              name="employee-contract"
+                              value={contract}
+                              checked={values.contract === contract}
+                              onChange={() => update('contract', contract)}
+                            />
+                            {contract}
+                          </label>
+                        ))}
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Fim do contrato"
+                      htmlFor="employee-contractEndDate"
+                      error={errors.contractEndDate}
+                      hint="Deixe vazio se não houver data de fim."
+                    >
+                      <DsInput
+                        id="employee-contractEndDate"
+                        type="date"
+                        value={values.contractEndDate}
+                        onChange={(event) => update('contractEndDate', event.target.value)}
+                        invalid={Boolean(errors.contractEndDate)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Situação profissional"
+                      htmlFor="employee-professionalSituation"
+                      required
+                      error={errors.professionalSituation}
+                    >
+                      <DsSelect
+                        id="employee-professionalSituation"
+                        value={values.professionalSituation}
+                        onChange={(event) =>
+                          update(
+                            'professionalSituation',
+                            event.target.value as FormValues['professionalSituation']
+                          )
+                        }
+                        invalid={Boolean(errors.professionalSituation)}
+                        placeholder="Selecionar situação"
+                        options={PROFESSIONAL_SITUATIONS.map((situation) => ({
+                          value: situation,
+                          label: situation,
+                        }))}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Horas de trabalho diárias"
+                      htmlFor="employee-dailyHours"
+                      required
+                      error={errors.dailyHours}
+                    >
+                      <DsInput
+                        id="employee-dailyHours"
+                        type="number"
+                        min={1}
+                        max={24}
+                        value={values.dailyHours}
+                        onChange={(event) => update('dailyHours', event.target.value)}
+                        invalid={Boolean(errors.dailyHours)}
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Horas de trabalho semanais"
+                      htmlFor="employee-weeklyHours"
+                      required
+                      error={errors.weeklyHours}
+                    >
+                      <DsInput
+                        id="employee-weeklyHours"
+                        type="number"
+                        min={1}
+                        max={168}
+                        value={values.weeklyHours}
+                        onChange={(event) => update('weeklyHours', event.target.value)}
+                        invalid={Boolean(errors.weeklyHours)}
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Remuneração */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-mint">
+                    <Wallet className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Remuneração</h2>
+                    <p className="sec-sub">
+                      O salário base é usado como referência na folha de pagamento deste colaborador.
+                    </p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Salário base"
+                      htmlFor="employee-salary"
+                      required
+                      error={errors.salary}
+                      hint="Valor bruto mensal em kwanzas (AOA)."
+                    >
+                      <div className="money">
+                        <DsInput
+                          id="employee-salary"
+                          type="text"
+                          inputMode="numeric"
+                          value={values.salary}
+                          onChange={(event) => update('salary', maskMoneyInput(event.target.value))}
+                          invalid={Boolean(errors.salary)}
+                          placeholder="Ex.: 480.000"
+                        />
+                        <span className="cur">AOA</span>
+                      </div>
+                    </DsField>
+
+                    <DsField
+                      label="Bónus mensal"
+                      htmlFor="employee-bonus"
+                      optional
+                      error={errors.bonus}
+                      hint="Bónus fixo mensal (AOA). Entra automaticamente na folha."
+                    >
+                      <div className="money">
+                        <DsInput
+                          id="employee-bonus"
+                          type="text"
+                          inputMode="numeric"
+                          value={values.bonus}
+                          onChange={(event) => update('bonus', maskMoneyInput(event.target.value))}
+                          invalid={Boolean(errors.bonus)}
+                          placeholder="Ex.: 25.000"
+                        />
+                        <span className="cur">AOA</span>
+                      </div>
+                    </DsField>
+
+                    <div className="span-2">
+                      <p className="photo-title">Subsídios mensais</p>
+                      <p className="photo-sub" style={{ marginBottom: 10 }}>
+                        Ex.: Transporte — 150.000 AOA. Todos entram automaticamente na folha.
+                      </p>
+                      {values.extraAllowances.map((item, index) => (
+                        <div key={item.id}>
+                          <div className="sub-row">
+                            <input
+                              id={`employee-extra-${index}-label`}
+                              value={item.label}
+                              onChange={(event) => {
+                                const next = [...values.extraAllowances];
+                                next[index] = { ...item, label: event.target.value };
+                                update('extraAllowances', next);
+                              }}
+                              placeholder="Nome (ex.: Transporte)"
+                              aria-label="Nome do subsídio"
+                              aria-invalid={
+                                Boolean(errors[`extra-${index}` as keyof FormValues]) || undefined
+                              }
+                            />
+                            <div className="money">
+                              <input
+                                id={`employee-extra-${index}-amount`}
+                                type="text"
+                                inputMode="numeric"
+                                value={item.amount}
+                                onChange={(event) => {
+                                  const next = [...values.extraAllowances];
+                                  next[index] = {
+                                    ...item,
+                                    amount: maskMoneyInput(event.target.value),
+                                  };
+                                  update('extraAllowances', next);
+                                }}
+                                placeholder="150.000"
+                                aria-label="Valor do subsídio"
+                                aria-invalid={
+                                  Boolean(errors[`extra-${index}` as keyof FormValues]) ||
+                                  undefined
+                                }
+                              />
+                              <span className="cur">AOA</span>
+                            </div>
+                            <button
+                              type="button"
+                              className="ico-act danger"
+                              onClick={() =>
+                                update(
+                                  'extraAllowances',
+                                  values.extraAllowances.filter((_, i) => i !== index)
+                                )
+                              }
+                              aria-label="Remover subsídio"
+                            >
+                              <Trash2 className="ic" />
+                            </button>
+                          </div>
+                          {errors[`extra-${index}` as keyof FormValues] && (
+                            <p
+                              role="alert"
+                              style={{ margin: '-4px 0 8px', fontSize: 11, color: 'var(--rose-ink)' }}
+                            >
+                              {errors[`extra-${index}` as keyof FormValues]}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                      {values.extraAllowances.length > 0 && (
+                        <p className="subtotal">
+                          Subtotal de subsídios: <b>{formatMoney(allowancesTotal)} AOA</b>
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-line sm"
+                        onClick={() =>
+                          update('extraAllowances', [
+                            ...values.extraAllowances,
+                            { id: crypto.randomUUID(), label: '', amount: '' },
+                          ])
+                        }
+                      >
+                        <Plus className="ic" />
+                        Adicionar subsídio
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="impact">
+                    <p className="i-lbl">Impacto mensal na folha</p>
+                    <p className="i-val num">
+                      {formatMoney(salary)} <span>AOA / mês</span>
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Contacto de emergência */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-amber">
+                    <Phone className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Contacto de emergência</h2>
+                    <p className="sec-sub">Pessoa a contactar em caso de necessidade</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="Parentesco"
+                      htmlFor="employee-emergencyContactRelation"
+                      optional
+                      hint="Comece a escrever para ver sugestões."
+                    >
+                      <DsAutocomplete
+                        id="employee-emergencyContactRelation"
+                        value={values.emergencyContactRelation}
+                        onChange={(next) => update('emergencyContactRelation', next)}
+                        suggestions={RELATION_SUGGESTIONS}
+                        placeholder="Ex.: Cônjuge, mãe, irmão"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Telefone de emergência"
+                      htmlFor="employee-emergencyContactPhone"
+                      optional
+                      error={errors.emergencyContactPhone}
+                    >
+                      <DsInput
+                        id="employee-emergencyContactPhone"
+                        type="tel"
+                        value={values.emergencyContactPhone}
+                        onChange={(event) => update('emergencyContactPhone', event.target.value)}
+                        invalid={Boolean(errors.emergencyContactPhone)}
+                        placeholder="+244 900 000 000"
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Dados bancários */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-info">
+                    <Banknote className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Dados bancários e agregado familiar</h2>
+                    <p className="sec-sub">Conta usada para pagamento de salários</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="fgrid">
+                    <DsField
+                      label="IBAN"
+                      htmlFor="employee-iban"
+                      optional
+                      error={errors.iban}
+                      hint="Conta usada para pagamento de salários."
+                    >
+                      <DsInput
+                        id="employee-iban"
+                        value={values.iban}
+                        onChange={(event) => update('iban', event.target.value.toUpperCase())}
+                        invalid={Boolean(errors.iban)}
+                        placeholder="AO06000600000123456789101"
+                      />
+                    </DsField>
+
+                    <DsField
+                      label="Observações"
+                      htmlFor="employee-notes"
+                      optional
+                      hint="Visível apenas para administradores de RH."
+                      className="span-2"
+                    >
+                      <DsTextarea
+                        id="employee-notes"
+                        value={values.notes}
+                        onChange={(event) => update('notes', event.target.value)}
+                        rows={3}
+                        placeholder="Notas internas sobre o colaborador, competências relevantes, etc."
+                      />
+                    </DsField>
+                  </div>
+                </div>
+              </section>
+
+              {/* Estado */}
+              <section className="card">
+                <div className="sec-head">
+                  <span className="sec-ico tint-brand">
+                    <Check className="ic" />
+                  </span>
+                  <div>
+                    <h2 className="sec-title">Estado</h2>
+                    <p className="sec-sub">Visibilidade do colaborador nas listas operacionais</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <label className="switch-row">
+                    <input
+                      type="checkbox"
+                      checked={values.active}
+                      onChange={(event) => update('active', event.target.checked)}
+                      aria-label="Funcionário ativo"
+                    />
+                    <span className={`switch ${values.active ? 'on' : ''}`} aria-hidden="true">
+                      <i />
+                    </span>
+                    <span className="switch-txt">
+                      <strong>{values.active ? 'Funcionário ativo' : 'Funcionário inativo'}</strong>
+                      <p>
+                        Colaboradores inativos mantêm o histórico, mas não aparecem nas listas
+                        operacionais.
+                      </p>
+                    </span>
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            {/* Coluna lateral */}
+            <aside className="side-col">
+              <section className="card" aria-label="Resumo do funcionário">
+                <div className="card-body">
+                  <div className="side-id">
+                    <EmpAvatar
+                      name={values.name || 'Novo colaborador'}
+                      src={photoSrc}
+                      className="av-xl"
+                    />
+                    <div className="min-w-0">
+                      <p className="side-name">{values.name.trim() || 'Novo colaborador'}</p>
+                      <p className="side-meta">
+                        {values.role.trim() || 'Sem cargo definido'} ·{' '}
+                        {values.department || 'Sem departamento'}
+                      </p>
+                      <div className="side-chips">
+                        <span className={`chip ${values.active ? 'mint' : 'neutral'}`}>
+                          {values.active ? 'Ativo' : 'Inativo'}
+                        </span>
+                        <span className="chip brand">{values.contract}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="money-rows">
+                    <div className="mrow">
+                      <span>Salário base</span>
+                      <b className="num">{formatMoney(salaryNumber)} AOA</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Bónus</span>
+                      <b className="num">{formatMoney(bonusNumber)} AOA</b>
+                    </div>
+                    <div className="mrow">
+                      <span>Subsídios</span>
+                      <b className="num">{formatMoney(allowancesTotal)} AOA</b>
+                    </div>
+                    <div className="mrow total">
+                      <span>Total mensal</span>
+                      <b className="num">
+                        {formatMoney(salary)} <small>AOA</small>
+                      </b>
+                    </div>
+                  </div>
+
+                  <div className="checklist">
+                    {checklist.map((item) => (
+                      <div key={item.label} className={`chk${item.ok ? '' : ' todo'}`}>
+                        <span className="ok">
+                          {item.ok ? (
+                            <Check className="ic" />
+                          ) : (
+                            <AlertCircle className="ic" />
+                          )}
+                        </span>
+                        {item.label}
+                      </div>
+                    ))}
+                    {missing.length > 0 && (
+                      <div className="chk todo">
+                        <span className="ok">
+                          <AlertCircle className="ic" />
+                        </span>
+                        {plural(missing.length, 'campo obrigatório em falta', 'campos obrigatórios em falta')}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="side-acts">
+                    <button type="submit" className="btn-solid">
+                      <Check className="ic" />
+                      {submitLabel}
+                    </button>
+                    <button type="button" className="btn-line full" onClick={handleCancel}>
+                      Cancelar
+                    </button>
+                  </div>
+                  <p className="side-note">
+                    Campos com <span className="req">*</span> são obrigatórios.
+                  </p>
+                </div>
+              </section>
+
+              <div className="decision-note">
+                <span className="dn-ico" aria-hidden="true">
+                  <ShieldCheck className="ic" />
+                </span>
+                <div>
+                  <strong>Ligado à folha e ao portal</strong>
+                  <p>
+                    O salário e os subsídios entram na folha do período de admissão. O convite dá
+                    acesso ao portal do colaborador.
                   </p>
                 </div>
               </div>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Contacto de emergência</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-
-              <DsField label="Parentesco" htmlFor="employee-emergencyContactRelation" optional hint="Comece a escrever para ver sugestões.">
-                <DsAutocomplete
-                  id="employee-emergencyContactRelation"
-                  value={values.emergencyContactRelation}
-                  onChange={(next) => update('emergencyContactRelation', next)}
-                  suggestions={RELATION_SUGGESTIONS}
-                  placeholder="Ex.: Cônjuge, mãe, irmão"
-                />
-              </DsField>
-
-              <DsField label="Telefone de emergência" htmlFor="employee-emergencyContactPhone" optional error={errors.emergencyContactPhone}>
-                <DsInput
-                  id="employee-emergencyContactPhone"
-                  type="tel"
-                  value={values.emergencyContactPhone}
-                  onChange={(event) => update('emergencyContactPhone', event.target.value)}
-                  invalid={Boolean(errors.emergencyContactPhone)}
-                  placeholder="+244 900 000 000"
-                />
-              </DsField>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Dados bancários e agregado familiar</h2>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-              <DsField label="IBAN" htmlFor="employee-iban" optional error={errors.iban} hint="Conta usada para pagamento de salários.">
-                <DsInput
-                  id="employee-iban"
-                  value={values.iban}
-                  onChange={(event) => update('iban', event.target.value.toUpperCase())}
-                  invalid={Boolean(errors.iban)}
-                  placeholder="AO06000600000123456789101"
-                />
-              </DsField>
-
-
-              <DsField label="Observações" htmlFor="employee-notes" optional hint="Visível apenas para administradores de RH." className="md:col-span-2">
-                <DsTextarea
-                  id="employee-notes"
-                  value={values.notes}
-                  onChange={(event) => update('notes', event.target.value)}
-                  rows={3}
-                  placeholder="Notas internas sobre o colaborador, competências relevantes, etc."
-                />
-              </DsField>
-            </div>
-          </section>
-
-          <section className="mt-6 border-t border-ds-line-soft pt-5">
-            <h2 className="mb-3 text-ds-label font-bold text-ds-ink">Estado</h2>
-            <DsSwitch
-              checked={values.active}
-              onChange={(checked) => update('active', checked)}
-              label={values.active ? 'Funcionário ativo' : 'Funcionário inativo'}
-              ariaLabel="Funcionário ativo"
-            />
-            <p className="mt-1.5 text-ds-xs text-ds-subtle">
-              Colaboradores inativos mantêm o histórico, mas não aparecem nas listas operacionais.
-            </p>
-          </section>
-        </DsCardBody>
-
-        <DsCardFooter className="flex flex-wrap items-center justify-end gap-2.5 bg-ds-surface-muted">
-          <span className="mr-auto text-ds-xs text-ds-subtle">
-            Os campos com <span className="text-ds-brand">*</span> são obrigatórios.
-          </span>
-          <DsButton variant="secondary" size="md" type="button" onClick={handleCancel}>
-            Cancelar
-          </DsButton>
-          <DsButton variant="primary" size="md" type="submit">
-            <Check className="h-4 w-4" />
-            {employee ? 'Guardar alterações' : 'Criar funcionário'}
-          </DsButton>
-        </DsCardFooter>
-      </form>
-    </DsCard>
+            </aside>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -1649,9 +2265,10 @@ type EmployeesView = 'list' | 'choice' | 'ocr' | 'form' | 'profile';
 
 interface EmployeesProps {
   initialView?: 'list' | 'choice' | 'form';
+  onNavigate?: (tab: string) => void;
 }
 
-export default function Employees({ initialView = 'list' }: EmployeesProps) {
+export default function Employees({ initialView = 'list', onNavigate }: EmployeesProps) {
   const { employees, payroll, departments, addEmployee, updateEmployee, deleteEmployee } = useHr();
   const [view, setView] = useState<EmployeesView>(initialView);
   const [origin, setOrigin] = useState<'list' | 'profile'>('list');
@@ -1691,6 +2308,56 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
   }, [employees, search, departmentFilter, statusFilter]);
 
   const selection = useTableSelection(visibleEmployees, (employee) => employee.id);
+
+  const departmentOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...departments.map((department) => department.name),
+          ...employees.map((employee) => employee.department),
+        ])
+      ).filter(Boolean),
+    [departments, employees]
+  );
+
+  const stats = useMemo(() => {
+    const total = employees.length;
+    const active = employees.filter((employee) => employee.status === 'Ativo').length;
+    const payrollTotal = employees.reduce((sum, employee) => sum + employee.salary, 0);
+    const avg = total > 0 ? Math.round(payrollTotal / total) : 0;
+    const map = new Map<string, { name: string; count: number; total: number }>();
+    employees.forEach((employee) => {
+      const key = employee.department || 'Sem departamento';
+      const current = map.get(key) ?? { name: key, count: 0, total: 0 };
+      current.count += 1;
+      current.total += employee.salary;
+      map.set(key, current);
+    });
+    const byDept = Array.from(map.values()).sort(
+      (a, b) => b.total - a.total || a.name.localeCompare(b.name)
+    );
+    const byHeadcount = [...byDept].sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+    );
+    return { total, active, inactive: total - active, payrollTotal, avg, byDept, byHeadcount };
+  }, [employees]);
+
+  const now = new Date();
+  const rawTodayLabel = `${WEEKDAYS_LONG[now.getDay()]}, ${now.getDate()} de ${MONTHS_LONG[now.getMonth()]}`;
+  const todayLabel = rawTodayLabel.charAt(0).toUpperCase() + rawTodayLabel.slice(1);
+  const largestDept = stats.byHeadcount[0];
+  const lead =
+    stats.total === 0
+      ? 'Ainda não há colaboradores no quadro. Cria o primeiro funcionário para começar.'
+      : `${plural(stats.total, 'colaborador', 'colaboradores')} no quadro: ${stats.active} ${
+          stats.active === 1 ? 'ativo' : 'ativos'
+        } e ${stats.inactive} ${stats.inactive === 1 ? 'inativo' : 'inativos'}.${
+          largestDept
+            ? ` ${largestDept.name} é o maior departamento, com ${plural(largestDept.count, 'pessoa', 'pessoas')}.`
+            : ''
+        }`;
+  const deptColor = (name: string, index: number) =>
+    DEPT_COLORS[name] ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length];
 
   const openBulkDepartment = () => {
     setBulkDepartment(departments[0]?.name ?? '');
@@ -2026,23 +2693,13 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
 
   if (view === 'form') {
     return (
-      <div className="space-y-5">
-        <DsPageHeader
-          title={editing ? 'Editar funcionário' : 'Novo funcionário'}
-          description={
-            editing
-              ? `Atualize os dados de ${editing.name}.`
-              : 'Preencha os dados para adicionar um colaborador ao quadro.'
-          }
-        />
-        <EmployeeForm
-          employee={editing}
-          initialValues={ocrPrefill?.values}
-          ocrConfidence={ocrPrefill?.confidence}
-          onSubmit={saveEmployee}
-          onCancel={closeForm}
-        />
-      </div>
+      <EmployeeForm
+        employee={editing}
+        initialValues={ocrPrefill?.values}
+        ocrConfidence={ocrPrefill?.confidence}
+        onSubmit={saveEmployee}
+        onCancel={closeForm}
+      />
     );
   }
 
@@ -2068,287 +2725,557 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
   }
 
   return (
-    <div className="space-y-5">
-      <DsPageHeader
-        title="Funcionários"
-        description="Consulte, edite e gerencie o quadro de colaboradores da empresa."
-        actions={
-          <>
-            <DsButton variant="secondary" size="md" onClick={() => setImportOpen(true)}>
-              <FileUp className="h-4 w-4" />
-              Importar
-            </DsButton>
-            <DsButton variant="secondary" size="md" onClick={exportVisible}>
-              <Download className="h-4 w-4" />
-              Mapa de caracterização
-            </DsButton>
-            <DsButton variant="primary" size="md" onClick={openCreate}>
-              <Plus className="h-4 w-4" />
-              Novo funcionário
-            </DsButton>
-          </>
-        }
-      />
-
-      <DsCard>
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-ds-line-soft px-5 py-3.5">
-          <div className="relative min-w-[220px] max-w-[340px] flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ds-subtle" />
-            <DsInput
-              id="employees-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nome, e-mail ou cargo… ( / )"
-              aria-label="Buscar funcionários"
-              className="h-[34px] pl-9 text-ds-sm"
-            />
-          </div>
-
-          <DsSelect
-            value={departmentFilter}
-            onChange={(event) => setDepartmentFilter(event.target.value)}
-            aria-label="Filtrar por departamento"
-            placeholder="Todos os departamentos"
-            options={departments.map((department) => ({ value: department.name, label: department.name }))}
-            className="h-[34px] w-auto min-w-[190px] text-ds-sm"
-          />
-
-          <DsSelect
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Filtrar por estado"
-            placeholder="Todos os estados"
-            options={[
-              { value: 'Ativo', label: 'Ativo' },
-              { value: 'Inativo', label: 'Inativo' },
-            ]}
-            className="h-[34px] w-auto min-w-[160px] text-ds-sm"
-          />
-
-          <span className="ml-auto whitespace-nowrap text-ds-sm text-ds-muted">
-            {employees.length} {employees.length === 1 ? 'funcionário' : 'funcionários'}
-          </span>
-        </div>
-
-        {visibleEmployees.length > 0 ? (
-          <>
-            <DsBulkBar count={selection.count} onClear={selection.clear}>
-              <DsButton variant="secondary" size="sm" onClick={() => setBulkDialog('ativar')}>
-                <Check className="h-3.5 w-3.5" />
-                Ativar
-              </DsButton>
-              <DsButton variant="secondary" size="sm" onClick={() => setBulkDialog('desativar')}>
-                Desativar
-              </DsButton>
-              <DsButton variant="secondary" size="sm" onClick={openBulkDepartment}>
-                <Building2 className="h-3.5 w-3.5" />
-                Mudar departamento
-              </DsButton>
-              <DsButton variant="danger" size="sm" onClick={() => setBulkDialog('eliminar')}>
-                <Trash2 className="h-3.5 w-3.5" />
-                Eliminar
-              </DsButton>
-            </DsBulkBar>
-
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left" aria-label="Lista de funcionários">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
-                  <tr>
-                    <th scope="col" className="w-10 px-3 py-2.5">
-                      <DsCheckbox
-                        checked={selection.allSelected}
-                        indeterminate={selection.someSelected}
-                        onChange={selection.toggleAll}
-                        ariaLabel="Selecionar todos os funcionários"
-                      />
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Nome</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Departamento</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Cargo</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Salário base</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Estado</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 font-bold">Admissão</th>
-                    <th scope="col" className="whitespace-nowrap px-5 py-2.5 text-right font-bold">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleEmployees.map((employee) => (
-                    <tr
-                      key={employee.id}
-                      onClick={() => openProfile(employee)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          openProfile(employee);
-                        }
-                      }}
-                      tabIndex={0}
-                      aria-label={`Abrir ficha de ${employee.name}`}
-                      className="cursor-pointer border-b border-ds-line-soft transition-colors last:border-b-0 hover:bg-ds-brand-soft focus-visible:bg-ds-brand-soft focus-visible:outline-none"
-                    >
-                      <td className="w-10 px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
-                        <DsCheckbox
-                          checked={selection.selectedIds.has(employee.id)}
-                          onChange={() => selection.toggle(employee.id)}
-                          ariaLabel={`Selecionar ${employee.name}`}
-                        />
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <div className="flex min-w-[200px] items-center gap-2.5">
-                          <DsAvatar name={employee.name} src={mediaSrc(employee.photoUrl)} size="md" />
-                          <div className="min-w-0">
-                            <p className="truncate text-ds-label font-semibold text-ds-ink">{employee.name}</p>
-                            <p className="truncate text-ds-xs text-ds-muted">{employee.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-2.5 text-ds-label">{employee.department}</td>
-                      <td className="px-5 py-2.5 text-ds-label">{employee.role}</td>
-                      <td className="whitespace-nowrap px-5 py-2.5 text-right text-ds-label text-ds-body tabular-nums">
-                        {formatMoney(employee.salary)}
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <DsBadge tone={employee.status === 'Ativo' ? 'success' : 'warning'} dot>
-                          {employee.status}
-                        </DsBadge>
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-2.5 text-ds-sm text-ds-muted tabular-nums">
-                        {formatDateShort(employee.joinDate)}
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <div
-                          className="flex items-center justify-end gap-1"
-                          onClick={(event) => event.stopPropagation()}
-                          onKeyDown={(event) => event.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setInviteTarget(employee)}
-                            aria-label={`Convidar ${employee.name} para o portal`}
-                            title="Portal do colaborador"
-                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                          >
-                            <UserPlus className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(employee)}
-                            aria-label={`Editar ${employee.name}`}
-                            title="Editar"
-                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(employee)}
-                            aria-label={`Eliminar ${employee.name}`}
-                            title="Eliminar"
-                            className="grid h-9 w-9 place-items-center rounded-ds-sm text-ds-muted transition-colors hover:bg-ds-danger-soft hover:text-ds-danger-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Cartões para ecrãs pequenos. */}
-            <div className="divide-y divide-ds-line-soft md:hidden">
-              {visibleEmployees.map((employee) => (
-                <div key={employee.id} className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => openProfile(employee)}
-                    className="flex w-full items-start gap-3 text-left"
-                  >
-                    <DsAvatar name={employee.name} src={mediaSrc(employee.photoUrl)} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-ds-label font-semibold text-ds-ink">
-                          {employee.name}
-                        </p>
-                        <DsBadge tone={employee.status === 'Ativo' ? 'success' : 'warning'} dot>
-                          {employee.status}
-                        </DsBadge>
-                      </div>
-                      <p className="mt-0.5 truncate text-ds-xs text-ds-muted">{employee.role}</p>
-                      <p className="mt-0.5 truncate text-ds-xs text-ds-muted">
-                        {employee.department} · {formatMoney(employee.salary)} AOA
-                      </p>
-                    </div>
+    <>
+      <div className="emp-page">
+        <div className="wrap">
+          {/* Hero */}
+          <section className="hero" aria-labelledby="emp-hero-title">
+            <div className="hero-grid">
+              <div className="hero-left">
+                <p className="date">
+                  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                  </svg>
+                  {todayLabel}
+                </p>
+                <h1 id="emp-hero-title">Funcionários</h1>
+                <p className="lead">{lead}</p>
+                <div className="hero-actions">
+                  <button type="button" className="btn-primary" onClick={openCreate}>
+                    <Plus className="ic" />
+                    Novo funcionário
                   </button>
-                  <div className="mt-2.5 flex flex-wrap justify-end gap-2">
-                    <DsButton variant="secondary" size="sm" onClick={() => openProfile(employee)}>
-                      Ver ficha
-                    </DsButton>
-                    <DsButton variant="secondary" size="sm" onClick={() => openEdit(employee)}>
-                      <Pencil className="h-3.5 w-3.5" />
-                      Editar
-                    </DsButton>
-                    <DsButton variant="danger" size="sm" onClick={() => setDeleteTarget(employee)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Eliminar
-                    </DsButton>
-                  </div>
+                  <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>
+                    <FileUp className="ic" />
+                    Importar
+                  </button>
+                  <button type="button" className="btn-ghost" onClick={exportVisible}>
+                    <Download className="ic" />
+                    Mapa de caracterização
+                  </button>
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-ds-line-soft px-5 py-3 text-ds-sm text-ds-muted">
-              <span>
-                Mostrando 1–{visibleEmployees.length} de {visibleEmployees.length}
-              </span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Página anterior"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  aria-current="page"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-brand-tint bg-ds-brand-soft px-2 text-ds-sm font-semibold text-ds-brand-ink"
-                >
-                  1
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Página seguinte"
-                  className="h-[30px] min-w-[30px] rounded-ds-sm border border-ds-line bg-ds-surface px-2 text-ds-sm font-semibold text-ds-body disabled:opacity-45"
-                >
-                  ›
-                </button>
+              <div className="queue" aria-label="Quadro da empresa">
+                <div className="queue-head">
+                  <span className="queue-title">Quadro da empresa</span>
+                  <span className="live">
+                    <i />
+                    Em direto
+                  </span>
+                </div>
+                <div className="queue-total">
+                  <b>{stats.total}</b>
+                  <span>
+                    {stats.total === 1 ? 'colaborador no quadro' : 'colaboradores no quadro'}
+                  </span>
+                </div>
+                {stats.total > 0 && (
+                  <div className="queue-bar" aria-hidden="true">
+                    {stats.byHeadcount.map((department, index) => (
+                      <i
+                        key={department.name}
+                        style={{
+                          width: `${(department.count / stats.total) * 100}%`,
+                          background: deptColor(department.name, index),
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+                <div className="queue-foot">
+                  {stats.byHeadcount.map((department, index) => (
+                    <span key={department.name}>
+                      <i style={{ background: deptColor(department.name, index) }} />
+                      {department.name} {department.count}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
-            <div className="grid h-11 w-11 place-items-center rounded-ds bg-ds-brand-soft text-ds-brand">
-              <Users className="h-5 w-5" />
+          </section>
+
+          {/* Resumo */}
+          <section className="summary" aria-label="Resumo do quadro">
+            <div className="stat">
+              <div className="stat-ico tint-brand">
+                <Users className="ic" />
+              </div>
+              <div className="stat-txt">
+                <p className="label">Funcionários</p>
+                <p className="value">{stats.total}</p>
+                <p className="hint">no quadro da empresa</p>
+              </div>
             </div>
-            <h3 className="mt-1 text-ds-heading text-ds-ink">Nenhum funcionário encontrado</h3>
-            <p className="text-ds-label text-ds-muted">Ajuste os filtros ou crie um novo funcionário.</p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <DsButton variant="secondary" onClick={clearFilters}>
-                Limpar filtros
-              </DsButton>
-              <DsButton variant="primary" onClick={openCreate}>
-                <Plus className="h-4 w-4" />
-                Novo funcionário
-              </DsButton>
+            <div className="stat">
+              <div className="stat-ico tint-mint">
+                <UserCheck className="ic" />
+              </div>
+              <div className="stat-txt">
+                <p className="label">Ativos</p>
+                <p className="value">{stats.active}</p>
+                <p className="hint">a trabalhar atualmente</p>
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-ico tint-amber">
+                <UserX className="ic" />
+              </div>
+              <div className="stat-txt">
+                <p className="label">Inativos</p>
+                <p className="value">{stats.inactive}</p>
+                <p className="hint">fora das listas operacionais</p>
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-ico tint-info">
+                <Banknote className="ic" />
+              </div>
+              <div className="stat-txt">
+                <p className="label">Salário médio</p>
+                <p className="value">
+                  {formatMoney(stats.avg)} <span className="unit">AOA</span>
+                </p>
+                <p className="hint">base mensal por pessoa</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Diretório */}
+          <section
+            className="card"
+            id="emp-dir"
+            aria-labelledby="emp-dir-title"
+            style={{ animation: 'emp-rise .5s cubic-bezier(.2,.7,.2,1) .42s both' }}
+          >
+            <div className="card-head">
+              <div>
+                <h2 className="card-title" id="emp-dir-title">
+                  Diretório de colaboradores
+                </h2>
+                <p className="card-sub">Seleciona uma linha para abrir a ficha. Usa / para buscar.</p>
+              </div>
+            </div>
+
+            <div className="toolbar">
+              <label className="srch">
+                <Search className="ic" aria-hidden="true" />
+                <input
+                  id="employees-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar por nome, e-mail ou cargo… ( / )"
+                  aria-label="Buscar funcionários"
+                />
+              </label>
+              <select
+                className="select"
+                value={departmentFilter}
+                onChange={(event) => setDepartmentFilter(event.target.value)}
+                aria-label="Filtrar por departamento"
+              >
+                <option value="">Todos os departamentos</option>
+                {departmentOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="select"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                aria-label="Filtrar por estado"
+              >
+                <option value="">Todos os estados</option>
+                <option value="Ativo">Ativo</option>
+                <option value="Inativo">Inativo</option>
+              </select>
+              <span className="tbl-count">
+                {visibleEmployees.length}{' '}
+                {visibleEmployees.length === 1 ? 'funcionário' : 'funcionários'}
+              </span>
+            </div>
+
+            {selection.count > 0 && (
+              <div className="bulk-wrap">
+                <DsBulkBar count={selection.count} onClear={selection.clear}>
+                  <DsButton variant="secondary" size="sm" onClick={() => setBulkDialog('ativar')}>
+                    <Check className="h-3.5 w-3.5" />
+                    Ativar
+                  </DsButton>
+                  <DsButton variant="secondary" size="sm" onClick={() => setBulkDialog('desativar')}>
+                    Desativar
+                  </DsButton>
+                  <DsButton variant="secondary" size="sm" onClick={openBulkDepartment}>
+                    <Building2 className="h-3.5 w-3.5" />
+                    Mudar departamento
+                  </DsButton>
+                  <DsButton variant="danger" size="sm" onClick={() => setBulkDialog('eliminar')}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Eliminar
+                  </DsButton>
+                </DsBulkBar>
+              </div>
+            )}
+
+            {visibleEmployees.length > 0 ? (
+              <>
+                <div className="tbl-wrap">
+                  <table className="tbl" aria-label="Lista de funcionários">
+                    <thead>
+                      <tr>
+                        <th scope="col" style={{ width: 44 }}>
+                          <DsCheckbox
+                            checked={selection.allSelected}
+                            indeterminate={selection.someSelected}
+                            onChange={selection.toggleAll}
+                            ariaLabel="Selecionar todos os funcionários"
+                            className="emp-check"
+                          />
+                        </th>
+                        <th scope="col">Colaborador</th>
+                        <th scope="col">Departamento</th>
+                        <th scope="col">Cargo</th>
+                        <th scope="col" className="r">
+                          Salário base
+                        </th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Admissão</th>
+                        <th scope="col" className="r">
+                          Ações
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleEmployees.map((employee) => (
+                        <tr
+                          key={employee.id}
+                          onClick={() => openProfile(employee)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              openProfile(employee);
+                            }
+                          }}
+                          tabIndex={0}
+                          aria-label={`Abrir ficha de ${employee.name}`}
+                        >
+                          <td onClick={(event) => event.stopPropagation()}>
+                            <DsCheckbox
+                              checked={selection.selectedIds.has(employee.id)}
+                              onChange={() => selection.toggle(employee.id)}
+                              ariaLabel={`Selecionar ${employee.name}`}
+                              className="emp-check"
+                            />
+                          </td>
+                          <td>
+                            <div className="who">
+                              <EmpAvatar
+                                name={employee.name}
+                                src={mediaSrc(employee.photoUrl)}
+                              />
+                              <div className="min-w-0">
+                                <strong>{employee.name}</strong>
+                                <span>{employee.email}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={`dept ${
+                                DEPT_TONES[employee.department] ??
+                                hashTone(employee.department || 'x', [
+                                  'd-brand',
+                                  'd-mint',
+                                  'd-amber',
+                                  'd-indigo',
+                                ])
+                              }`}
+                            >
+                              {employee.department}
+                            </span>
+                          </td>
+                          <td className="role">{employee.role}</td>
+                          <td className="r money num">
+                            {formatMoney(employee.salary)} <span className="unit">AOA</span>
+                          </td>
+                          <td>
+                            <span
+                              className={`status${employee.status === 'Ativo' ? '' : ' off'}`}
+                            >
+                              <i />
+                              {employee.status}
+                            </span>
+                          </td>
+                          <td className="since num">{formatDateShort(employee.joinDate)}</td>
+                          <td>
+                            <div
+                              className="row-actions"
+                              onClick={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                className="ico-act"
+                                onClick={() => setInviteTarget(employee)}
+                                aria-label={`Convidar ${employee.name} para o portal`}
+                                title="Portal do colaborador"
+                              >
+                                <UserPlus className="ic" />
+                              </button>
+                              <button
+                                type="button"
+                                className="ico-act"
+                                onClick={() => openEdit(employee)}
+                                aria-label={`Editar ${employee.name}`}
+                                title="Editar"
+                              >
+                                <Pencil className="ic" />
+                              </button>
+                              <button
+                                type="button"
+                                className="ico-act danger"
+                                onClick={() => setDeleteTarget(employee)}
+                                aria-label={`Eliminar ${employee.name}`}
+                                title="Eliminar"
+                              >
+                                <Trash2 className="ic" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Cartões para ecrãs pequenos. */}
+                <div className="m-cards" aria-label="Lista de funcionários">
+                  {visibleEmployees.map((employee) => (
+                    <div key={employee.id} className="m-item">
+                      <div className="m-top">
+                        <EmpAvatar name={employee.name} src={mediaSrc(employee.photoUrl)} />
+                        <div className="m-id">
+                          <div className="m-name">
+                            <strong>{employee.name}</strong>
+                            <span
+                              className={`dept ${
+                                DEPT_TONES[employee.department] ??
+                                hashTone(employee.department || 'x', [
+                                  'd-brand',
+                                  'd-mint',
+                                  'd-amber',
+                                  'd-indigo',
+                                ])
+                              }`}
+                            >
+                              {employee.department}
+                            </span>
+                          </div>
+                          <p className="m-meta">
+                            {employee.role} · {formatMoney(employee.salary)} AOA
+                          </p>
+                        </div>
+                        <span className={`status${employee.status === 'Ativo' ? '' : ' off'}`}>
+                          <i />
+                          {employee.status}
+                        </span>
+                      </div>
+                      <div className="m-acts">
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => openProfile(employee)}
+                        >
+                          Ver ficha
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => openEdit(employee)}
+                        >
+                          <Pencil className="ic" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => setDeleteTarget(employee)}
+                        >
+                          <Trash2 className="ic" />
+                          Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="tbl-foot">
+                  <span>
+                    Mostrando 1–{visibleEmployees.length} de {visibleEmployees.length}
+                  </span>
+                  <div className="pager">
+                    <button type="button" className="pg" disabled aria-label="Página anterior">
+                      ‹
+                    </button>
+                    <button type="button" className="pg" aria-current="page">
+                      1
+                    </button>
+                    <button type="button" className="pg" disabled aria-label="Página seguinte">
+                      ›
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="emp-empty">
+                <span className="emp-empty-ico">
+                  <Users className="ic" />
+                </span>
+                <h3>Nenhum funcionário encontrado</h3>
+                <p>Ajuste os filtros ou crie um novo funcionário.</p>
+                <div className="emp-empty-acts">
+                  <button type="button" className="btn-line sm" onClick={clearFilters}>
+                    Limpar filtros
+                  </button>
+                  <button type="button" className="btn-line sm" onClick={openCreate}>
+                    <Plus className="ic" />
+                    Novo funcionário
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Por departamento + ações */}
+          <div className="row-2 start sections-rise">
+            <section className="card" aria-labelledby="emp-dep-title">
+              <div className="card-head">
+                <div>
+                  <h2 className="card-title" id="emp-dep-title">
+                    Por departamento
+                  </h2>
+                  <p className="card-sub">Pessoas e massa salarial base por equipa</p>
+                </div>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => onNavigate('departments')}
+                  >
+                    Gerir departamentos
+                  </button>
+                )}
+              </div>
+              <div className="card-body">
+                {stats.byDept.length === 0 ? (
+                  <p className="card-sub">Sem colaboradores para distribuir por departamento.</p>
+                ) : (
+                  stats.byDept.map((department) => (
+                    <div className="dep" key={department.name}>
+                      <div className="dep-top">
+                        <span
+                          className={`dept ${
+                            DEPT_TONES[department.name] ??
+                            hashTone(department.name, ['d-brand', 'd-mint', 'd-amber', 'd-indigo'])
+                          }`}
+                        >
+                          {department.name}
+                        </span>
+                        <span className="dep-count">
+                          {plural(department.count, 'pessoa', 'pessoas')}
+                        </span>
+                        <span className="dep-val num">{formatMoney(department.total)} AOA</span>
+                      </div>
+                      <div className="dep-bar">
+                        <i
+                          className={DEPT_BARS[department.name] ?? ''}
+                          style={{
+                            width: `${
+                              stats.payrollTotal > 0
+                                ? (department.total / stats.payrollTotal) * 100
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <div className="stack">
+              <section className="card" aria-labelledby="emp-acoes-title">
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title" id="emp-acoes-title">
+                      Ações rápidas
+                    </h2>
+                    <p className="card-sub">O que costumas fazer nesta área</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="actions">
+                    <button type="button" className="action" onClick={openCreate}>
+                      <span className="action-ico tint-brand">
+                        <UserPlus className="ic" />
+                      </span>
+                      <span className="action-label">Novo funcionário</span>
+                    </button>
+                    <button type="button" className="action" onClick={() => setImportOpen(true)}>
+                      <span className="action-ico tint-amber">
+                        <FileUp className="ic" />
+                      </span>
+                      <span className="action-label">Importar lista</span>
+                    </button>
+                    <button type="button" className="action" onClick={exportVisible}>
+                      <span className="action-ico tint-mint">
+                        <Download className="ic" />
+                      </span>
+                      <span className="action-label">Mapa de caracterização</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="action"
+                      onClick={() => {
+                        document
+                          .getElementById('emp-dir')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        window.setTimeout(
+                          () => document.getElementById('employees-search')?.focus(),
+                          350
+                        );
+                      }}
+                    >
+                      <span className="action-ico tint-info">
+                        <Send className="ic" />
+                      </span>
+                      <span className="action-label">Convidar para o portal</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <div className="decision-note">
+                <span className="dn-ico" aria-hidden="true">
+                  <ShieldCheck className="ic" />
+                </span>
+                <div>
+                  <strong>Ligado à folha e ao portal</strong>
+                  <p>
+                    Alterar o salário base ou o estado atualiza a folha do período atual. O convite
+                    dá acesso ao portal do colaborador.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
-        )}
-      </DsCard>
+        </div>
+      </div>
 
       {deleteDialog}
 
@@ -2374,8 +3301,9 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
         title="Eliminar funcionários"
         description={
           <>
-            Eliminar <strong className="text-ds-ink">{selection.count}</strong> funcionário(s), incluindo registos
-            de ponto, licenças e folha? Funcionários com lançamentos pagos não são eliminados. Esta ação não pode ser desfeita.
+            Eliminar <strong className="text-ds-ink">{selection.count}</strong> funcionário(s),
+            incluindo registos de ponto, licenças e folha? Funcionários com lançamentos pagos não são
+            eliminados. Esta ação não pode ser desfeita.
           </>
         }
         confirmLabel="Eliminar"
@@ -2389,7 +3317,8 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
         onClose={() => setBulkDialog(null)}
         description={
           <>
-            Mover <strong className="text-ds-ink">{selection.count}</strong> funcionário(s) para o departamento escolhido.
+            Mover <strong className="text-ds-ink">{selection.count}</strong> funcionário(s) para o
+            departamento escolhido.
           </>
         }
         footer={
@@ -2409,7 +3338,10 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
             value={bulkDepartment}
             onChange={(event) => setBulkDepartment(event.target.value)}
             placeholder="Escolher departamento"
-            options={departments.map((department) => ({ value: department.name, label: department.name }))}
+            options={departments.map((department) => ({
+              value: department.name,
+              label: department.name,
+            }))}
           />
         </DsField>
       </DsDialog>
@@ -2421,6 +3353,6 @@ export default function Employees({ initialView = 'list' }: EmployeesProps) {
       />
 
       <EmployeeImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
-    </div>
+    </>
   );
 }

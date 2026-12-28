@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kima RH — Assiduidade (protótipo)</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{--brand:#6750a4;--brand2:#4f3890;--ink:#1f2430;--muted:#667085;--line:#e2e5ee;--soft:#f6f5fa;--ok:#137a4a;--okbg:#e7f6ee;--warn:#9a6a00;--warnbg:#fff4d6;--bad:#b42318;--badbg:#fdecea;--info:#2456a6;--infobg:#eaf1fe;--radius:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);background:#eef0f5;font-size:15px}
+button,input,select{font:inherit}button{cursor:pointer}
+.topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;position:sticky;top:0;z-index:20}
+.logo{display:flex;gap:12px;align-items:center}.logo-mark{width:40px;height:40px;border-radius:11px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:900;font-size:18px}
+.logo b{font-size:17px}.logo span{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.wrap{max-width:1140px;margin:0 auto;padding:22px}
+.hero{background:linear-gradient(135deg,var(--brand),#8663d6);color:#fff;border-radius:20px;padding:24px 26px;margin-bottom:18px}
+.hero h1{margin:0 0 6px;font-size:25px}.hero p{margin:0;max-width:720px;line-height:1.55;color:#efeaff}
+.step-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:17px}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:800;flex:none}
+.step-sub{font-size:13px;color:var(--muted);font-weight:400;margin-left:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.drop{display:flex;flex-wrap:wrap;align-items:center;gap:16px;border:2px dashed #c7c2dd;border-radius:14px;padding:16px 18px;background:var(--soft);transition:.15s}
+.drop.drag{border-color:var(--brand);background:#efeaff}
+.drop-icon{font-size:30px;width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.drop-txt{flex:1;min-width:220px}.drop-txt b{display:block;font-size:15px}.drop-txt span{font-size:13px;color:var(--muted);line-height:1.45}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 15px;border-radius:10px;font-weight:700;display:inline-flex;gap:8px;align-items:center;font-size:14px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.primary:hover{background:var(--brand2)}
+.btn.soft{background:var(--soft)}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:9px}
+.file-info{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.file-info .name{font-weight:700;display:flex;gap:8px;align-items:center;font-size:14px}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+.just{background:#e8f4f8;color:#1d6a80}
+.pay-summary{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:12px 15px;margin-top:14px;font-size:13.5px;color:var(--muted);line-height:1.5}
+.pay-summary b{color:var(--ink)}
+.pay-box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:var(--soft)}
+.pay-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;margin-bottom:12px}
+.pay-grid .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700}
+.pay-grid .v{font-size:17px;font-weight:800;margin-top:2px;line-height:1.3}
+.pay-grid .s{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+.pay-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.just-box{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.just-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;font-size:13.5px;border-bottom:1px solid #eef0f4}
+.just-row:last-child{border-bottom:0}
+select.inp{border:1px solid var(--line);border-radius:9px;padding:6px 9px;background:#fff;font-size:13px;font-family:inherit}
+@media(max-width:560px){.pay-grid{grid-template-columns:1fr 1fr}}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}.info{background:var(--infobg);color:var(--info)}.neutral{background:#eef0f4;color:#596276}
+.sentence{background:var(--infobg);border:1px solid #c3d5fa;color:#17407c;border-radius:12px;padding:12px 15px;line-height:1.55;font-size:14px;margin-bottom:16px}
+.sentence b{font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;text-align:left}
+.stat.click{cursor:pointer;transition:.12s}.stat.click:hover{border-color:#b9aee0;background:#fbfaff}
+.stat.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(103,80,164,.15)}
+.stat .lab{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.stat .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.stat .val{font-size:34px;font-weight:800;line-height:1.1;margin-top:6px}
+.stat .help{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+.stat .see{font-size:12px;color:var(--brand);font-weight:700;margin-top:6px;display:none}
+.stat.click .see{display:block}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.input{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;min-width:0;font-size:14px}
+.search{flex:1;min-width:200px;max-width:320px}
+.tabs{display:inline-flex;background:#eef0f4;border-radius:999px;padding:4px;gap:2px}
+.tab{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;color:var(--muted)}
+.tab.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 8px;border-bottom:1px solid #eef0f4;vertical-align:middle}
+tr.clickable{cursor:pointer}tr.clickable:hover td{background:#faf9fd}
+.muted{color:var(--muted)}.small{font-size:12px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.person{display:flex;flex-direction:column}.person b{font-size:14.5px}.person span{font-size:12px;color:var(--muted)}
+.zero{color:#c3c8d4}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+.grid-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:72vh;min-height:260px}
+.grid{border-collapse:separate;border-spacing:0;font-size:12px}
+.grid th,.grid td{padding:0;border-bottom:1px solid #eef0f4;border-right:1px solid #f0f1f6;white-space:nowrap}
+.grid th{position:sticky;top:0;background:#fff;z-index:2;padding:8px 6px;text-align:center;font-size:11px;color:var(--muted);min-width:88px}
+.grid th .dnum{display:block;font-size:12px;font-weight:800;color:var(--ink)}
+.grid th .dwk{display:block;font-size:10.5px;font-weight:400;color:var(--muted);white-space:nowrap}
+.grid th.emp,.grid td.emp{position:sticky;left:0;background:#fff;z-index:1;padding:9px 12px;text-align:left;min-width:220px;border-right:1px solid var(--line);font-size:13px}
+.grid th.emp{z-index:3}
+.grid td.cell{width:88px;height:56px;text-align:center;font-weight:800;font-size:11.5px;line-height:1.25;padding:5px 3px}
+.cell .c-let{display:block;font-size:14px;font-weight:800}
+.cell .c-time{display:block;font-size:10.5px;font-weight:600;opacity:.85;white-space:nowrap}
+.c-ok{background:var(--okbg);color:var(--ok)}.c-late{background:var(--infobg);color:var(--info)}.c-one{background:var(--warnbg);color:var(--warn)}.c-bad{background:var(--badbg);color:var(--bad)}.c-just{background:#e8f4f8;color:#1d6a80}
+.day-chip{font-size:10px;color:var(--muted);font-weight:400}
+.cal-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:10px}
+.cal-title{font-size:16px;font-weight:800}
+.cal-hint{font-size:13px;color:var(--muted);line-height:1.45}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+.legend b{color:var(--ink)}
+.legend-note{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+.modal-bg{position:fixed;inset:0;background:rgba(24,20,40,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:22px;overflow:auto}
+.modal-bg.show{display:flex}.modal{background:#fff;width:min(720px,100%);border-radius:20px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+.modal-head{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.modal-head h2{margin:0;font-size:20px}.modal-head p{margin:5px 0 0;color:var(--muted);font-size:13.5px;line-height:1.5}
+.modal-body{padding:16px 22px;max-height:66vh;overflow:auto}
+.x{border:0;background:transparent;font-size:24px;line-height:1;color:var(--muted);padding:2px 6px}
+.hidden{display:none!important}
+.toast{position:fixed;bottom:20px;right:20px;background:#1f2430;color:#fff;padding:13px 16px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);z-index:99;max-width:420px;display:none;line-height:1.45}
+.toast.show{display:block}
+.day-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:11px 4px;border-bottom:1px solid #eef0f4;font-size:14px}
+.day-row .d{min-width:235px}.day-row .t{display:flex;gap:16px;color:var(--muted);font-size:13px}.day-row .t b{color:var(--ink)}
+@media(max-width:900px){.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.stats{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}.wrap{padding:14px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo"><div class="logo-mark">K</div><div><b>Kima RH</b><span>Protótipo — leitura de assiduidade</span></div></div>
+  <span class="badge neutral" id="periodBadge">—</span>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Assiduidade do mês num só olhar</h1>
+    <p>Carregue o ficheiro do relógio de ponto. O Kima RH mostra quem trabalhou, quem faltou e quem chegou tarde.</p>
+  </section>
+
+  <!-- PASSO 1 -->
+  <section class="card">
+    <h2 class="step-title"><span class="step-num">1</span> Carregar o ficheiro <span class="step-sub">da assiduidade (.xls ou .xlsx)</span></h2>
+    <div class="drop" id="drop">
+      <div class="drop-icon">📄</div>
+      <div class="drop-txt">
+        <b>Arraste o ficheiro para aqui</b>
+        <span>Ou escolha no computador. O ficheiro do relógio de ponto entra tal como está.</span>
+      </div>
+      <button class="btn primary" onclick="document.getElementById('fileInput').click()">Escolher ficheiro</button>
+      <input id="fileInput" type="file" accept=".xls,.xlsx" class="hidden">
+    </div>
+    <div class="file-info hidden" id="fileInfo"></div>
+  </section>
+
+  <div id="content" class="hidden">
+    <!-- PASSO 2 -->
+    <section class="card">
+      <h2 class="step-title"><span class="step-num">2</span> Resumo do mês <span class="step-sub">clique num cartão para ver quem</span></h2>
+      <div class="sentence" id="sentence"></div>
+      <div class="pay-summary" id="paySummary"></div>
+      <div class="stats">
+        <button class="stat click" id="cardPeople" onclick="setQuick('all')">
+          <div class="lab"><span class="dot" style="background:var(--brand)"></span>Pessoas</div>
+          <div class="val" id="stEmp">0</div>
+          <div class="help">no ficheiro carregado</div>
+          <div class="see">Ver todos →</div>
+        </button>
+        <button class="stat click" id="cardAbsent" onclick="setQuick('absent')">
+          <div class="lab"><span class="dot" style="background:var(--bad)"></span>Faltas</div>
+          <div class="val" id="stAbs" style="color:var(--bad)">0</div>
+          <div class="help">dias sem marcação</div>
+          <div class="see">Ver quem faltou →</div>
+        </button>
+        <button class="stat click" id="cardLate" onclick="setQuick('late')">
+          <div class="lab"><span class="dot" style="background:var(--info)"></span>Atrasos</div>
+          <div class="val" id="stLate" style="color:var(--info)">0</div>
+          <div class="help">entradas depois das 08:15</div>
+          <div class="see">Ver quem chegou tarde →</div>
+        </button>
+        <button class="stat click" id="cardOne" onclick="setQuick('one')">
+          <div class="lab"><span class="dot" style="background:var(--warn)"></span>Só uma marcação</div>
+          <div class="val" id="stOne" style="color:var(--warn)">0</div>
+          <div class="help">entrou ou saiu, mas falta o outro registo</div>
+          <div class="see">Ver estes dias →</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- PASSO 3 -->
+    <section class="card">
+      <h2 class="step-title"><span class="step-num">3</span> Ver no calendário do mês <span class="step-sub">clique numa pessoa para ver o dia a dia</span></h2>
+      <div class="toolbar">
+        <div></div>
+        <div class="actions">
+          <input class="input search" id="search" placeholder="Procurar pessoa…" oninput="render()">
+          <button class="btn soft sm" onclick="exportCsv()">⬇ Descarregar resumo</button>
+        </div>
+      </div>
+      <div id="activeFilter" class="small muted" style="margin:-6px 0 12px"></div>
+
+      <div id="viewMapa">
+        <div class="cal-top">
+          <div class="cal-title" id="calTitle">—</div>
+          <div class="cal-hint">Cada linha é uma pessoa. Cada coluna é um dia, por ordem. <b>Deslize para o lado →</b> para ver todos os dias. Clique numa pessoa para ver o dia a dia.</div>
+        </div>
+        <div class="grid-wrap"><table class="grid" id="tblMapa"></table></div>
+        <div class="legend">
+          <span><i class="c-ok" style="background:var(--okbg)"></i><b>P</b> — trabalhou (marcou entrada e saída)</span>
+          <span><i class="c-late" style="background:var(--infobg)"></i><b>A</b> — atraso: entrou depois das 08:15</span>
+          <span><i class="c-one" style="background:var(--warnbg)"></i><b>!</b> — só uma marcação: falta a entrada ou a saída</span>
+          <span><i class="c-bad" style="background:var(--badbg)"></i><b>F</b> — faltou: não tem marcação nesse dia</span>
+          <span><i class="c-just" style="background:#e8f4f8"></i><b>J</b> — falta justificada (não desconta)</span>
+        </div>
+        <div class="legend-note">Em cada quadrado está o horário: entrada e saída. <b>Entrar das 08:00 às 08:15 não conta como atraso.</b> O atraso começa às 08:16. Escolha uma pessoa para mudar o salário, justificar faltas ou importar para a folha.</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div><h2 id="mTitle">Pessoa</h2><p id="mSub"></p></div>
+      <button class="x" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="mBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEMO = {"dates":["2026-10-01","2026-10-02","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-26","2026-10-27"],"employees":[{"id":"1","name":"Admin","days":[]},{"id":"0000000002","name":"BELINA NZONGO NDOMBEL COUTINHO","days":[]},{"id":"0000000001","name":"CÂNDIDO BENTO BERNARDO PEDRO","days":[[0,"08:15","17:33"],[1,"08:05","17:26"],[2,"07:06","17:55"],[3,"08:25","18:04"],[4,"07:52","--:--"],[5,"07:36","17:06"],[6,"08:18","17:15"],[7,"08:26","18:08"],[8,"10:13","17:22"],[9,"07:55","17:25"],[10,"08:08","17:13"],[11,"08:00","19:19"],[12,"07:57","18:13"],[13,"07:33","17:58"],[14,"08:05","17:42"],[16,"08:01","17:19"],[17,"07:06","16:00"],[18,"07:03","--:--"]]},{"id":"0000000003","name":"MIRETE FILIPA ARMANDO MORAIS","days":[[17,"10:43","--:--"],[18,"11:45","--:--"]]},{"id":"0000000016","name":"PATERSON MANUEL BARROS ANTÓNIO","days":[]},{"id":"0000000018","name":"OSCAR FRANCISCO FERNANDO","days":[[0,"08:06","17:15"],[1,"08:09","17:05"],[2,"08:12","17:27"],[3,"08:14","17:14"],[4,"08:21","17:05"],[5,"17:27","--:--"],[6,"08:12","--:--"],[7,"08:23","17:07"],[8,"07:48","17:15"],[9,"08:05","17:04"],[10,"08:02","17:17"],[11,"08:18","17:11"],[12,"08:14","--:--"],[13,"08:26","17:16"],[14,"17:20","--:--"],[15,"07:59","17:01"],[16,"08:03","17:14"],[17,"08:12","17:04"],[18,"08:25","--:--"]]},{"id":"0000000009","name":"Manuela Eva Aurora Vasco","days":[]},{"id":"0000000019","name":"JUSTINO UMBA SERIA","days":[]},{"id":"0000000041","name":"Maria Camões Fernando","days":[]},{"id":"0000000006","name":"INÁCIO CARLITOS DANIEL ANTÓNIO","days":[[0,"08:41","17:50"],[1,"12:45","18:25"],[2,"08:23","17:31"],[3,"08:09","17:25"],[14,"08:37","--:--"],[15,"08:24","17:27"],[16,"08:14","17:24"],[17,"07:58","16:16"],[18,"08:14","--:--"]]},{"id":"0000000022","name":"DOMINGOS SEBASTIÃO ALBERTO","days":[[0,"08:04","17:49"],[1,"07:56","18:24"],[2,"07:55","17:31"],[3,"07:59","17:26"],[4,"07:49","17:17"],[5,"08:04","17:18"],[6,"07:59","17:40"],[7,"08:00","17:18"],[8,"07:58","17:17"],[9,"08:05","17:16"],[10,"08:05","17:29"],[11,"07:58","17:18"],[12,"08:01","17:27"],[13,"07:57","17:38"],[14,"08:09","17:22"],[15,"08:02","17:28"],[16,"08:07","17:24"],[17,"07:51","17:21"],[18,"07:51","--:--"]]},{"id":"55","name":"Stela Maria Dombel","days":[[3,"08:36","15:03"],[4,"08:58","17:05"],[5,"08:38","16:23"],[7,"08:15","17:19"],[8,"08:35","17:26"],[9,"08:30","17:25"],[10,"09:23","17:07"],[11,"09:08","17:00"],[12,"17:18","--:--"],[13,"09:19","15:15"],[15,"08:49","17:27"],[16,"08:52","14:54"],[17,"08:36","17:05"],[18,"08:21","--:--"]]},{"id":"63","name":"CREMILDE GOMES","days":[[0,"08:06","17:23"],[1,"08:10","17:45"],[2,"08:03","17:34"],[3,"08:01","17:22"],[4,"--:--","17:34"],[5,"08:16","17:21"],[6,"08:00","17:22"],[7,"08:07","17:11"],[8,"08:06","17:17"],[9,"08:21","17:11"],[10,"08:10","--:--"],[11,"08:03","17:26"],[12,"08:11","17:18"],[13,"17:15","--:--"],[14,"08:18","17:13"],[15,"08:04","17:08"],[16,"17:17","--:--"],[17,"08:13","17:10"],[18,"07:59","--:--"]]},{"id":"65","name":"Nareth Maira","days":[[0,"08:49","17:18"],[1,"08:42","18:16"],[2,"08:41","17:29"],[3,"08:27","17:38"],[4,"08:17","17:35"],[5,"08:17","17:42"],[6,"08:22","17:30"],[7,"08:29","17:17"],[8,"08:19","18:22"],[9,"08:16","17:25"],[10,"08:16","17:17"],[11,"08:24","18:01"],[12,"08:17","17:37"],[13,"08:02","17:25"],[14,"08:11","17:11"],[15,"08:20","17:02"],[16,"08:13","17:21"],[17,"08:16","17:19"],[18,"08:05","--:--"]]},{"id":"67","name":"ARMINDO JOAO","days":[[1,"08:08","--:--"],[2,"--:--","17:53"],[3,"07:43","17:20"],[4,"--:--","17:31"],[5,"08:12","17:19"],[6,"08:07","17:44"],[7,"08:42","18:08"],[8,"08:11","17:27"],[9,"08:21","17:26"],[10,"08:16","17:42"],[11,"08:19","19:18"],[12,"08:18","17:46"],[13,"07:48","17:55"],[14,"07:52","17:42"],[15,"07:59","17:27"],[16,"08:04","17:18"],[17,"08:14","17:13"],[18,"08:22","--:--"]]},{"id":"71","name":"L uis Manuel","days":[[0,"--:--","17:49"],[1,"08:00","17:19"],[2,"08:03","--:--"],[3,"08:19","17:15"],[4,"08:08","17:12"],[5,"08:01","18:14"],[6,"08:20","--:--"],[7,"08:39","--:--"],[8,"08:19","--:--"],[9,"08:31","--:--"],[10,"07:51","--:--"],[11,"08:04","17:21"],[12,"08:33","--:--"],[14,"07:56","17:32"],[15,"07:59","17:54"],[16,"08:19","17:25"],[17,"08:27","--:--"],[18,"08:05","--:--"]]},{"id":"74","name":"Santos Pedro","days":[[0,"08:05","17:49"],[1,"08:00","17:17"],[2,"08:04","--:--"],[3,"08:19","17:15"],[4,"08:07","--:--"],[5,"08:00","18:13"],[6,"08:15","18:08"],[7,"08:39","--:--"],[8,"08:19","17:57"],[9,"08:29","--:--"],[11,"08:04","17:16"],[12,"08:33","--:--"],[13,"08:24","--:--"],[14,"07:58","17:32"],[15,"--:--","17:54"],[17,"08:29","--:--"],[18,"08:06","--:--"]]},{"id":"79","name":"Maria Gaspar","days":[[0,"07:06","15:03"],[1,"07:09","15:05"],[2,"07:06","15:12"],[3,"07:10","15:21"],[4,"07:13","15:12"],[5,"07:12","15:04"],[6,"07:03","15:02"],[7,"07:05","15:02"],[8,"07:13","15:22"],[9,"07:12","15:10"],[10,"07:13","15:05"],[11,"07:02","15:01"],[12,"07:08","15:21"],[13,"07:13","15:06"],[14,"07:04","15:03"],[15,"06:58","15:04"],[16,"07:26","15:01"],[17,"07:06","15:06"],[18,"07:04","--:--"]]},{"id":"80","name":"Lutete Joao","days":[[1,"07:37","18:28"],[2,"08:13","17:34"],[3,"08:25","17:21"],[4,"07:55","17:44"],[5,"08:18","17:42"],[6,"08:16","--:--"],[7,"08:51","17:18"],[8,"08:07","17:27"],[9,"08:09","17:55"],[10,"07:44","--:--"],[11,"08:20","--:--"],[12,"07:24","17:46"],[13,"07:58","17:36"],[14,"08:03","17:34"],[15,"08:05","17:16"],[16,"08:09","17:18"],[17,"08:07","17:20"],[18,"08:08","--:--"]]},{"id":"81","name":"Neyd MIRANDA","days":[[0,"08:58","17:37"],[1,"--:--","17:45"],[2,"14:59","--:--"],[7,"--:--","18:13"],[8,"--:--","17:55"],[10,"--:--","17:36"],[11,"--:--","18:37"],[12,"--:--","17:43"],[13,"--:--","18:40"],[14,"17:26","--:--"],[17,"--:--","18:14"]]},{"id":"82","name":"Morais Joao","days":[[0,"06:59","--:--"],[2,"07:07","--:--"],[4,"08:04","--:--"],[5,"07:29","--:--"],[6,"07:04","--:--"],[7,"07:05","--:--"],[8,"07:13","--:--"],[10,"08:52","--:--"],[11,"07:03","--:--"],[12,"07:53","--:--"],[13,"07:14","--:--"],[14,"07:07","--:--"],[16,"08:26","--:--"],[18,"07:51","--:--"]]},{"id":"83","name":"AgostiNho Gaspar","days":[[1,"07:45","--:--"],[2,"08:05","--:--"],[3,"08:11","--:--"],[4,"08:17","--:--"],[6,"08:06","--:--"],[8,"08:06","--:--"],[9,"08:05","--:--"],[10,"07:15","--:--"],[14,"08:25","--:--"],[15,"07:55","--:--"],[16,"07:31","--:--"],[17,"07:27","--:--"],[18,"08:11","--:--"]]},{"id":"85","name":"Augusta Domingos","days":[]},{"id":"86","name":"Amarilda Craveiro","days":[[0,"08:02","17:12"],[1,"08:03","17:11"],[2,"08:07","16:58"],[4,"08:09","17:24"],[5,"08:03","--:--"],[6,"08:05","17:17"],[8,"07:24","17:05"],[9,"08:01","17:05"],[10,"08:29","16:44"],[11,"09:27","14:55"],[12,"07:48","17:16"],[13,"08:16","17:19"],[14,"08:37","17:02"],[15,"07:46","--:--"],[16,"07:55","17:04"],[17,"07:50","17:05"],[18,"07:50","--:--"]]},{"id":"87","name":"ESTELVIO BALTAZAR","days":[[0,"08:09","17:07"],[1,"07:54","17:08"],[2,"07:58","17:15"],[3,"08:12","17:10"],[4,"08:09","17:11"],[5,"08:11","17:11"],[6,"08:26","17:13"],[7,"08:34","17:25"],[8,"08:08","17:05"],[9,"08:12","17:17"],[10,"08:09","17:05"],[11,"08:11","17:08"],[12,"08:25","17:13"],[13,"07:59","17:39"],[14,"08:13","17:05"],[15,"08:14","17:14"],[16,"08:14","17:04"],[17,"08:24","17:18"],[18,"07:37","--:--"]]},{"id":"90","name":"Cornelio Sapalo","days":[[0,"08:09","17:07"],[1,"09:04","17:07"],[3,"08:12","17:10"],[4,"08:09","17:11"],[5,"08:12","17:11"],[6,"08:25","17:13"],[12,"08:25","17:31"]]},{"id":"91","name":"Rosa Casimiro","days":[[0,"06:56","15:19"],[1,"06:43","15:05"],[2,"07:06","15:36"],[3,"06:48","15:27"],[4,"07:13","15:14"],[5,"07:14","15:28"],[6,"07:03","15:10"],[7,"07:05","15:21"],[8,"07:13","15:47"],[9,"07:12","15:33"],[10,"07:04","15:24"],[11,"07:09","15:19"],[12,"06:41","15:06"],[13,"07:13","15:12"],[14,"07:05","15:05"],[15,"06:58","15:10"],[16,"07:28","--:--"]]},{"id":"92","name":"Domingos Van Dunem","days":[[0,"08:38","17:49"],[1,"13:46","--:--"],[2,"08:15","17:17"],[3,"08:25","17:25"],[4,"08:15","17:21"],[5,"08:22","--:--"],[6,"08:24","17:13"],[7,"08:01","17:25"],[8,"08:16","17:17"],[9,"08:01","17:18"],[10,"08:35","17:44"],[11,"08:29","17:11"],[12,"08:12","17:37"],[13,"07:36","17:38"],[14,"08:49","17:22"],[15,"08:00","17:14"],[16,"08:10","17:19"],[17,"07:57","17:18"],[18,"07:50","--:--"]]},{"id":"93","name":"Mario Ambrosio","days":[[0,"08:44","17:15"],[1,"08:22","17:08"],[2,"07:42","17:31"],[3,"07:44","17:33"],[4,"11:29","17:06"],[6,"08:04","--:--"],[7,"08:22","17:14"],[8,"08:07","17:15"],[9,"08:24","17:04"],[10,"08:19","17:05"],[11,"07:47","17:13"],[12,"07:53","17:15"],[13,"08:36","17:04"],[14,"08:37","17:07"],[15,"07:24","16:59"],[16,"07:27","17:12"],[17,"08:29","17:22"],[18,"08:03","--:--"]]}]};
+const LATE_AFTER = 8 * 60 + 15; // atraso só a partir das 08:16 (das 08:00 às 08:15 não conta)
+
+let DATA = null;
+let quick = 'all';
+const DEFAULT_SALARY = 150000; // salário base assumido para quem não tem valor próprio
+const WORKDAY_HOURS = 8; // 1 dia de trabalho = 8 horas
+const JUST_REASONS = ['Doença','Férias','Licença','Outro'];
+let SALARIES = {}, JUSTIFIED = {}, IMPORTED = {};
+let JUST_OPEN = false;
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function normDate(v){
+  if (v == null) return null;
+  if (typeof v === 'number'){
+    const d = XLSX.SSF.parse_date_code(v);
+    if (d) return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
+  }
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return null;
+}
+
+function parseCell(v){
+  if (v == null) return null;
+  const first = String(v).split('\n')[0].trim();
+  if (!first) return null;
+  const parts = first.split(/\s+/);
+  const isTime = t => /^\d{1,2}:\d{2}$/.test(t);
+  const tin = parts[0] && isTime(parts[0]) ? parts[0].padStart(5,'0') : null;
+  const tout = parts[1] && isTime(parts[1]) ? parts[1].padStart(5,'0') : null;
+  if (!tin && !tout) return null;
+  return {in: tin, out: tout};
+}
+
+function parseWorkbook(wb, label){
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, {header:1, raw:true, defval:''});
+  let hIdx = -1;
+  for (let i = 0; i < rows.length; i++){
+    const r = rows[i].map(c => String(c).trim().toLowerCase());
+    if (r.some(c => c === 'employee id' || c === 'employeeid') && r.some(c => c === 'name')){ hIdx = i; break; }
+  }
+  if (hIdx < 0) throw new Error('Não encontrei as colunas "Employee ID" e "Name".');
+  const header = rows[hIdx];
+  let idCol = -1, nameCol = -1;
+  const dateCols = [];
+  header.forEach((h, i) => {
+    const s = String(h).trim().toLowerCase();
+    if (s === 'employee id' || s === 'employeeid'){ idCol = i; return; }
+    if (s === 'name'){ nameCol = i; return; }
+    const d = normDate(h);
+    if (d) dateCols.push({idx: i, date: d});
+  });
+  dateCols.sort((a,b) => a.date.localeCompare(b.date));
+  if (idCol < 0 || nameCol < 0 || !dateCols.length) throw new Error('Faltam colunas de ID, Nome ou datas.');
+  const dates = dateCols.map(d => d.date);
+  const employees = [];
+  for (let i = hIdx + 1; i < rows.length; i++){
+    const r = rows[i];
+    const id = String(r[idCol] ?? '').trim();
+    const name = String(r[nameCol] ?? '').trim();
+    if (!id && !name) continue;
+    if (/^employee id$/i.test(id)) continue;
+    const days = [];
+    dateCols.forEach((dc, di) => {
+      const p = parseCell(r[dc.idx]);
+      if (p) days.push([di, p.in || '--:--', p.out || '--:--']);
+    });
+    employees.push({id: id || '—', name: name || 'Sem nome', days});
+  }
+  if (!employees.length) throw new Error('Não encontrei pessoas por baixo do cabeçalho.');
+  return {dates, employees, label, meta:{headerRow: hIdx + 1, dateCount: dates.length}};
+}
+
+function toMinutes(t){ const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+function fmtHours(min){ if (min == null) return '—'; const h = Math.floor(min / 60), m = Math.round(min % 60); return `${h}h${String(m).padStart(2,'0')}`; }
+function fmtKz(v){ const n = Number(v) || 0; return new Intl.NumberFormat('pt-PT', {maximumFractionDigits:0}).format(Math.round(n)) + ' Kz'; }
+function salaryOf(e){ const v = SALARIES[e.id]; return (v != null && v > 0) ? v : DEFAULT_SALARY; }
+function justOf(id, di){ return (JUSTIFIED[id] && JUSTIFIED[id][di]) || ''; }
+function fmtDate(d){ const [y,m,dd] = d.split('-'); return `${dd}/${m}/${y}`; }
+const MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const WEEKDAYS = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+function weekday(d){ try{ const [y,m,dd] = d.split('-').map(Number); return WEEKDAYS[new Date(y, m-1, dd).getDay()]; }catch(e){ return ''; } }
+function dateLong(d){ const p = d.split('-').map(Number); return `${weekday(d)}, dia ${p[2]} de ${MONTHS[p[1]-1]}`; }
+function periodLabel(dates){
+  if (!dates.length) return 'sem período';
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const a = dates[0].split('-').map(Number), b = dates[dates.length-1].split('-').map(Number);
+  if (a[0] === b[0] && a[1] === b[1]) return `${cap(MONTHS[a[1]-1])} de ${a[0]}`;
+  if (a[0] === b[0]) return `${cap(MONTHS[a[1]-1])} a ${MONTHS[b[1]-1]} de ${a[0]}`;
+  return `${cap(MONTHS[a[1]-1])} de ${a[0]} a ${MONTHS[b[1]-1]} de ${b[0]}`;
+}
+
+function compute(){
+  const dates = DATA.dates;
+  const emps = DATA.employees.map(e => {
+    const map = new Map();
+    e.days.forEach(([di, tin, tout]) => map.set(di, {in: tin === '--:--' ? null : tin, out: tout === '--:--' ? null : tout}));
+    let work = 0, absent = 0, just = 0, late = 0, one = 0, totalMin = 0, inSum = 0, inCount = 0;
+    dates.forEach((d, di) => {
+      const rec = map.get(di);
+      if (!rec || (!rec.in && !rec.out)){ absent++; if (justOf(e.id, di)) just++; return; }
+      if (rec.in && rec.out){
+        work++;
+        const a = toMinutes(rec.in), b = toMinutes(rec.out);
+        if (a != null && b != null && b > a) totalMin += b - a;
+      } else { one++; }
+      if (rec.in){ inCount++; inSum += toMinutes(rec.in); if (toMinutes(rec.in) > LATE_AFTER) late++; }
+    });
+    const salario = salaryOf(e);
+    const diaria = dates.length ? salario / dates.length : 0;
+    const unjust = absent - just;
+    const desconto = unjust * diaria;
+    const horasFalta = absent * WORKDAY_HOURS;
+    return {...e, map, work, absent, just, unjust, late, one, totalMin, present: work + one, avgIn: inCount ? inSum / inCount : null, salario, diaria, desconto, horasFalta};
+  });
+  return {dates, emps};
+}
+
+function setQuick(q){
+  quick = q;
+  ['cardPeople','cardAbsent','cardLate','cardOne'].forEach(id => document.getElementById(id).classList.remove('on'));
+  const map = {all:'cardPeople', absent:'cardAbsent', late:'cardLate', one:'cardOne'};
+  if (map[quick]) document.getElementById(map[quick]).classList.add('on');
+  render();
+}
+
+function render(){
+  if (!DATA) return;
+  const {dates, emps} = compute();
+  const q = (document.getElementById('search').value || '').trim().toLowerCase();
+
+  const filtered = emps.filter(e => {
+    if (q && !(e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))) return false;
+    if (quick === 'absent' && !e.absent) return false;
+    if (quick === 'late' && !e.late) return false;
+    if (quick === 'one' && !e.one) return false;
+    return true;
+  });
+
+  const sum = fn => emps.reduce((a,e) => a + fn(e), 0);
+  const totalAbs = sum(e => e.absent), totalLate = sum(e => e.late), totalOne = sum(e => e.one);
+
+  document.getElementById('stEmp').textContent = emps.length;
+  document.getElementById('stAbs').textContent = totalAbs;
+  document.getElementById('stLate').textContent = totalLate;
+  document.getElementById('stOne').textContent = totalOne;
+  document.getElementById('periodBadge').textContent = periodLabel(dates);
+  document.getElementById('calTitle').textContent = periodLabel(dates);
+
+  const active = emps.filter(e => e.present > 0).length;
+  document.getElementById('sentence').innerHTML = dates.length
+    ? `Neste ficheiro há <b>${emps.length} pessoas</b> e <b>${dates.length} dias</b> (${dateLong(dates[0])} até ${dateLong(dates[dates.length-1])} de ${dates[dates.length-1].slice(0,4)}). <b>${active}</b> pessoas têm pelo menos uma marcação. No total há <b>${totalAbs} faltas</b>, <b>${totalLate} atrasos</b> (quem entrou depois das 08:15) e <b>${totalOne} dias com só uma marcação</b>.`
+    : 'O ficheiro não tem colunas de data.';
+
+  const filterText = {all:'', absent:'A mostrar só quem tem faltas.', late:'A mostrar só quem chegou tarde.', one:'A mostrar só quem tem dias com uma só marcação.'}[quick];
+  const qText = q ? ` Pesquisa: “${q}”.` : '';
+  document.getElementById('activeFilter').textContent = filterText + qText;
+
+  // resumo para a folha
+  const totalJust = sum(e => e.just), totalUnjust = sum(e => e.unjust), totalDesc = sum(e => e.desconto);
+  document.getElementById('paySummary').innerHTML =
+    `<span>Para a folha: <b>${totalUnjust} dias</b> de falta = <b>${totalUnjust * WORKDAY_HOURS} h</b> · <b>${totalJust}</b> justificadas · desconto total <b style="color:var(--bad)">${fmtKz(totalDesc)}</b></span>` +
+    `<span class="small">Salário base assumido: ${fmtKz(DEFAULT_SALARY)} · 1 dia = ${WORKDAY_HOURS} h. Abra uma pessoa para mudar o salário ou justificar faltas.</span>`;
+
+  // calendário
+  const tbl = document.getElementById('tblMapa');
+  const head = `<thead><tr><th class="emp">Pessoa</th>` +
+    dates.map(d => `<th><span class="dnum">${d.slice(8,10)}/${d.slice(5,7)}</span><span class="dwk">${weekday(d)}</span></th>`).join('') + `</tr></thead>`;
+  if (!filtered.length){
+    tbl.innerHTML = head + `<tbody><tr><td colspan="${dates.length + 1}" class="empty">Ninguém corresponde a este filtro. <button class="btn soft sm" style="margin-left:6px" onclick="clearFilters()">Limpar filtros</button></td></tr></tbody>`;
+    return;
+  }
+  const body = `<tbody>` + filtered.map(e => {
+    const cells = dates.map((d, di) => {
+      const rec = e.map.get(di);
+      if (!rec || (!rec.in && !rec.out)){
+        const just = justOf(e.id, di);
+        if (just) return `<td class="cell c-just" title="${dateLong(d)}: falta justificada (${just})"><span class="c-let">J</span><span class="c-time">justificada</span></td>`;
+        return `<td class="cell c-bad" title="${dateLong(d)}: faltou (sem marcação e sem justificação)"><span class="c-let">F</span><span class="c-time">faltou</span></td>`;
+      }
+      if (rec.in && rec.out){
+        const late = toMinutes(rec.in) > LATE_AFTER;
+        return `<td class="cell ${late ? 'c-late' : 'c-ok'}" title="${dateLong(d)}: entrou ${rec.in}, saiu ${rec.out}${late ? ' — chegou depois das 08:15' : ''}"><span class="c-let">${late ? 'A' : 'P'}</span><span class="c-time">${rec.in}–${rec.out}</span></td>`;
+      }
+      return `<td class="cell c-one" title="${dateLong(d)}: só uma marcação (${rec.in ? 'entrou ' + rec.in + ', sem saída' : 'só saiu ' + rec.out + ', sem entrada'})"><span class="c-let">!</span><span class="c-time">${rec.in ? 'entrou ' + rec.in : 'saiu ' + rec.out}</span></td>`;
+    }).join('');
+    return `<tr class="clickable" onclick="openDetail('${esc(e.id)}')"><td class="emp">${esc(e.name)}</td>${cells}</tr>`;
+  }).join('') + `</tbody>`;
+  tbl.innerHTML = head + body;
+}
+
+function clearFilters(){
+  document.getElementById('search').value = '';
+  setQuick('all');
+}
+
+function statusOf(rec, just){
+  if (!rec || (!rec.in && !rec.out)) return just ? {label:'Falta justificada (' + just + ')', cls:'just'} : {label:'Faltou', cls:'bad'};
+  if (rec.in && rec.out) return toMinutes(rec.in) > LATE_AFTER ? {label:'Chegou tarde', cls:'info'} : {label:'Trabalhou', cls:'ok'};
+  return {label: rec.in ? 'Só entrada' : 'Só saída', cls:'warn'};
+}
+
+function openDetail(id){
+  if (!DATA) return;
+  const {dates, emps} = compute();
+  const e = emps.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('mTitle').textContent = e.name;
+  document.getElementById('mSub').innerHTML = `<span class="badge neutral" style="margin-right:6px">${esc(periodLabel(dates))}</span> ID ${esc(e.id)} · trabalhou ${e.present} de ${dates.length} dias · ${e.absent} faltas · ${e.late} atrasos · ${e.one} dias com só uma marcação · ${fmtHours(e.totalMin)} no total`;
+  const imp = IMPORTED[e.id];
+  const missing = dates.map((d, di) => {
+    const rec = e.map.get(di);
+    return (!rec || (!rec.in && !rec.out)) ? {d, di} : null;
+  }).filter(Boolean);
+  const justRows = missing.map(({d, di}) => {
+    const cur = justOf(e.id, di);
+    return `<div class="just-row"><span><b>${dateLong(d)}</b></span>` +
+      `<select class="inp" onchange="setJustify('${esc(e.id)}', ${di}, this.value)">` +
+      `<option value="">Sem justificação</option>` +
+      JUST_REASONS.map(r => `<option value="${r}" ${cur === r ? 'selected' : ''}>${r}</option>`).join('') +
+      `</select></div>`;
+  }).join('') || '<div class="small muted">Esta pessoa não tem faltas neste período.</div>';
+  const payBox = `<div class="pay-box">
+    <div class="pay-grid">
+      <div><div class="k">Salário base (Kz)</div><input class="input" style="width:130px;margin-top:4px" type="number" min="0" step="1000" value="${e.salario}" onchange="setSalary('${esc(e.id)}', this.value)"><div class="s">pode mudar</div></div>
+      <div><div class="k">Faltas</div><div class="v">${e.absent} dias <span class="small muted">= ${e.horasFalta} h</span></div><div class="s">${e.just} justificada(s) · ${e.unjust} a descontar</div></div>
+      <div><div class="k">Valor por dia</div><div class="v">${fmtKz(e.diaria)}</div><div class="s">salário ÷ ${dates.length} dias</div></div>
+      <div><div class="k">Desconto total</div><div class="v" style="color:var(--bad)">${fmtKz(e.desconto)}</div><div class="s">${e.unjust} × ${fmtKz(e.diaria)}</div></div>
+    </div>
+    <div class="pay-actions">
+      <button class="btn soft sm" onclick="toggleJust()">Justificar falta</button>
+      <button class="btn primary sm" onclick="importToPayroll('${esc(e.id)}')" ${imp ? 'disabled style="opacity:.65;cursor:default"' : ''}>${imp ? 'Importado ✓' : 'Importar'}</button>
+      ${imp ? `<span class="badge ok">já importado para a folha: ${imp.faltas} falta(s) = ${imp.horas} h · desconto ${fmtKz(imp.desconto)}</span>` : ''}
+    </div>
+    <div class="just-box ${JUST_OPEN ? '' : 'hidden'}" id="justBox">
+      <div class="small muted" style="margin-bottom:6px">Escolha o motivo para cada dia de falta. Falta justificada não desconta no salário.</div>
+      ${justRows}
+    </div>
+  </div>`;
+  const rows = dates.map((d, di) => {
+    const rec = e.map.get(di);
+    const just = justOf(e.id, di);
+    const st = statusOf(rec, just);
+    let horas = '—';
+    if (rec && rec.in && rec.out){
+      const m = toMinutes(rec.out) - toMinutes(rec.in);
+      if (m > 0) horas = fmtHours(m);
+    }
+    return `<div class="day-row">
+      <div class="d"><b>${dateLong(d)}</b></div>
+      <div class="t"><span>Entrada: <b>${rec && rec.in ? rec.in : '—'}</b></span><span>Saída: <b>${rec && rec.out ? rec.out : '—'}</b></span><span>Horas: <b>${horas}</b></span></div>
+      <span class="badge ${st.cls}">${st.label}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('mBody').innerHTML = payBox + rows;
+  document.getElementById('modalBg').classList.add('show');
+}
+function closeModal(){ document.getElementById('modalBg').classList.remove('show'); JUST_OPEN = false; }
+function refreshOpen(id){
+  const body = document.getElementById('mBody');
+  const sc = body ? body.scrollTop : 0;
+  render();
+  openDetail(id);
+  if (body) body.scrollTop = sc;
+}
+function setSalary(id, v){
+  const n = Number(String(v).replace(',', '.'));
+  if (n > 0) SALARIES[id] = n; else delete SALARIES[id];
+  refreshOpen(id);
+}
+function setJustify(id, di, reason){
+  JUSTIFIED[id] = JUSTIFIED[id] || {};
+  if (reason) JUSTIFIED[id][di] = reason; else delete JUSTIFIED[id][di];
+  JUST_OPEN = true;
+  refreshOpen(id);
+}
+function toggleJust(){
+  JUST_OPEN = !JUST_OPEN;
+  const b = document.getElementById('justBox');
+  if (b) b.classList.toggle('hidden', !JUST_OPEN);
+}
+function importToPayroll(id){
+  const {emps} = compute();
+  const e = emps.find(x => x.id === id);
+  if (!e) return;
+  IMPORTED[id] = {faltas: e.unjust, justificadas: e.just, horas: e.unjust * WORKDAY_HOURS, desconto: e.desconto};
+  refreshOpen(id);
+  toast(`${e.name} importado para a folha: ${e.unjust} falta(s), ${e.unjust * WORKDAY_HOURS} h, desconto de ${fmtKz(e.desconto)}.`);
+}
+
+function setTab(tab){ /* só existe o modo calendário */ }
+
+function exportCsv(){
+  if (!DATA) return;
+  const {dates, emps} = compute();
+  const lines = [['Employee ID','Name','Dias trabalhados','Faltas','Atrasos','Dias com so uma marcacao','Total horas'].join(';')];
+  [...emps].sort((a,b) => a.name.localeCompare(b.name)).forEach(e => {
+    lines.push([e.id, '"' + e.name.replace(/"/g,'""') + '"', e.present, e.absent, e.late, e.one, fmtHours(e.totalMin)].join(';'));
+  });
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `assiduidade_${dates[0]}_${dates[dates.length - 1]}.csv`; a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Resumo descarregado.');
+}
+
+function loadData(d, isDemo){
+  DATA = d;
+  SALARIES = {}; JUSTIFIED = {}; IMPORTED = {}; JUST_OPEN = false;
+  document.getElementById('content').classList.remove('hidden');
+  const el = document.getElementById('fileInfo');
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="name">📄 ${esc(d.label)} ${isDemo ? '<span class="badge neutral">exemplo</span>' : '<span class="badge ok">carregado</span>'}</div>
+    <div class="small muted">${d.employees.length} pessoas · ${d.dates.length} dias${d.meta && d.meta.headerRow ? ' · dados lidos a partir da linha ' + d.meta.headerRow : ''}</div>`;
+  document.getElementById('search').value = '';
+  setQuick('all');
+}
+
+function handleFile(file){
+  if (!file) return;
+  const name = file.name || 'ficheiro';
+  if (!/\.(xls|xlsx)$/i.test(name)){ toast('Escolha um ficheiro .xls ou .xlsx.'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const wb = XLSX.read(new Uint8Array(ev.target.result), {type:'array'});
+      const d = parseWorkbook(wb, name);
+      loadData(d, false);
+      toast(`Ficheiro lido: ${d.employees.length} pessoas, ${d.dates.length} dias.`);
+    } catch (err){
+      toast('Não consegui ler o ficheiro: ' + (err && err.message ? err.message : 'formato não reconhecido'));
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+const drop = document.getElementById('drop');
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleFile(f); });
+document.getElementById('fileInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) handleFile(f); e.target.value = ''; });
+
+loadData(Object.assign({}, DEMO, {label:'05AttendanceRecord ASSINUIDADE RC-GP.xls', meta:{headerRow:4, dateCount:DEMO.dates.length}}), true);
+</script>
+</body>
+</html>

@@ -106,11 +106,12 @@ Deno.serve(async (req) => {
       return json(422, { ok: false, error: 'O convite não tem e-mail associado.' });
     }
 
+    const inviteName = typeof invite.data?.name === 'string' ? invite.data.name.trim() : '';
     const { data: created, error: createError } = await admin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
-      user_metadata: { name: name || email.split('@')[0] },
+      user_metadata: { name: name || inviteName || email.split('@')[0] },
     });
     if (createError || !created.user) {
       const message = createError?.message ?? '';

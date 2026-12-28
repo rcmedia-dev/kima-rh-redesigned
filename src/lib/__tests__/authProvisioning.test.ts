@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Regressão do bug "dados nunca chegam ao Supabase": com a confirmação de
- * e-mail ativa, o registo não tem sessão e nunca provisiona a empresa; no
- * login seguinte, sem membership, a app caía para um tenant fictício
- * (hash do e-mail) cujas escritas a RLS rejeitava sempre.
+ * Sessão online: a empresa e o papel vêm sempre da membership no Supabase.
+ * Sem membership, a empresa é provisionada no primeiro login (owner).
  */
 const mocks = vi.hoisted(() => ({
   resolveMembershipForUser: vi.fn(),
@@ -13,7 +11,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../supabase/provisioning', () => mocks);
 
-import { isHashTenantId, resolveSupabaseAccess } from '../auth';
+import { resolveSupabaseAccess } from '../auth';
+import { ALL_PERMISSIONS, NO_PERMISSIONS, permissionsForRole } from '../permissions';
 
 const owner = {
   id: 'user-1',
@@ -32,23 +31,55 @@ beforeEach(() => {
 });
 
 describe('resolveSupabaseAccess', () => {
-  it('usa a membership existente e não provisiona', async () => {
+  it('colaborador entra no portal do colaborador', async () => {
     mocks.resolveMembershipForUser.mockResolvedValue({ tenantId: 'tenant-real', role: 'colaborador' });
 
     await expect(resolveSupabaseAccess(owner)).resolves.toEqual({
       tenantId: 'tenant-real',
       role: 'employee',
+      memberRole: 'colaborador',
+      permissions: NO_PERMISSIONS,
     });
     expect(mocks.provisionCompany).not.toHaveBeenCalled();
   });
 
-  it('sem membership provisiona a empresa no primeiro login', async () => {
+  it('owner tem todas as permissões', async () => {
+    mocks.resolveMembershipForUser.mockResolvedValue({ tenantId: 'tenant-real', role: 'owner' });
+
+    await expect(resolveSupabaseAccess(owner)).resolves.toEqual({
+      tenantId: 'tenant-real',
+      role: 'admin',
+      memberRole: 'owner',
+      permissions: ALL_PERMISSIONS,
+    });
+  });
+
+  it('rh fica com as permissões atribuídas, normalizadas', async () => {
+    mocks.resolveMembershipForUser.mockResolvedValue({
+      tenantId: 'tenant-real',
+      role: 'rh',
+      permissions: { employees: 'edit', payroll: 'view', dashboard: 'edit', bogus: 'edit' },
+    });
+
+    const access = await resolveSupabaseAccess(owner);
+    expect(access.role).toBe('admin');
+    expect(access.memberRole).toBe('rh');
+    expect(access.permissions.employees).toBe('edit');
+    expect(access.permissions.payroll).toBe('view');
+    expect(access.permissions.leave).toBe('none');
+    // Visão Geral é apenas ver.
+    expect(access.permissions.dashboard).toBe('view');
+  });
+
+  it('sem membership provisiona a empresa no primeiro login como owner', async () => {
     mocks.resolveMembershipForUser.mockResolvedValue(null);
     mocks.provisionCompany.mockResolvedValue('tenant-novo');
 
     await expect(resolveSupabaseAccess(owner)).resolves.toEqual({
       tenantId: 'tenant-novo',
       role: 'admin',
+      memberRole: 'owner',
+      permissions: ALL_PERMISSIONS,
     });
     expect(mocks.provisionCompany).toHaveBeenCalledWith(
       expect.objectContaining({ companyName: 'Empresa X', nif: '5000000000' })
@@ -64,19 +95,20 @@ describe('resolveSupabaseAccess', () => {
     );
   });
 
-  it('sem id de utilizador mantém o fallback de demonstração', async () => {
-    const result = await resolveSupabaseAccess({ email: 'demo@empresa.com', name: '' });
-
-    expect(result.tenantId).toMatch(/^empresa-/);
+  it('sem id de utilizador não há acesso (não existe modo local)', async () => {
+    await expect(resolveSupabaseAccess({ email: 'demo@empresa.com', name: '' })).rejects.toThrow(
+      /Sessão inválida/
+    );
     expect(mocks.provisionCompany).not.toHaveBeenCalled();
   });
 });
 
-describe('isHashTenantId', () => {
-  it('reconhece o tenant fictício derivado do e-mail', () => {
-    expect(isHashTenantId('empresa-811c9dc501000193')).toBe(true);
-    expect(isHashTenantId('tenant-17ea90b8-07d5-4be2-9b56-aeadf81ffc0a')).toBe(false);
-    expect(isHashTenantId('demo')).toBe(false);
-    expect(isHashTenantId('')).toBe(false);
+describe('permissionsForRole', () => {
+  it('colaborador não tem permissões de gestão', () => {
+    expect(permissionsForRole('colaborador', { employees: 'edit' })).toEqual(NO_PERMISSIONS);
+  });
+
+  it('rh sem dados fica sem acesso', () => {
+    expect(permissionsForRole('rh', null)).toEqual(NO_PERMISSIONS);
   });
 });

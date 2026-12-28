@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kima RH — Aprovações (redesign para aprovação)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── Tokens ─────────────────────────────────────────────────────────────── */
+  :root {
+    --canvas: #f1eefb;
+    --card: #ffffff;
+    --surface-2: #fbfaff;
+    --line: #e8e3f7;
+    --line-soft: #f3f0fc;
+
+    --ink: #191436;
+    --body: #3f3b5f;
+    --muted: #6d688d;
+    --subtle: #9b96b9;
+
+    --brand: #7c3aed;
+    --brand-strong: #6d28d9;
+    --brand-ink: #5b21b6;
+    --brand-soft: #f4f1ff;
+    --brand-tint: #e9e3fd;
+    --indigo: #6366f1;
+
+    --mint: #10b981;
+    --mint-ink: #047857;
+    --mint-soft: #e9fbf3;
+
+    --amber: #f59e0b;
+    --amber-ink: #b45309;
+    --amber-soft: #fff6e5;
+
+    --rose: #f43f5e;
+    --rose-ink: #be123c;
+    --rose-soft: #fff0f2;
+
+    --rail: #1e293b;
+
+    --display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+    --shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 24px 44px -36px rgba(35, 20, 90, .5);
+    --r-card: 20px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--body);
+    background:
+      radial-gradient(900px 520px at 90% -8%, rgba(245, 158, 11, .13), transparent 62%),
+      radial-gradient(1000px 640px at -4% 18%, rgba(124, 58, 237, .12), transparent 58%),
+      radial-gradient(700px 500px at 70% 100%, rgba(99, 102, 241, .10), transparent 60%),
+      var(--canvas);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  /* textura de papel muito leve */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  h1, h2, h3, p { margin: 0; }
+  svg.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+
+  /* ── Estrutura ──────────────────────────────────────────────────────────── */
+  .app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+  /* ── Sidebar (mantida igual à aplicação) ────────────────────────────────── */
+  .rail {
+    position: sticky; top: 0; height: 100vh; width: 256px; flex: none;
+    display: flex; flex-direction: column;
+    background: var(--rail);
+    color: #cbd5e1;
+    z-index: 10;
+  }
+  .rail-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 20px; }
+  .rail-logo {
+    width: 36px; height: 36px; flex: none; border-radius: 9px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 700; font-size: 12.5px;
+  }
+  .rail-id { min-width: 0; }
+  .rail-id strong { display: block; color: #fff; font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+  .rail-id span { display: block; color: #94a3b8; font-size: 11.5px; line-height: 1.4; }
+  .rail-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; }
+  .grp + .grp { margin-top: 4px; }
+  .grp-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; min-height: 44px; padding: 8px 12px;
+    border-radius: 9px; color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  }
+  .grp-btn:hover { background: rgba(255, 255, 255, .05); color: #e2e8f0; }
+  .grp-btn svg { width: 14px; height: 14px; flex: none; }
+  .grp-items { padding-top: 2px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; height: 44px; padding: 0 12px;
+    border-radius: 9px; color: #cbd5e1; font-size: 13px; font-weight: 400;
+    transition: background-color .15s, color .15s;
+  }
+  .nav-item:hover { background: rgba(255, 255, 255, .05); color: #fff; }
+  .nav-item.active {
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 600;
+  }
+  .nav-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .nav-l span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item .ic { color: #94a3b8; }
+  .nav-item.active .ic { color: #fff; }
+  .nav-item:hover .ic { color: #e2e8f0; }
+  .nav-item .dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; flex: none; }
+  .rail-foot { flex: none; border-top: 1px solid rgba(255, 255, 255, .1); padding: 12px; }
+
+  /* ── Coluna de conteúdo ─────────────────────────────────────────────────── */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 9;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    height: 64px; padding: 0 24px;
+    background: linear-gradient(180deg, rgba(241, 238, 251, .92), rgba(241, 238, 251, .74));
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(124, 58, 237, .09);
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+  .crumb-logo {
+    width: 24px; height: 24px; border-radius: 7px; flex: none;
+    display: grid; place-items: center; font-size: 9px; font-weight: 700;
+    color: #fff; background: linear-gradient(135deg, #7c3aed, #6366f1);
+  }
+  .crumbs .co { color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumbs .sep { color: var(--subtle); }
+  .crumbs strong { color: var(--ink); font-weight: 600; }
+  .top-right { display: flex; align-items: center; gap: 6px; }
+  .sync {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line);
+    font-size: 11.5px; font-weight: 600; color: var(--muted);
+  }
+  .sync i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+  .icon-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 12px;
+    display: grid; place-items: center; color: var(--body);
+    transition: background-color .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--brand-soft); color: var(--brand-ink); }
+  .icon-btn .ic { width: 18px; height: 18px; }
+  .icon-btn .badge {
+    position: absolute; top: 4px; right: 4px;
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+    display: grid; place-items: center;
+    background: var(--rose); color: #fff; font-size: 10px; font-weight: 700;
+    box-shadow: 0 0 0 2px var(--canvas);
+  }
+  .user-chip {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 10px 4px 4px; border-radius: 12px;
+    transition: background-color .15s;
+  }
+  .user-chip:hover { background: var(--brand-soft); }
+  .user-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+
+  .wrap { width: 100%; max-width: 1320px; margin: 0 auto; padding: 22px 24px 56px; }
+  .wrap > * + * { margin-top: 20px; }
+
+  /* ── Avatares ───────────────────────────────────────────────────────────── */
+  .av {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 34px; height: 34px; border-radius: 50%;
+    font-size: 11px; font-weight: 700; letter-spacing: -.02em;
+  }
+  .av.t-brand { background: var(--brand-tint); color: var(--brand-ink); }
+  .av.t-indigo { background: var(--brand-soft); color: var(--brand-ink); }
+  .av.t-mint { background: var(--mint-soft); color: var(--mint-ink); }
+  .av.t-info { background: #eef3ff; color: #1d4ed8; }
+  .av.t-amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .av.t-neutral { background: #f1f0f7; color: var(--muted); }
+
+  /* ── Hero: turno de hoje ────────────────────────────────────────────────── */
+  .hero {
+    position: relative; overflow: hidden;
+    border-radius: 26px;
+    padding: 30px 32px 64px;
+    color: #fff;
+    background:
+      radial-gradient(440px 280px at 90% -6%, rgba(251, 146, 60, .40), transparent 66%),
+      radial-gradient(560px 340px at 8% 112%, rgba(99, 102, 241, .48), transparent 66%),
+      linear-gradient(118deg, #1b1540 0%, #261b5e 52%, #3b1f86 100%);
+    box-shadow: 0 34px 60px -40px rgba(35, 18, 95, .7);
+  }
+  .hero::before {
+    content: "";
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.3px);
+    background-size: 18px 18px;
+    -webkit-mask-image: linear-gradient(104deg, transparent 24%, #000 86%);
+    mask-image: linear-gradient(104deg, transparent 24%, #000 86%);
+    opacity: .55;
+    pointer-events: none;
+  }
+  .hero-grid {
+    position: relative;
+    display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 32px; align-items: center;
+  }
+  .date {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .74);
+  }
+  .date .ic { width: 15px; height: 15px; color: #fbbf24; }
+  .hero h1 {
+    margin-top: 12px;
+    font-family: var(--display);
+    font-size: 38px; line-height: 1.06; font-weight: 700; letter-spacing: -.025em;
+  }
+  .hero .lead {
+    margin-top: 12px; max-width: 46ch;
+    font-size: 13.5px; line-height: 1.6; color: rgba(255, 255, 255, .76);
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 12px;
+    background: #fff; color: #241646;
+    font-size: 13px; font-weight: 700;
+    box-shadow: 0 14px 26px -14px rgba(0, 0, 0, .6);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 18px 30px -14px rgba(0, 0, 0, .65); }
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .24);
+    color: rgba(255, 255, 255, .9); font-size: 13px; font-weight: 600;
+    transition: background-color .15s;
+  }
+  .btn-ghost:hover { background: rgba(255, 255, 255, .09); }
+
+  /* Pulso da equipa */
+  .pulse {
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: 18px;
+    padding: 16px 18px 14px;
+    backdrop-filter: blur(8px);
+  }
+  .pulse-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .pulse-title { font-size: 13px; font-weight: 700; color: #fff; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, .72); }
+  .live i {
+    width: 6px; height: 6px; border-radius: 50%; background: #4ade80;
+    animation: pulse-ring 2.2s ease-out infinite;
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .55); }
+    70% { box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 14px; }
+  .day {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    padding: 8px 0 7px; border-radius: 12px;
+  }
+  .day .dow { font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, .55); }
+  .day .stack { display: flex; flex-direction: column; gap: 3px; }
+  .seg { width: 14px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .15); }
+  .seg.p { background: #4ade80; }
+  .seg.a { background: #fbbf24; }
+  .seg.l { background: #c4b5fd; }
+  .day .num { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, .68); font-variant-numeric: tabular-nums; }
+  .day.today { background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+  .day.today .dow, .day.today .num { color: #fff; }
+  .day.future .seg { background: rgba(255, 255, 255, .1); }
+  .pulse-foot { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 12px; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .68); }
+  .pulse-foot span { display: inline-flex; align-items: center; gap: 5px; }
+  .pulse-foot i { width: 7px; height: 7px; border-radius: 50%; }
+  .pulse-foot .k-p { background: #4ade80; }
+  .pulse-foot .k-a { background: #fbbf24; }
+  .pulse-foot .k-l { background: #c4b5fd; }
+  .pulse-foot .k-n { background: rgba(255, 255, 255, .25); }
+
+  /* ── Resumo (4 indicadores) ─────────────────────────────────────────────── */
+  .summary {
+    position: relative; z-index: 2;
+    margin: -38px 22px 0;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow);
+  }
+  .stat { display: flex; align-items: center; gap: 13px; padding: 18px 20px; min-width: 0; }
+  .stat + .stat { border-left: 1px solid var(--line-soft); }
+  .stat-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+  .stat-ico .ic { width: 18px; height: 18px; }
+  .tint-brand { background: var(--brand-soft); color: var(--brand); }
+  .tint-mint { background: var(--mint-soft); color: var(--mint); }
+  .tint-amber { background: var(--amber-soft); color: var(--amber); }
+  .tint-info { background: var(--brand-tint); color: #4f46e5; }
+  .stat-txt { min-width: 0; }
+  .stat .label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .value {
+    font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.15;
+    letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums;
+  }
+  .stat .hint { font-size: 11px; color: var(--subtle); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Cartões ────────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 0; }
+  .card-title { font-family: var(--display); font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); line-height: 1.25; }
+  .card-sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .card-body { padding: 16px 22px 20px; }
+
+  .row-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; align-items: stretch; }
+  .row-2.start { align-items: start; }
+  .row-2 > .card { display: flex; flex-direction: column; }
+  .row-2 > .card > .card-body { flex: 1; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .chip.amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .chip.brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .chip.mint { background: var(--mint-soft); color: var(--mint-ink); }
+
+  .mini-kpi {
+    display: flex; align-items: baseline; gap: 7px;
+    padding: 8px 13px; border-radius: 12px;
+    background: var(--mint-soft); color: var(--mint-ink);
+    font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  }
+  .mini-kpi b { font-family: var(--display); font-size: 17px; font-weight: 700; line-height: 1; color: #065f46; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; }
+
+  .link-btn {
+    font-size: 12.5px; font-weight: 600; color: var(--brand-ink);
+    padding: 6px 8px; border-radius: 8px; white-space: nowrap;
+    transition: background-color .15s;
+  }
+  .link-btn:hover { background: var(--brand-soft); }
+
+  /* Pedidos à espera */
+  .req {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 14px;
+    border: 1px solid var(--line-soft);
+    background: var(--surface-2);
+    border-radius: 14px;
+    transition: border-color .15s, background-color .15s;
+  }
+  .req:hover { border-color: var(--brand-tint); background: #fff; }
+  .req + .req { margin-top: 10px; }
+  .req .av { width: 38px; height: 38px; font-size: 12px; }
+  .req-info { flex: 1; min-width: 0; }
+  .req-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .req-meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .req-dates { font-size: 11.5px; color: var(--subtle); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .req-actions { display: flex; gap: 6px; flex: none; }
+  .btn-approve, .btn-deny {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 34px; padding: 0 12px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+    transition: background-color .15s, color .15s, border-color .15s;
+  }
+  .btn-approve { background: var(--mint-soft); color: var(--mint-ink); }
+  .btn-approve:hover { background: #d3f6e7; }
+  .btn-deny { background: #fff; border: 1px solid var(--line); color: var(--muted); }
+  .btn-deny:hover { background: var(--rose-soft); border-color: #fbd5dc; color: var(--rose-ink); }
+  .btn-approve .ic, .btn-deny .ic { width: 13px; height: 13px; }
+
+  /* Ações rápidas */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .action {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 12px; border-radius: 14px;
+    border: 1px solid var(--line-soft); background: var(--surface-2);
+    text-align: left;
+    transition: transform .15s, border-color .15s, background-color .15s;
+  }
+  .action:hover { transform: translateY(-1px); border-color: var(--brand-tint); background: var(--brand-soft); }
+  .action-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+  .action-ico .ic { width: 16px; height: 16px; }
+  .action-label { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+
+  /* Equipa */
+  .person {
+    display: grid; grid-template-columns: minmax(160px, 1.5fr) minmax(100px, .9fr) auto auto;
+    align-items: center; gap: 12px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line-soft);
+  }
+  .person:first-child { border-top: 0; padding-top: 2px; }
+  .person-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .person-id strong { display: block; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person-id span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dept { display: inline-flex; align-items: center; width: fit-content; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .dept.d-brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .dept.d-mint { background: var(--mint-soft); color: var(--mint-ink); }
+  .dept.d-amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .dept.d-indigo { background: var(--brand-tint); color: var(--brand-ink); }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--mint-ink); white-space: nowrap; }
+  .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+  .status.off { color: var(--subtle); }
+  .status.off i { background: var(--subtle); }
+  .since { font-size: 11.5px; color: var(--subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* Atividade */
+  .feed { display: flex; flex-direction: column; gap: 14px; }
+  .feed-item { display: flex; gap: 11px; }
+  .feed-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+  .feed-ico .ic { width: 14px; height: 14px; }
+  .feed-txt { min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .feed-txt b { color: var(--ink); font-weight: 700; }
+  .feed-time { display: block; margin-top: 2px; font-size: 11px; color: var(--subtle); font-variant-numeric: tabular-nums; }
+  .feed-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+
+  /* ── Movimento ──────────────────────────────────────────────────────────── */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  .hero-left > * { animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; }
+  .hero-left > *:nth-child(1) { animation-delay: .05s; }
+  .hero-left > *:nth-child(2) { animation-delay: .12s; }
+  .hero-left > *:nth-child(3) { animation-delay: .19s; }
+  .hero-left > *:nth-child(4) { animation-delay: .26s; }
+  .pulse { animation: rise .55s cubic-bezier(.2, .7, .2, 1) .22s both; }
+  .summary { animation: rise .55s cubic-bezier(.2, .7, .2, 1) .32s both; }
+  .row-2 { animation: rise .5s cubic-bezier(.2, .7, .2, 1) .42s both; }
+
+  /* ── Responsivo ─────────────────────────────────────────────────────────── */
+  @media (max-width: 1180px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 22px; }
+    .pulse { max-width: 460px; }
+    .summary { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n + 3) { border-top: 1px solid var(--line-soft); }
+    .row-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 1023px) {
+    .rail { display: none; }
+    .topbar { padding: 0 16px; }
+    .wrap { padding: 16px 16px 44px; }
+    .hero { padding: 24px 22px 58px; }
+    .hero h1 { font-size: 30px; }
+    .summary { margin-left: 12px; margin-right: 12px; }
+    .user-name { display: none; }
+    .sync { display: none; }
+  }
+  @media (max-width: 639px) {
+    .hero-actions { flex-direction: column; }
+    .hero-actions .btn-primary, .hero-actions .btn-ghost { justify-content: center; }
+    .pulse { max-width: none; }
+    .summary { grid-template-columns: 1fr; margin: -34px 10px 0; }
+    .stat + .stat { border-left: 0; border-top: 1px solid var(--line-soft); }
+    .req { flex-wrap: wrap; }
+    .req-actions { width: 100%; padding-left: 50px; }
+    .person { grid-template-columns: 1fr auto; }
+    .person .dept, .person .since { display: none; }
+    .card-head { padding: 18px 18px 0; }
+    .card-body { padding: 14px 18px 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* ── Aprovações ────────────────────────────────────────────────────────── */
+  .btn-primary, .btn-ghost { text-decoration: none; }
+  .queue { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .15); border-radius: 18px; padding: 16px 18px 14px; backdrop-filter: blur(8px); }
+  .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .queue-title { font-size: 13px; font-weight: 700; color: #fff; }
+  .queue-total { display: flex; align-items: baseline; gap: 7px; margin-top: 12px; }
+  .queue-total b { font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
+  .queue-total span { font-size: 12px; color: rgba(255, 255, 255, .72); }
+  .queue-bar { display: flex; gap: 4px; margin-top: 13px; height: 8px; }
+  .queue-bar i { display: block; height: 100%; border-radius: 999px; }
+  .queue-bar .qb-amber { width: 33.4%; background: #fbbf24; }
+  .queue-bar .qb-violet { width: 50%; background: #c4b5fd; }
+  .queue-bar .qb-sky { width: 16.6%; background: #7dd3fc; }
+  .queue-foot { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 12px; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .68); }
+  .queue-foot span { display: inline-flex; align-items: center; gap: 5px; }
+  .queue-foot i { width: 7px; height: 7px; border-radius: 50%; }
+  .queue-foot .k-amber { background: #fbbf24; }
+  .queue-foot .k-violet { background: #c4b5fd; }
+  .queue-foot .k-sky { background: #7dd3fc; }
+
+  .summary.three { grid-template-columns: repeat(3, 1fr); }
+  .stat-ico.tint-info { background: var(--brand-tint); color: #4f46e5; }
+
+  .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
+  .count-chip.amber { background: var(--amber-soft); border-color: transparent; color: var(--amber-ink); }
+  .count-chip.brand { background: var(--brand-soft); border-color: transparent; color: var(--brand-ink); }
+  .count-chip.info { background: var(--brand-tint); border-color: transparent; color: #4f46e5; }
+
+  .appr { display: flex; align-items: flex-start; gap: 13px; padding: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); border-radius: 14px; transition: border-color .15s, background-color .15s; }
+  .appr + .appr { margin-top: 10px; }
+  .appr:hover { border-color: var(--brand-tint); background: #fff; }
+  .appr .av { width: 40px; height: 40px; font-size: 12.5px; }
+  .appr-info { flex: 1; min-width: 0; }
+  .appr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .appr-name { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .appr-meta { margin-top: 3px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .appr-reason { margin-top: 8px; padding: 8px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line-soft); font-size: 12px; color: var(--body); max-width: 560px; }
+  .appr-reason b { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--subtle); margin-bottom: 2px; }
+  .appr-reason.empty { color: var(--subtle); font-style: italic; }
+  .appr-attach { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 11.5px; color: var(--subtle); }
+  .appr-attach .ic { width: 12px; height: 12px; }
+  .appr-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
+  .appr-actions .btn-approve, .appr-actions .btn-deny { height: 38px; width: 100%; padding: 0 16px; justify-content: center; border-radius: 11px; font-size: 12.5px; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .chip.amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .chip.brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .chip.mint { background: var(--mint-soft); color: var(--mint-ink); }
+
+  .pay { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+  .pay:first-child { border-top: 0; padding-top: 2px; }
+  .pay-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .pay-id strong { display: block; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pay-id div span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--body); font-size: 12px; font-weight: 700; white-space: nowrap; transition: border-color .15s, color .15s, background-color .15s; }
+  .btn-outline:hover { border-color: var(--brand-tint); background: var(--brand-soft); color: var(--brand-ink); }
+  .btn-outline .ic { width: 13px; height: 13px; }
+
+  .point { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1px solid var(--line-soft); background: var(--surface-2); border-radius: 14px; }
+  .point .av { width: 38px; height: 38px; font-size: 12px; }
+  .point-info { flex: 1; min-width: 0; }
+
+  .stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+  .decision-note { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--brand-tint); background: linear-gradient(120deg, #f7f4ff, #fff 70%); }
+  .decision-note .dn-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); flex: none; }
+  .decision-note strong { display: block; font-size: 13px; color: var(--ink); font-weight: 700; }
+  .decision-note p { margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .note-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .note-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+
+  .sections-rise { animation: rise .5s cubic-bezier(.2, .7, .2, 1) .42s both; }
+
+  @media (max-width: 1180px) {
+    .summary.three { grid-template-columns: repeat(3, 1fr); }
+    .summary.three .stat:nth-child(3) { border-left: 1px solid var(--line-soft); }
+    .summary.three .stat:nth-child(n + 3) { border-top: 0; }
+    .queue { max-width: 460px; }
+  }
+  @media (max-width: 900px) {
+    .summary.three { grid-template-columns: 1fr; margin-left: 12px; margin-right: 12px; }
+    .summary.three .stat + .stat { border-left: 0; border-top: 1px solid var(--line-soft); }
+    .queue { max-width: none; }
+  }
+  @media (max-width: 639px) {
+    .summary.three { grid-template-columns: 1fr; margin: -34px 10px 0; }
+    .appr { flex-wrap: wrap; }
+    .appr-actions { flex-direction: row; width: 100%; padding-left: 53px; }
+    .appr-actions .btn-approve, .appr-actions .btn-deny { flex: 1; width: auto; }
+    .pay { grid-template-columns: minmax(0, 1fr) auto; }
+    .pay .chip { display: none; }
+    .point { flex-wrap: wrap; }
+    .point .btn-outline { width: 100%; margin-left: 50px; justify-content: center; }
+  }
+
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── Sidebar (igual à aplicação atual) ──────────────────────────────── -->
+  <aside class="rail" aria-label="Menu de navegação">
+    <div class="rail-head">
+      <div class="rail-logo" aria-hidden="true">RH</div>
+      <div class="rail-id">
+        <strong>Kima RH</strong>
+        <span>Recursos Humanos</span>
+      </div>
+    </div>
+
+    <nav class="rail-nav" aria-label="Secções da aplicação">
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Geral</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+              <span>Visão Geral</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item active" aria-current="page">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+              <span>Aprovações</span>
+            </span>
+                      <span class="dot"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Pessoas</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Funcionários</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+              <span>Cargos</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
+              <span>Departamentos</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Jornada</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+              <span>Frequência</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Escalas</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+              <span>Licenças e Férias</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>
+              <span>Eventos e Agenda</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Administração</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+              <span>Folha de Pagamento</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="rail-foot">
+      <button type="button" class="nav-item">
+        <span class="nav-l">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Configurações</span>
+        </span>
+      </button>
+    </div>
+    </aside>
+
+  <!-- ── Conteúdo ───────────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <header class="topbar">
+      <div class="crumbs">
+        <div class="crumb-logo" aria-hidden="true">RH</div>
+        <span class="co">Kima RH</span>
+        <span class="sep">/</span>
+        <strong>Aprovações</strong>
+      </div>
+      <div class="top-right">
+        <span class="sync" role="status"><i></i>Sincronizado</span>
+        <button type="button" class="icon-btn" aria-label="Ativar tema escuro" title="Tema escuro">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label="Notificações (2 não lidas)" title="Notificações">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="badge">2</span>
+        </button>
+        <button type="button" class="user-chip">
+          <span class="av t-brand" aria-hidden="true">AC</span>
+          <span class="user-name">Aline Costa</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="wrap">
+
+      <!-- Hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-grid">
+          <div class="hero-left">
+            <p class="date">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Quarta-feira, 23 de dezembro
+            </p>
+            <h1 id="hero-title">Aprovações</h1>
+            <p class="lead">Tudo o que aguarda a tua decisão: 2 pedidos de ausência, 3 lançamentos de folha por aprovar e 1 ponto por justificar.</p>
+            <div class="hero-actions">
+              <a class="btn-primary" href="#ausencias">
+                <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                Ver pedidos de ausência
+              </a>
+              <a class="btn-ghost" href="#folha">
+                <svg class="ic" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                Abrir folha do mês
+              </a>
+            </div>
+          </div>
+
+          <div class="queue" aria-label="Fila de decisões">
+            <div class="queue-head">
+              <span class="queue-title">Fila de decisões</span>
+              <span class="live"><i></i>Em direto</span>
+            </div>
+            <div class="queue-total"><b>6</b><span>itens à espera de decisão</span></div>
+            <div class="queue-bar" aria-hidden="true">
+              <i class="qb-amber"></i><i class="qb-violet"></i><i class="qb-sky"></i>
+            </div>
+            <div class="queue-foot">
+              <span><i class="k-amber"></i>Licenças 2</span>
+              <span><i class="k-violet"></i>Folha 3</span>
+              <span><i class="k-sky"></i>Pontos 1</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resumo -->
+      <section class="summary three" aria-label="Itens pendentes">
+        <div class="stat">
+          <div class="stat-ico tint-amber">
+            <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+          </div>
+          <div class="stat-txt">
+            <p class="label">Férias e licenças</p>
+            <p class="value">2</p>
+            <p class="hint">a aguardar decisão</p>
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-ico tint-brand">
+            <svg class="ic" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+          </div>
+          <div class="stat-txt">
+            <p class="label">Folha do mês</p>
+            <p class="value">3</p>
+            <p class="hint">rascunhos em dezembro</p>
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-ico tint-info">
+            <svg class="ic" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+          </div>
+          <div class="stat-txt">
+            <p class="label">Pontos por justificar</p>
+            <p class="value">1</p>
+            <p class="hint">atraso sem observações</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pedidos de ausência -->
+      <section class="card" id="ausencias" aria-labelledby="aus-title" style="animation: rise .5s cubic-bezier(.2,.7,.2,1) .42s both;">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="aus-title">Pedidos de ausência</h2>
+            <p class="card-sub">A decisão exige motivo e fica registada na auditoria.</p>
+          </div>
+          <span class="count-chip amber" aria-label="2 pedidos pendentes">2</span>
+        </div>
+        <div class="card-body">
+          <div class="appr">
+            <span class="av t-indigo" aria-hidden="true">JS</span>
+            <div class="appr-info">
+              <div class="appr-top">
+                <span class="appr-name">João Silva</span>
+                <span class="chip brand">Férias</span>
+                <span class="dept d-brand">Engenharia</span>
+              </div>
+              <p class="appr-meta">5 a 16 de janeiro de 2027 · 9 dias úteis · <span style="white-space:nowrap">saldo 22/22</span></p>
+              <p class="appr-reason empty"><b>Motivo do colaborador</b>Sem motivo indicado.</p>
+            </div>
+            <div class="appr-actions">
+              <button type="button" class="btn-approve">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                Aprovar
+              </button>
+              <button type="button" class="btn-deny">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                Rejeitar
+              </button>
+            </div>
+          </div>
+
+          <div class="appr">
+            <span class="av t-amber" aria-hidden="true">RO</span>
+            <div class="appr-info">
+              <div class="appr-top">
+                <span class="appr-name">Roberto Oliveira</span>
+                <span class="chip brand">Pessoal</span>
+                <span class="dept d-amber">Vendas</span>
+              </div>
+              <p class="appr-meta">28 de novembro de 2026 · 1 dia</p>
+              <p class="appr-reason"><b>Motivo do colaborador</b>Assunto pessoal.</p>
+            </div>
+            <div class="appr-actions">
+              <button type="button" class="btn-approve">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                Aprovar
+              </button>
+              <button type="button" class="btn-deny">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                Rejeitar
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Folha + pontos -->
+      <div class="row-2 start sections-rise">
+        <section class="card" id="folha" aria-labelledby="folha-title">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="folha-title">Folha do período</h2>
+              <p class="card-sub">Lançamentos em rascunho de Dezembro de 2026</p>
+            </div>
+            <button type="button" class="link-btn">Abrir folha</button>
+          </div>
+          <div class="card-body">
+            <div class="pay">
+              <div class="pay-id">
+                <span class="av t-amber" aria-hidden="true">RO</span>
+                <div style="min-width:0;"><strong>Roberto Oliveira</strong><span>Vendas · 320 000 AOA</span></div>
+              </div>
+              <span class="chip amber"><i class="dot"></i>Rascunho</span>
+              <button type="button" class="btn-outline">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                Aprovar
+              </button>
+            </div>
+
+            <div class="pay">
+              <div class="pay-id">
+                <span class="av t-neutral" aria-hidden="true">CS</span>
+                <div style="min-width:0;"><strong>Carlos Souza</strong><span>Design · 390 000 AOA</span></div>
+              </div>
+              <span class="chip amber"><i class="dot"></i>Rascunho</span>
+              <button type="button" class="btn-outline">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                Aprovar
+              </button>
+            </div>
+
+            <div class="pay">
+              <div class="pay-id">
+                <span class="av t-indigo" aria-hidden="true">DL</span>
+                <div style="min-width:0;"><strong>Diana Lima</strong><span>Engenharia · 720 000 AOA</span></div>
+              </div>
+              <span class="chip amber"><i class="dot"></i>Rascunho</span>
+              <button type="button" class="btn-outline">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                Aprovar
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div class="stack">
+          <section class="card" id="pontos" aria-labelledby="pontos-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="pontos-title">Pontos por justificar</h2>
+                <p class="card-sub">Atrasos e ausências sem observações</p>
+              </div>
+              <span class="count-chip info" aria-label="1 ponto por justificar">1</span>
+            </div>
+            <div class="card-body">
+              <div class="point">
+                <span class="av t-mint" aria-hidden="true">MS</span>
+                <div class="point-info">
+                  <div class="appr-top">
+                    <span class="appr-name">Maria Santos</span>
+                    <span class="chip amber"><i class="dot"></i>Atraso</span>
+                  </div>
+                  <p class="appr-meta">24 de novembro de 2026 · Marketing · entrada 08:10</p>
+                </div>
+                <button type="button" class="btn-outline">Corrigir</button>
+              </div>
+            </div>
+          </section>
+
+          <div class="decision-note">
+            <span class="dn-ico" aria-hidden="true">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <div>
+              <strong>Decisão com registo</strong>
+              <p>Ao aprovar ou rejeitar, o motivo fica guardado na auditoria do pedido e o colaborador é notificado.</p>
+              <div class="note-chips">
+                <span class="note-chip">Período sem conflitos com a equipa.</span>
+                <span class="note-chip">Equipa sem cobertura neste período.</span>
+                <span class="note-chip">Documento de justificação em falta.</span>
+                <span class="note-chip">Saldo de férias insuficiente.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>

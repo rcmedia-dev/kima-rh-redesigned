@@ -14,6 +14,15 @@ export const VALID_TABS = new Set([
   'events-schedule',
   'payroll',
   'settings',
+  // Área pessoal (Início, Ponto, Escalas, Férias, Recibos, Perfil).
+  'inicio',
+  'ponto',
+  'escalas',
+  'ferias',
+  'recibos',
+  'perfil',
+  // Auditoria da equipa (conta principal).
+  'team-activity',
 ]);
 
 export const DEFAULT_TAB = 'dashboard';

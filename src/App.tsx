@@ -18,6 +18,10 @@ import SignUp from './components/SignUp';
 import ResetPassword from './components/ResetPassword';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CollaboratorPortal } from './portal/components/CollaboratorPortal';
+import { PersonalAreaPage } from './portal/components/PersonalAreaPage';
+import { usePortalMeta } from './portal/lib/usePortalMeta';
+import type { PortalTab } from './portal/components/portalTypes';
+import TeamActivity from './components/TeamActivity';
 import { ActivateAccount } from './portal/screens/ActivateAccount';
 import { acceptInvite, inviteTokenFromLocation } from './portal/lib/supabase/invite';
 import { HrProvider } from './store/hr';
@@ -40,8 +44,10 @@ import {
   signOut,
   signUp,
 } from './lib/auth';
-import { isRemoteAuth } from './lib/auth';
 import type { AuthSession, ResetPasswordInput, SignUpInput } from './lib/auth';
+import { canEdit, canView, firstAllowedTab, moduleForTab } from './lib/permissions';
+import { ReadOnlyProvider } from './lib/readOnly';
+import { subscribeToTeamChanges } from './lib/supabase/team';
 
 const TAB_LABELS: Record<string, string> = {
   dashboard: 'Visão Geral',
@@ -56,9 +62,37 @@ const TAB_LABELS: Record<string, string> = {
   payroll: 'Folha de Pagamento',
   'add-employee': 'Adicionar Funcionário',
   settings: 'Configurações',
+  inicio: 'Início',
+  ponto: 'Ponto',
+  escalas: 'Escalas',
+  ferias: 'Férias',
+  recibos: 'Recibos',
+  perfil: 'Perfil',
+  'team-activity': 'Atividade da equipa',
 };
 
+const PERSONAL_TABS: PortalTab[] = ['inicio', 'ponto', 'escalas', 'ferias', 'recibos', 'perfil'];
+const isPersonalTab = (tab: string): tab is PortalTab =>
+  (PERSONAL_TABS as string[]).includes(tab);
+
 type AuthView = 'login' | 'signup' | 'reset' | 'activate';
+
+/** Ecrã largo (desktop): o colaborador usa o shell único do RH. */
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
+  return isDesktop;
+}
 
 /** Instala a atualização a partir do aviso, mostrando o progresso. */
 async function installUpdateFromToast(version: string) {
@@ -94,6 +128,18 @@ function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authNotice, setAuthNotice] = useState<string | undefined>(undefined);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isDesktop = useIsDesktop();
+  const portalMeta = usePortalMeta(
+    user
+      ? {
+          userId: user.userId ?? '',
+          email: user.email,
+          name: user.name,
+          tenantId: user.tenantId,
+          memberRole: user.memberRole,
+        }
+      : null
+  );
 
   // Recupera a sessão ativa (Supabase quando configurado, ou local).
   // Falha de rede não desloga: a sessão guardada é mantida e a app avisa.
@@ -127,33 +173,89 @@ function App() {
       });
 
     // Mantém a sessão sincronizada com token renovado, login ou logout
-    // noutra aba/dispositivo (modo Supabase).
-    if (isRemoteAuth()) {
-      void import('./lib/supabase/auth')
-        .then(async ({ onSupabaseAuthChange }) => {
+    // noutra aba/dispositivo.
+    void import('./lib/supabase/auth')
+      .then(async ({ onSupabaseAuthChange }) => {
+        if (cancelled) return;
+        unsubscribe = await onSupabaseAuthChange(async (supabaseUser) => {
           if (cancelled) return;
-          unsubscribe = await onSupabaseAuthChange(async (supabaseUser) => {
-            if (cancelled) return;
-            if (!supabaseUser) {
-              applySession(null);
-              return;
-            }
-            try {
-              const { restoreSession: restore } = await import('./lib/auth');
-              void restore().then((session) => applySession(session));
-            } catch {
-              // Falha transitória: mantém a sessão atual.
-            }
-          });
-        })
-        .catch(() => {});
-    }
+          if (!supabaseUser) {
+            applySession(null);
+            return;
+          }
+          try {
+            const { restoreSession: restore } = await import('./lib/auth');
+            void restore().then((session) => applySession(session));
+          } catch {
+            // Falha transitória: mantém a sessão atual.
+          }
+        });
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
       unsubscribe?.();
     };
   }, []);
+
+  // Papel RH: se a conta principal alterar as permissões, a sessão e o menu
+  // atualizam-se em tempo real.
+  useEffect(() => {
+    if (!user || user.memberRole !== 'rh') return;
+    return subscribeToTeamChanges(user.tenantId, () => {
+      void restoreSession()
+        .then((session) => {
+          if (session && session.tenantId === user.tenantId) {
+            setRemoteTenant(session.tenantId);
+            setUser(session);
+          }
+        })
+        .catch(() => {
+          // Falha transitória: mantém as permissões atuais.
+        });
+    });
+  }, [user]);
+
+  // Sem permissão para a aba atual: vai para a primeira aba permitida.
+  useEffect(() => {
+    if (!user) return;
+
+    if (user.role === 'employee') {
+      if (!isPersonalTab(activeTab)) navigate('inicio');
+      return;
+    }
+
+    if (activeTab === 'team-activity') {
+      if (user.memberRole !== 'owner') {
+        const first = firstAllowedTab(user.permissions);
+        if (first && first !== activeTab) navigate(first);
+      }
+      return;
+    }
+
+    if (isPersonalTab(activeTab)) {
+      const hidePonto =
+        !portalMeta.hasEmployee ||
+        portalMeta.pointSettings.enabled === false ||
+        portalMeta.pointSettings.method === 'Biométrico';
+      if (activeTab === 'ponto' && hidePonto && !portalMeta.loading) navigate('inicio');
+      return;
+    }
+
+    if (!canView(user.permissions, moduleForTab(activeTab))) {
+      const first = firstAllowedTab(user.permissions);
+      if (first && first !== activeTab) navigate(first);
+    }
+  }, [
+    user,
+    activeTab,
+    navigate,
+    portalMeta.loading,
+    portalMeta.hasEmployee,
+    portalMeta.pointSettings.enabled,
+    portalMeta.pointSettings.method,
+  ]);
 
   // Verificação automática de atualizações (desktop, no máximo 1×/dia).
   useEffect(() => {
@@ -183,7 +285,11 @@ function App() {
     setUser(session);
     setAuthEmail(session.email);
     setAuthNotice(undefined);
-    navigate('dashboard');
+    if (session.role === 'admin') {
+      navigate(firstAllowedTab(session.permissions) || 'settings');
+    } else {
+      navigate('inicio');
+    }
   };
 
   const handleLogin = async (email: string, password: string) => {
@@ -275,37 +381,94 @@ function App() {
     );
   }
 
-  // Colaborador convidado: entra directamente no portal do colaborador.
-  if (user.role === 'employee') {
+  const portalSession = {
+    userId: user.userId ?? '',
+    email: user.email,
+    name: user.name,
+    tenantId: user.tenantId,
+    memberRole: user.memberRole,
+  };
+  const handleActivateFromPortal = () => {
+    void handleLogout();
+    setAuthView('activate');
+  };
+
+  // No telemóvel o colaborador mantém o portal atual, sem alterações de UI.
+  if (user.role === 'employee' && !isDesktop) {
     return (
       <CollaboratorPortal
-        session={{
-          userId: user.userId ?? '',
-          email: user.email,
-          name: user.name,
-          tenantId: user.tenantId,
-        }}
+        session={portalSession}
         onLogout={() => void handleLogout()}
-        onActivate={() => {
-          void handleLogout();
-          setAuthView('activate');
-        }}
+        onActivate={handleActivateFromPortal}
       />
     );
   }
 
+  const activeModule = moduleForTab(activeTab);
+  const isPersonal = isPersonalTab(activeTab);
+  const isTeamActivity = activeTab === 'team-activity';
+  const canSeeTab = isPersonal || (isTeamActivity ? user.memberRole === 'owner' : canView(user.permissions, activeModule));
+  const readOnlyTab = isPersonal || isTeamActivity ? false : !canEdit(user.permissions, activeModule);
+  const pointTabVisible =
+    portalMeta.hasEmployee &&
+    portalMeta.pointSettings.enabled !== false &&
+    portalMeta.pointSettings.method !== 'Biométrico';
+  const personalTabs = portalMeta.hasEmployee
+    ? ['inicio', ...(pointTabVisible ? ['ponto'] : []), 'escalas', 'ferias', 'recibos', 'perfil']
+    : [];
+
   const renderContent = () => {
+    if (user.role === 'employee') {
+      return (
+        <PersonalAreaPage
+          session={portalSession}
+          tab={isPersonal ? activeTab : 'inicio'}
+          onNavigate={(tab) => navigate(tab)}
+          onLogout={() => void handleLogout()}
+          onActivate={handleActivateFromPortal}
+        />
+      );
+    }
+
+    if (isPersonal) {
+      return (
+        <PersonalAreaPage
+          session={portalSession}
+          tab={activeTab}
+          onNavigate={(tab) => navigate(tab)}
+          onLogout={() => void handleLogout()}
+        />
+      );
+    }
+
+    if (isTeamActivity) {
+      return user.memberRole === 'owner' ? <TeamActivity /> : null;
+    }
+
+    if (!canSeeTab) {
+      return (
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <div className="max-w-sm rounded-ds border border-ds-line bg-ds-surface px-8 py-10 text-center">
+            <h2 className="text-ds-title text-ds-ink">Sem acesso a nenhum módulo</h2>
+            <p className="mt-1 text-ds-body text-ds-muted">
+              A sua conta ainda não tem permissões atribuídas. Peça à conta principal para atribuir
+              os módulos que precisa.
+            </p>
+          </div>
+        </div>
+      );
+    }
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard onNavigate={navigate} />;
+        return <Dashboard onNavigate={navigate} userName={user.name} />;
       case 'approvals':
         return <Approvals onNavigate={navigate} />;
       case 'employees':
-        return <Employees key={activeTab} />;
+        return <Employees key={activeTab} onNavigate={navigate} />;
       case 'add-employee':
-        return <Employees key={activeTab} initialView="choice" />;
+        return <Employees key={activeTab} initialView="choice" onNavigate={navigate} />;
       case 'roles':
-        return <Roles key={activeTab} />;
+        return <Roles key={activeTab} onNavigate={navigate} />;
       case 'departments':
         return <Departments key={activeTab} />;
       case 'attendance':
@@ -319,7 +482,13 @@ function App() {
       case 'payroll':
         return <Payroll key={activeTab} />;
       case 'settings':
-        return <Settings key={activeTab} />;
+        return (
+          <Settings
+            key={activeTab}
+            canManageTeam={user.memberRole === 'owner'}
+            currentUser={{ userId: user.userId, name: user.name, email: user.email }}
+          />
+        );
       default:
         return (
           <div className="flex min-h-[60vh] items-center justify-center">
@@ -341,6 +510,9 @@ function App() {
       company={user.company}
       authorName={user.name}
       authorId={user.email.slice(0, 36)}
+      permissions={user.permissions}
+      memberRole={user.memberRole}
+      userId={user.userId}
     >
       <NotificationProvider key={user.tenantId} tenantId={user.tenantId}>
         <a
@@ -354,13 +526,16 @@ function App() {
           activeTab={activeTab === 'add-employee' ? 'employees' : activeTab}
           setActiveTab={navigate}
           userRole={user.role}
+          permissions={user.permissions}
+          personalTabs={personalTabs}
+          canSeeTeamActivity={user.memberRole === 'owner'}
           mobileOpen={sidebarOpen}
           onCloseMobile={() => setSidebarOpen(false)}
         />
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto focus:outline-none lg:overflow-auto"
+          className={`flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto focus:outline-none lg:overflow-auto${activeTab === 'dashboard' || activeTab === 'approvals' || activeTab === 'employees' || activeTab === 'add-employee' ? ' dash-main' : ''}`}
         >
           <Header
             onNavigate={navigate}
@@ -369,9 +544,28 @@ function App() {
             onLogout={handleLogout}
             onMenu={() => setSidebarOpen(true)}
             menuOpen={sidebarOpen}
+            onCanvas={activeTab === 'dashboard' || activeTab === 'approvals' || activeTab === 'employees' || activeTab === 'add-employee'}
+            profileTab={user.role === 'employee' || portalMeta.hasEmployee ? 'perfil' : 'settings'}
+            showSettings={user.role !== 'employee' && canView(user.permissions, 'settings')}
           />
           <div className="mx-auto w-full min-w-0 max-w-[1420px] p-3 sm:p-4 lg:px-7 lg:py-[26px]">
-            <ErrorBoundary key={activeTab}>{renderContent()}</ErrorBoundary>
+            <ReadOnlyProvider readOnly={readOnlyTab}>
+              {!readOnlyTab ? null : (
+                <div
+                  role="status"
+                  className="mb-4 flex items-start gap-2 rounded-ds border border-ds-info/30 bg-ds-info-soft px-4 py-3 text-ds-sm text-ds-info-ink"
+                >
+                  <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-bold">
+                    i
+                  </span>
+                  <span>
+                    <span className="font-semibold">Apenas leitura.</span> O seu papel não permite
+                    alterar neste módulo. Os botões de ação estão desactivados.
+                  </span>
+                </div>
+              )}
+              <ErrorBoundary key={activeTab}>{renderContent()}</ErrorBoundary>
+            </ReadOnlyProvider>
           </div>
         </main>
         </div>

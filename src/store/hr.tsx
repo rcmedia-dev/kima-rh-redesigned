@@ -32,7 +32,7 @@ import {
   weekdayLabel,
   workingDaysBetween,
 } from '../lib/dates';
-import { emptyAppState, seedAppState } from '../lib/appState';
+import { emptyAppState } from '../lib/appState';
 import type { AppState, AppCompany } from '../lib/appState';
 import {
   calculateEntry,
@@ -51,7 +51,6 @@ import type {
   PayrollRuleValues,
   ResolvedRules,
 } from '../lib/payroll';
-import { DEMO_TENANT_ID } from '../lib/tenant';
 import {
   pushAttendancePointSettings,
   type AttendancePointSettings,
@@ -59,6 +58,14 @@ import {
 import { pushCompanyBranding } from '../lib/supabase/companyRepository';
 import { pushEmployee } from '../lib/supabase/hrRepository';
 import { newId } from '../lib/id';
+import {
+  ALL_PERMISSIONS,
+  MODULE_BY_ID,
+  canEdit,
+  type MemberRole,
+  type ModuleId,
+  type Permissions,
+} from '../lib/permissions';
 import {
   findShiftForEmployee,
 } from '../lib/shifts';
@@ -162,6 +169,8 @@ const logError = (context: string) => (error: unknown) => {
 
 const actor = 'Gestor de RH';
 
+/** Identidade ativa do utilizador, atualizada pelo HrProvider. */
+let activeActor = { name: actor, id: '', role: 'owner' };
 const logEntry = (
   message: string,
   kind: ActivityEntry['kind'],
@@ -169,9 +178,11 @@ const logEntry = (
 ): ActivityEntry => ({
   id: newId(),
   at,
-  actor,
+  actor: activeActor.name || actor,
   message,
   kind,
+  actorId: activeActor.id || undefined,
+  actorRole: activeActor.role || undefined,
 });
 
 const rangesOverlap = (aStart: string, aEnd: string, bStart: string, bEnd: string) =>
@@ -293,6 +304,10 @@ const removeLeaveAttendance = (
 
 interface HrContextValue {
   ready: boolean;
+  /** Permissões efetivas do utilizador na sessão. */
+  permissions: Permissions;
+  memberRole: MemberRole;
+  currentUserId: string;
   employees: Employee[];
   payroll: PayrollEntry[];
   attendance: AttendanceRecord[];
@@ -388,6 +403,7 @@ interface HrContextValue {
   updateSettings: (settings: CompanySettings) => ActionResult;
   /** Guarda o método de ponto e publica-o para o app do colaborador. */
   saveAttendanceSettings: (draft: {
+    enabled: boolean;
     method: AttendanceMethod;
     qrValiditySeconds: number;
     autoDeductions: boolean;
@@ -405,6 +421,84 @@ interface HrProviderProps {
   /** Identidade mostrada como autora dos comunicados. */
   authorName?: string;
   authorId?: string;
+  /** Permissões do utilizador (só o papel `rh` as tem limitadas). */
+  permissions?: Permissions;
+  memberRole?: MemberRole;
+  /** ID do utilizador Supabase (para a gestão da equipa). */
+  userId?: string;
+}
+
+/** Ação de escrita → módulo que a autoriza. */
+const ACTION_MODULE: Partial<Record<keyof HrContextValue, ModuleId>> = {
+  addEmployee: 'employees',
+  importEmployees: 'employees',
+  updateEmployeesFromImport: 'employees',
+  updateEmployee: 'employees',
+  deleteEmployee: 'employees',
+  addPayrollEntry: 'payroll',
+  updatePayrollEntry: 'payroll',
+  deletePayrollEntry: 'payroll',
+  generatePayroll: 'payroll',
+  setPayrollStatus: 'payroll',
+  savePayrollRulesVersion: 'payroll',
+  addPayrollRuleOverride: 'payroll',
+  removePayrollRuleOverride: 'payroll',
+  addAttendance: 'attendance',
+  updateAttendance: 'attendance',
+  deleteAttendance: 'attendance',
+  importPunchFile: 'attendance',
+  justifyAttendance: 'attendance',
+  addLeave: 'leave',
+  updateLeave: 'leave',
+  deleteLeave: 'leave',
+  decideLeave: 'leave',
+  addShift: 'shifts',
+  updateShift: 'shifts',
+  deleteShift: 'shifts',
+  addShiftAssignment: 'shifts',
+  removeShiftAssignment: 'shifts',
+  addEvent: 'events',
+  updateEvent: 'events',
+  deleteEvent: 'events',
+  addCircular: 'events',
+  updateCircular: 'events',
+  deleteCircular: 'events',
+  publishCircular: 'events',
+  archiveCircular: 'events',
+  togglePinCircular: 'events',
+  addDepartment: 'departments',
+  updateDepartment: 'departments',
+  deleteDepartment: 'departments',
+  addRole: 'roles',
+  updateRole: 'roles',
+  deleteRole: 'roles',
+  updateSettings: 'settings',
+  saveAttendanceSettings: 'attendance',
+};
+
+/**
+ * Bloqueia as escritas nos módulos em que o papel `rh` só pode ver.
+ * O owner (e o acesso legacy sem memberRole) mantém tudo.
+ */
+function guardActions(
+  base: HrContextValue,
+  memberRole: MemberRole,
+  permissions: Permissions
+): HrContextValue {
+  if (memberRole !== 'rh') return base;
+  const out = { ...base } as Record<string, unknown>;
+  const approvalsEdit = canEdit(permissions, 'approvals');
+  for (const key of Object.keys(ACTION_MODULE) as Array<keyof HrContextValue>) {
+    const module = ACTION_MODULE[key];
+    if (!module || canEdit(permissions, module)) continue;
+    // Decisões também podem ser tomadas a partir de Aprovações.
+    if (approvalsEdit && (key === 'decideLeave' || key === 'setPayrollStatus')) continue;
+    out[key] = () => ({
+      ok: false,
+      error: `Apenas leitura: não tem permissão para alterar em ${MODULE_BY_ID[module].label}.`,
+    });
+  }
+  return out as unknown as HrContextValue;
 }
 
 export function HrProvider({
@@ -413,14 +507,15 @@ export function HrProvider({
   company,
   authorName = 'Equipa de RH',
   authorId = '',
+  permissions = ALL_PERMISSIONS,
+  memberRole = 'owner',
+  userId = '',
 }: HrProviderProps) {
-  // Sem snapshot local: o estado nasce vazio (ou, no tenant demo, semeado em
-  // memória) e é hidratado a partir do Supabase pelos hooks useRemote*.
-  // A BD remota é a única fonte de verdade e de persistência.
-  const [snapshot, setSnapshot] = useState<AppState>(() =>
-    tenantId === DEMO_TENANT_ID ? seedAppState() : emptyAppState(company)
-  );
+  // Sem snapshot local: o estado nasce vazio e é hidratado a partir do
+  // Supabase pelos hooks useRemote*. Não há modo local nem dados de demonstração.
+  const [snapshot, setSnapshot] = useState<AppState>(() => emptyAppState(company));
   const ready = true;
+  activeActor = { name: authorName, id: userId || authorId, role: memberRole };
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -2534,8 +2629,14 @@ export function HrProvider({
   }, []);
 
   const saveAttendanceSettings = useCallback(
-    (draft: { method: AttendanceMethod; qrValiditySeconds: number; autoDeductions: boolean }): ActionResult => {
+    (draft: {
+      enabled: boolean;
+      method: AttendanceMethod;
+      qrValiditySeconds: number;
+      autoDeductions: boolean;
+    }): ActionResult => {
       const settings: AttendancePointSettings = {
+        enabled: draft.enabled,
         method: draft.method,
         qrValiditySeconds: Math.max(15, Math.round(draft.qrValiditySeconds)),
         autoDeductions: draft.autoDeductions,
@@ -2545,13 +2646,16 @@ export function HrProvider({
         ...prev,
         settings: {
           ...prev.settings,
+          attendancePointEnabled: settings.enabled,
           attendanceMethod: settings.method,
           attendanceQrValiditySeconds: settings.qrValiditySeconds,
           attendanceAutoDeductions: settings.autoDeductions,
         },
         activity: [
           logEntry(
-            `configurou o registo de ponto por ${settings.method.toLowerCase()}.`,
+            settings.enabled
+              ? `configurou o registo de ponto por ${settings.method.toLowerCase()}.`
+              : 'desativou o registo de ponto.',
             'attendance'
           ),
           ...prev.activity,
@@ -2590,8 +2694,12 @@ export function HrProvider({
   );
 
   const value = useMemo<HrContextValue>(
-    () => ({
+    () => {
+      const base: HrContextValue = {
       ready,
+      permissions,
+      memberRole,
+      currentUserId: userId,
       employees: snapshot.employees,
       payroll: snapshot.payroll,
       attendance: snapshot.attendance,
@@ -2672,9 +2780,14 @@ export function HrProvider({
 
       updateSettings,
       saveAttendanceSettings,
-    }),
+      };
+      return guardActions(base, memberRole, permissions);
+    },
     [
       ready,
+      permissions,
+      memberRole,
+      userId,
       snapshot,
       departments,
       roles,

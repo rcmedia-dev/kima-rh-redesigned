@@ -1,20 +1,15 @@
 /**
  * Autenticação do Kima RH.
  *
- * - Com `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` definidos, usa o
- *   Supabase Auth: contas sincronizadas entre dispositivos e recuperação por
- *   código enviado por e-mail.
- * - Sem configuração Supabase, funciona localmente (localStorage) com hash +
- *   salt, para desenvolvimento e demonstração.
- *
- * A API exportada é a mesma nos dois modos; a UI só precisa de saber
- * `isRemoteAuth()` para ajustar as mensagens de recuperação.
+ * Só existe o modo online (Supabase Auth). Não há contas locais nem
+ * sessões de demonstração: as contas são sincronizadas entre dispositivos,
+ * a recuperação é feita por código enviado por e-mail e a empresa vem
+ * sempre da membership em `tenant_memberships`.
  */
 
-import { tenantIdForEmail } from './tenant';
+import { permissionsForRole, type MemberRole, type Permissions } from './permissions';
 
 export type UserRole = 'admin' | 'employee';
-export type AuthBackend = 'supabase' | 'local';
 
 /** Dados da empresa dona da conta. */
 export interface CompanyProfile {
@@ -28,7 +23,12 @@ export interface CompanyProfile {
 export interface AuthSession {
   email: string;
   name: string;
+  /** `admin` = painel de RH; `employee` = portal do colaborador. */
   role: UserRole;
+  /** Papel na equipa: conta principal, RH convidado ou colaborador. */
+  memberRole: MemberRole;
+  /** Permissões por módulo (só o papel `rh` tem permissões atribuídas). */
+  permissions: Permissions;
   /** ID do utilizador no Supabase Auth (ligação ao colaborador). */
   userId?: string;
   /** Identificador da empresa; isola os dados de cada conta. */
@@ -47,9 +47,7 @@ export interface SignUpInput {
 
 export interface ResetRequestResult {
   email: string;
-  /** Código de demonstração — apenas no modo local. */
-  code?: string;
-  /** E-mail usado como identificador ao pedir o código OTP (verifyOtp recovery). */
+  /** Utilizador do Supabase associado ao e-mail (verifyOtp recovery). */
   userId?: string;
 }
 
@@ -60,42 +58,9 @@ export interface ResetPasswordInput {
   userId?: string;
 }
 
-interface StoredAccount {
-  id: string;
-  name: string;
-  email: string;
-  nif?: string;
-  responsibleName?: string;
-  salt: string;
-  passwordHash: string;
-  createdAt: string;
-  resetCodeHash?: string;
-  resetRequestedAt?: string;
-  resetExpiresAt?: string;
-}
-
 export const ADMIN_EMAIL = 'cornelioteixeira226@gmail.com';
-const ACCOUNTS_KEY = 'kima-rh-accounts';
-const SESSION_KEY = 'kima-rh-user';
-const RESET_TTL_MS = 15 * 60 * 1000;
 const PASSWORD_MIN_LENGTH = 8;
-
-const remoteEnabled = Boolean(
-  Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || import.meta.env.VITE_SUPABASE_URL?.trim()) && Boolean(import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())
-);
-
-/** 'supabase' quando a autenticação remota está configurada; caso contrário 'local'. */
-export const authBackend: AuthBackend = remoteEnabled ? 'supabase' : 'local';
-
-/** Verdadeiro quando as contas são geridas pelo Supabase Auth. */
-export function isRemoteAuth(): boolean {
-  return authBackend === 'supabase';
-}
-
-/** Verdadeiro no modo local enquanto não existir nenhuma conta criada. */
-export function isDemoMode(): boolean {
-  return !remoteEnabled && readAccounts().length === 0;
-}
+const OFFLINE_ERROR = 'O acesso online não está configurado nesta instalação.';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NIF_RE = /^5\d{9}$/;
@@ -123,23 +88,25 @@ export function passwordProblem(password: string): string | null {
   return null;
 }
 
-/**
- * Por agora não há distinção entre gestor de RH e funcionário: todas as
- * contas de empresa têm acesso completo às funcionalidades.
- */
-export function resolveRole(): UserRole {
-  return 'admin';
-}
-
-// ── Supabase (carregado apenas quando configurado) ───────────────────────────
+// ── Supabase (sempre obrigatório) ───────────────────────────────────────────
 const supabaseAuth = () => import('./supabase/auth');
+
+async function requireOnline() {
+  const api = await supabaseAuth();
+  if (!api.isSupabaseConfigured()) {
+    throw new Error(OFFLINE_ERROR);
+  }
+  return api;
+}
 
 const toSession = (
   email: string,
-  name?: string,
-  company?: Partial<CompanyProfile>,
-  tenantId?: string,
-  role: UserRole = resolveRole(),
+  name: string | undefined,
+  company: Partial<CompanyProfile> | undefined,
+  tenantId: string,
+  role: UserRole,
+  memberRole: MemberRole,
+  permissions: Permissions,
   userId?: string
 ): AuthSession => {
   const normalizedEmail = email.trim().toLowerCase();
@@ -149,9 +116,10 @@ const toSession = (
     email: normalizedEmail,
     name: companyName,
     role,
+    memberRole,
+    permissions,
     ...(userId ? { userId } : {}),
-    // Remoto: ID da equipa Supabase da empresa. Local: hash determinístico.
-    tenantId: tenantId?.trim() || tenantIdForEmail(normalizedEmail),
+    tenantId,
     company: {
       name: companyName,
       nif: company?.nif?.trim() || '',
@@ -168,38 +136,43 @@ type SupabaseUserLike = {
   id?: string;
 };
 
+export interface ResolvedAccess {
+  tenantId: string;
+  role: UserRole;
+  memberRole: MemberRole;
+  permissions: Permissions;
+}
+
 /**
- * Tenant do utilizador: só a membership em `tenant_memberships`.
+ * Tenant e papel do utilizador: só a membership em `tenant_memberships`.
  *
  * O `tenantId` nunca é lido de `user_metadata` (o utilizador pode alterá-lo).
- *
  * Utilizador autenticado **sem** membership é provisionado aqui, no primeiro
  * login (a função `provision_company` é idempotente). Isto é indispensável:
  * com a confirmação de e-mail ativa, o registo (`signUpWithSupabase`) não tem
  * sessão e nunca chega a provisionar a empresa — a membership só pode nascer
  * no login seguinte. Também cobre utilizadores criados no dashboard Supabase
  * e contas anteriores à função de provisionamento.
- *
- * NUNCA cair para o hash do e-mail (`tenantIdForEmail`) neste caso: esse
- * tenant não tem membership, a RLS devolve leituras vazias ("sem erros") e
- * rejeita todas as escritas (42501). Os dados viviam só no localStorage e
- * perdiam-se ao limpar o navegador/mudar de dispositivo, sem nada no
- * Supabase. Sem tenant real, a falha tem de ser visível ao utilizador.
  */
-export async function resolveSupabaseAccess(
-  user: SupabaseUserLike
-): Promise<{ tenantId: string; role: UserRole }> {
+export async function resolveSupabaseAccess(user: SupabaseUserLike): Promise<ResolvedAccess> {
   if (!user.id) {
-    return { tenantId: tenantIdForEmail(user.email), role: 'admin' };
+    throw new Error('Sessão inválida. Volte a iniciar sessão.');
   }
 
   const { resolveMembershipForUser, provisionCompany } = await import('./supabase/provisioning');
   const membership = await resolveMembershipForUser(user.id).catch(() => null);
   if (membership) {
+    const memberRole: MemberRole =
+      membership.role === 'colaborador'
+        ? 'colaborador'
+        : membership.role === 'rh'
+          ? 'rh'
+          : 'owner';
     return {
       tenantId: membership.tenantId,
-      // `colaborador` entra no portal do colaborador; o resto gere o RH.
-      role: membership.role === 'colaborador' ? 'employee' : 'admin',
+      role: memberRole === 'colaborador' ? 'employee' : 'admin',
+      memberRole,
+      permissions: permissionsForRole(memberRole, membership.permissions),
     };
   }
 
@@ -212,7 +185,12 @@ export async function resolveSupabaseAccess(
       companyEmail: read('companyEmail') || user.email,
       responsibleName: read('responsibleName'),
     });
-    return { tenantId, role: 'admin' };
+    return {
+      tenantId,
+      role: 'admin',
+      memberRole: 'owner',
+      permissions: permissionsForRole('owner'),
+    };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error ?? '');
     throw new Error(
@@ -237,186 +215,40 @@ const sessionFromSupabaseUser = async (user: SupabaseUserLike): Promise<AuthSess
   };
 
   const access = await resolveSupabaseAccess(user);
-  return toSession(user.email, user.name, company, access.tenantId, access.role, user.id);
+  return toSession(
+    user.email,
+    user.name,
+    company,
+    access.tenantId,
+    access.role,
+    access.memberRole,
+    access.permissions,
+    user.id
+  );
 };
 
-// ── Armazenamento local ──────────────────────────────────────────────────────
-function readAccounts(): StoredAccount[] {
-  try {
-    const raw = localStorage.getItem(ACCOUNTS_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is StoredAccount =>
-        Boolean(item) && typeof item === 'object' && typeof (item as StoredAccount).email === 'string'
-    );
-  } catch {
-    return [];
-  }
-}
-
-function writeAccounts(accounts: StoredAccount[]) {
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
-}
-
-// ── Hash ─────────────────────────────────────────────────────────────────────
-const encoder = new TextEncoder();
-
-const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes)
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-
-const randomHex = (size = 16) => {
-  const bytes = new Uint8Array(size);
-  if (globalThis.crypto?.getRandomValues) {
-    globalThis.crypto.getRandomValues(bytes);
-  } else {
-    for (let index = 0; index < size; index += 1) {
-      bytes[index] = Math.floor(Math.random() * 256);
-    }
-  }
-  return toHex(bytes);
-};
-
-/** Fallback determinístico para contextos sem Web Crypto (FNV-1a duplo). */
-function fallbackHash(value: string): string {
-  let first = 0x811c9dc5;
-  let second = 0x01000193;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    first = Math.imul(first ^ code, 0x01000193) >>> 0;
-    second = Math.imul(second ^ (code + index), 0x85ebca6b) >>> 0;
-  }
-  return `${first.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`;
-}
-
-async function hashSecret(secret: string, salt: string): Promise<string> {
-  const payload = `${salt}:${secret}`;
-  const subtle = globalThis.crypto?.subtle;
-  if (subtle) {
-    const digest = await subtle.digest('SHA-256', encoder.encode(payload));
-    return toHex(new Uint8Array(digest));
-  }
-  return fallbackHash(payload);
-}
-
-const makeId = () =>
-  globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `acc_${randomHex(8)}`;
-
-// ── Sessão local ─────────────────────────────────────────────────────────────
-function getLocalSession(): AuthSession | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AuthSession>;
-    if (!parsed?.email) return null;
-    return toSession(
-      parsed.email,
-      parsed.name,
-      parsed.company,
-      parsed.tenantId,
-      parsed.role === 'employee' ? 'employee' : 'admin',
-      parsed.userId
-    );
-  } catch {
-    return null;
-  }
-}
-
-function saveLocalSession(session: AuthSession) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-}
-
-function clearLocalSession() {
-  localStorage.removeItem(SESSION_KEY);
-}
-
 /**
- * Tenant fictício derivado do e-mail (fallback histórico em `tenantIdForEmail`).
- * Em modo remoto esse tenant nunca tem membership: aceitá-lo de uma sessão
- * guardada faz todas as sincronizações falharem na RLS em silêncio.
- */
-export const isHashTenantId = (tenantId: string): boolean =>
-  /^empresa-[0-9a-f]{16}$/.test(tenantId.trim());
-
-/**
- * Restaura a sessão ativa: consulta o Supabase quando configurado,
- * ou lê a sessão guardada localmente.
- *
- * Em modo remoto, uma falha de rede/renovação não limpa a sessão: se o
- * Supabase não confirmar nada, cai para a sessão guardada localmente —
- * EXCEPTO se essa sessão tiver um tenant fictício (hash do e-mail), caso em
- * que é descartada e a app volta ao login para resolver o tenant real a
- * partir da membership. A sessão local é re-gravada com o tenant resolvido
- * sempre que o Supabase confirma o utilizador.
+ * Restaura a sessão ativa a partir do Supabase Auth. Sem sessão confirmada
+ * devolve `null`; sem ligação ao servidor lança erro (não há sessão local).
  */
 export async function restoreSession(): Promise<AuthSession | null> {
-  if (remoteEnabled) {
-    try {
-      const { getSessionUser } = await supabaseAuth();
-      const user = await getSessionUser();
-      if (user) {
-        const session = await sessionFromSupabaseUser(user);
-        saveLocalSession(session);
-        return session;
-      }
-    } catch {
-      // Sem confirmação do Supabase: usar a sessão guardada, se existir.
-      const local = getLocalSession();
-      if (local && !isHashTenantId(local.tenantId)) return local;
-      if (local) return null;
-      throw new Error('Não foi possível confirmar a sessão. Verifique a ligação e tente outra vez.');
-    }
-    // Sem utilizador confirmado nem guardado: não há sessão.
-    return null;
-  }
-  return getLocalSession();
+  const api = await requireOnline();
+  const user = await api.getSessionUser().catch(() => {
+    throw new Error('Não foi possível confirmar a sessão. Verifique a ligação e tente outra vez.');
+  });
+  if (!user) return null;
+  return sessionFromSupabaseUser(user);
 }
 
 // ── Início de sessão ─────────────────────────────────────────────────────────
 export async function signIn(email: string, password: string): Promise<AuthSession> {
-  if (remoteEnabled) {
-    const { loginWithSupabase, describeAuthError } = await supabaseAuth();
-    try {
-      const user = await loginWithSupabase(email.trim(), password);
-      const session = await sessionFromSupabaseUser(user);
-      saveLocalSession(session);
-      return session;
-    } catch (error) {
-      throw new Error(describeAuthError(error));
-    }
+  const api = await requireOnline();
+  try {
+    const user = await api.loginWithSupabase(email.trim(), password);
+    return await sessionFromSupabaseUser(user);
+  } catch (error) {
+    throw new Error(api.describeAuthError(error));
   }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const accounts = readAccounts();
-
-  // Primeiro acesso sem contas criadas: mantém o modo demonstração.
-  if (accounts.length === 0) {
-    const session = toSession(email);
-    saveLocalSession(session);
-    return session;
-  }
-
-  const account = accounts.find((item) => item.email === normalizedEmail);
-  if (!account) {
-    throw new Error('E-mail ou palavra-passe inválidos.');
-  }
-
-  const candidate = await hashSecret(password, account.salt);
-  if (candidate !== account.passwordHash) {
-    throw new Error('E-mail ou palavra-passe inválidos.');
-  }
-
-  const session = toSession(account.email, account.name, {
-    name: account.name,
-    nif: account.nif ?? '',
-    email: account.email,
-    responsibleName: account.responsibleName ?? '',
-  });
-  saveLocalSession(session);
-  return session;
 }
 
 // ── Registo (apenas contas de empresa) ───────────────────────────────────────
@@ -457,40 +289,13 @@ export async function signUp({
     responsibleName: normalizedResponsible,
   };
 
-  if (remoteEnabled) {
-    const { signUpWithSupabase, describeAuthError } = await supabaseAuth();
-    try {
-      const user = await signUpWithSupabase(company, password);
-      const session = await sessionFromSupabaseUser(user);
-      saveLocalSession(session);
-      return session;
-    } catch (error) {
-      throw new Error(describeAuthError(error));
-    }
+  const api = await requireOnline();
+  try {
+    const user = await api.signUpWithSupabase(company, password);
+    return await sessionFromSupabaseUser(user);
+  } catch (error) {
+    throw new Error(api.describeAuthError(error));
   }
-
-  const accounts = readAccounts();
-  if (accounts.some((item) => item.email === normalizedEmail)) {
-    throw new Error('Já existe uma conta com este e-mail.');
-  }
-
-  const salt = randomHex(16);
-  const account: StoredAccount = {
-    id: makeId(),
-    name: normalizedName,
-    email: normalizedEmail,
-    nif: normalizedNif,
-    responsibleName: normalizedResponsible,
-    salt,
-    passwordHash: await hashSecret(password, salt),
-    createdAt: new Date().toISOString(),
-  };
-
-  writeAccounts([...accounts, account]);
-
-  const session = toSession(account.email, account.name, company);
-  saveLocalSession(session);
-  return session;
 }
 
 // ── Recuperação de palavra-passe ─────────────────────────────────────────────
@@ -500,98 +305,38 @@ export async function requestPasswordReset(email: string): Promise<ResetRequestR
     throw new Error('Indique um e-mail válido.');
   }
 
-  if (remoteEnabled) {
-    const { requestRecoveryOTP, describeAuthError } = await supabaseAuth();
-    try {
-      const userId = await requestRecoveryOTP(normalizedEmail);
-      return { email: normalizedEmail, userId };
-    } catch (error) {
-      throw new Error(describeAuthError(error));
-    }
+  const api = await requireOnline();
+  try {
+    const userId = await api.requestRecoveryOTP(normalizedEmail);
+    return { email: normalizedEmail, userId };
+  } catch (error) {
+    throw new Error(api.describeAuthError(error));
   }
-
-  const accounts = readAccounts();
-  const index = accounts.findIndex((item) => item.email === normalizedEmail);
-  if (index === -1) {
-    throw new Error('Não encontrámos nenhuma conta com este e-mail.');
-  }
-
-  const code = String(Math.floor(Math.random() * 900000) + 100000);
-  const now = new Date();
-  const account = accounts[index];
-
-  accounts[index] = {
-    ...account,
-    resetCodeHash: await hashSecret(code, account.salt),
-    resetRequestedAt: now.toISOString(),
-    resetExpiresAt: new Date(now.getTime() + RESET_TTL_MS).toISOString(),
-  };
-  writeAccounts(accounts);
-
-  return { email: normalizedEmail, code };
 }
 
 export async function resetPassword({
-  email,
   code,
   password,
   userId,
 }: ResetPasswordInput): Promise<void> {
-  const normalizedEmail = email.trim().toLowerCase();
   const problem = passwordProblem(password);
   if (problem) {
     throw new Error(problem);
   }
-
-  if (remoteEnabled) {
-    if (!userId) {
-      throw new Error('Recuperação inválida. Peça um novo código.');
-    }
-    const { completeRecoveryOTP, describeRecoveryError } = await supabaseAuth();
-    try {
-      await completeRecoveryOTP(userId, code.trim(), password);
-    } catch (error) {
-      throw new Error(describeRecoveryError(error));
-    }
-    return;
+  if (!userId) {
+    throw new Error('Recuperação inválida. Peça um novo código.');
   }
 
-  const accounts = readAccounts();
-  const index = accounts.findIndex((item) => item.email === normalizedEmail);
-  if (index === -1) {
-    throw new Error('Não encontrámos nenhuma conta com este e-mail.');
+  const api = await requireOnline();
+  try {
+    await api.completeRecoveryOTP(userId, code.trim(), password);
+  } catch (error) {
+    throw new Error(api.describeRecoveryError(error));
   }
-
-  const account = accounts[index];
-  if (!account.resetCodeHash) {
-    throw new Error('Código de recuperação inválido. Peça um novo código.');
-  }
-  if (!account.resetExpiresAt || Date.parse(account.resetExpiresAt) < Date.now()) {
-    throw new Error('O código expirou. Peça um novo código de recuperação.');
-  }
-
-  const candidate = await hashSecret(code.trim(), account.salt);
-  if (candidate !== account.resetCodeHash) {
-    throw new Error('Código de recuperação inválido.');
-  }
-
-  const salt = randomHex(16);
-  accounts[index] = {
-    ...account,
-    salt,
-    passwordHash: await hashSecret(password, salt),
-    resetCodeHash: undefined,
-    resetRequestedAt: undefined,
-    resetExpiresAt: undefined,
-  };
-  writeAccounts(accounts);
 }
 
 // ── Fim de sessão ────────────────────────────────────────────────────────────
 export async function signOut(): Promise<void> {
-  clearLocalSession();
-  if (remoteEnabled) {
-    const { logoutSupabase } = await supabaseAuth();
-    await logoutSupabase();
-  }
+  const api = await requireOnline();
+  await api.logoutSupabase();
 }

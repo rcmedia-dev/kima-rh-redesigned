@@ -14,6 +14,7 @@ import {
   listPayroll,
   listShiftAssignments,
   listShifts,
+  logPortalActivity,
 } from './supabase/repository';
 import type { ActionResultLike, LeaveInput } from '../components/portalTypes';
 import {
@@ -252,11 +253,19 @@ export function usePortal(session: AuthSession) {
           notes: shift ? '' : 'Ponto registado por QR sem escala aplicável.',
         });
 
-        setState((prev) =>
+                setState((prev) =>
           prev.snapshot
             ? { ...prev, snapshot: { ...prev.snapshot, attendance: [created, ...prev.snapshot.attendance] } }
             : prev
         );
+
+        void logPortalActivity({
+          actor: session.name || snapshot.employee.name,
+          actorId: session.userId,
+          actorRole: session.memberRole,
+          message: `registou a entrada às ${clock}.`,
+          kind: 'attendance',
+        });
 
         return { ok: true, message: `Entrada registada às ${clock}.` };
       }
@@ -282,6 +291,14 @@ export function usePortal(session: AuthSession) {
             : prev
         );
 
+        void logPortalActivity({
+          actor: session.name || snapshot.employee.name,
+          actorId: session.userId,
+          actorRole: session.memberRole,
+          message: `registou a saída às ${clock}.`,
+          kind: 'attendance',
+        });
+
         return { ok: true, message: `Saída registada às ${clock}.` };
       }
 
@@ -289,7 +306,7 @@ export function usePortal(session: AuthSession) {
     } catch (error) {
       return { ok: false, message: describeDbError(error) };
     }
-  }, []);
+  }, [session]);
 
   const requestLeave = useCallback(async (input: LeaveInput): Promise<ActionResultLike> => {
     const snapshot = snapshotRef.current;
@@ -363,11 +380,19 @@ export function usePortal(session: AuthSession) {
           : prev
       );
 
+      void logPortalActivity({
+        actor: session.name || snapshot.employee.name,
+        actorId: session.userId,
+        actorRole: session.memberRole,
+        message: `pediu ${input.type.toLowerCase()} de ${input.startDate} a ${input.endDate}.`,
+        kind: 'leave',
+      });
+
       return { ok: true };
     } catch (error) {
       return { ok: false, error: describeDbError(error) };
     }
-  }, []);
+  }, [session]);
 
   const loadCircular = useCallback(
     async (circular: Circular): Promise<{ ok: boolean; html?: string; error?: string }> => {

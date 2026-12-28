@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kima RH — Equipa e permissões (protótipo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #f1eefb;
+    --card: #ffffff;
+    --surface-2: #fbfaff;
+    --line: #e8e3f7;
+    --line-soft: #f3f0fc;
+    --ink: #191436;
+    --body: #3f3b5f;
+    --muted: #6d688d;
+    --subtle: #9b96b9;
+    --brand: #7c3aed;
+    --brand-strong: #6d28d9;
+    --brand-ink: #5b21b6;
+    --brand-soft: #f4f1ff;
+    --brand-tint: #e9e3fd;
+    --indigo: #6366f1;
+    --mint: #10b981;
+    --mint-ink: #047857;
+    --mint-soft: #e9fbf3;
+    --amber: #f59e0b;
+    --amber-ink: #b45309;
+    --amber-soft: #fff6e5;
+    --rose: #f43f5e;
+    --rose-ink: #be123c;
+    --rose-soft: #fff0f2;
+    --rail: #1e293b;
+    --display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 24px 44px -36px rgba(35,20,90,.5);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: var(--sans); font-size: 13.5px; line-height: 1.55;
+    color: var(--body);
+    background:
+      radial-gradient(900px 520px at 90% -8%, rgba(245,158,11,.13), transparent 62%),
+      radial-gradient(1000px 640px at -4% 18%, rgba(124,58,237,.12), transparent 58%),
+      radial-gradient(700px 500px at 70% 100%, rgba(99,102,241,.10), transparent 60%),
+      var(--canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  input, select, textarea { font: inherit; }
+  h1, h2, h3, h4, p { margin: 0; }
+  svg.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+
+  /* ── Topo ─────────────────────────────────────────────────────────────── */
+  .top { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .top-in { max-width: 1400px; margin: 0 auto; padding: 11px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#7c3aed,#6366f1); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; flex: none; }
+  .brand strong { display: block; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.25; font-family: var(--display); }
+  .brand span { display: block; color: var(--muted); font-size: 11px; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--muted); }
+  .pill.online { color: var(--mint-ink); background: var(--mint-soft); border-color: #c9f2e2; }
+  .pill.online i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+  .pill.proto { color: var(--brand-ink); background: var(--brand-soft); border-color: #ddd4fb; }
+  .userchip { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .userchip strong { display: block; font-size: 11.5px; color: var(--ink); font-weight: 600; line-height: 1.25; }
+  .userchip span:not(.av) { display: block; font-size: 10px; color: var(--muted); }
+
+  /* ── Estrutura ────────────────────────────────────────────────────────── */
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px 22px 40px; position: relative; z-index: 1; }
+  .cols { display: grid; grid-template-columns: minmax(440px, 540px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .col-right { min-width: 0; }
+  .preview-panel { position: sticky; top: 80px; }
+  .panel { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 20px; padding: 20px 22px; }
+  .panel + .panel { margin-top: 16px; }
+  .p-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .p-head h2 { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+  .p-head p { color: var(--muted); font-size: 12.5px; margin-top: 2px; max-width: 360px; }
+  .hint { font-size: 11px; color: var(--muted); }
+  .footnote { font-size: 11px; color: var(--subtle); margin-top: 12px; padding: 0 4px; line-height: 1.5; }
+
+  /* ── Botões e chips ───────────────────────────────────────────────────── */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 12.5px; border: 1px solid transparent; transition: .15s; white-space: nowrap; }
+  .btn .ic { width: 15px; height: 15px; }
+  .btn.primary { background: linear-gradient(135deg,#7c3aed,#6366f1); color: #fff; box-shadow: 0 10px 18px -12px rgba(124,58,237,.8); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.ghost { background: #fff; border-color: var(--line); color: var(--body); }
+  .btn.ghost:hover { border-color: #d6cff0; color: var(--ink); }
+  .btn.danger { background: #fff; border-color: #fbd5db; color: var(--rose-ink); }
+  .btn.danger:hover { background: var(--rose-soft); }
+  .btn.sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.3); box-shadow: none; }
+  .iconbtn { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
+  .iconbtn:hover { background: var(--brand-soft); color: var(--brand-ink); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px; letter-spacing: .02em; white-space: nowrap; }
+  .chip .ic { width: 11px; height: 11px; }
+  .chip.brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .chip.indigo { background: #e7e9ff; color: #4338ca; }
+  .chip.amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .chip.mint { background: var(--mint-soft); color: var(--mint-ink); }
+  .chip.grey { background: #f1eef8; color: var(--muted); }
+  .av { width: 36px; height: 36px; flex: none; border-radius: 11px; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; }
+  .t-brand { background: var(--brand-tint); color: var(--brand-ink); }
+  .t-indigo { background: #e7e9ff; color: #4338ca; }
+  .t-mint { background: var(--mint-soft); color: var(--mint-ink); }
+  .t-amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .t-rose { background: var(--rose-soft); color: var(--rose-ink); }
+
+  /* ── Lista de membros ─────────────────────────────────────────────────── */
+  .members { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .mcard { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); transition: .15s; }
+  .mcard:hover { border-color: #d5cdf2; background: #fff; }
+  .mcard.sel { border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(124,58,237,.12); }
+  .min { flex: 1; min-width: 0; }
+  .mline { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .mline strong { font-size: 13px; color: var(--ink); font-weight: 600; }
+  .memail { display: block; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mmeta { font-size: 11px; color: var(--subtle); margin-top: 2px; }
+
+  /* ── Editor de permissões ─────────────────────────────────────────────── */
+  .ehead { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+  .onote { display: flex; gap: 10px; align-items: flex-start; background: var(--brand-soft); border: 1px solid #e3dbfb; border-radius: 13px; padding: 11px 13px; margin-top: 12px; font-size: 12px; }
+  .onote .ic { width: 16px; height: 16px; color: var(--brand); margin-top: 1px; }
+  .onote strong { display: block; color: var(--brand-ink); font-size: 12px; }
+  .onote p { color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+  .onote.amber { background: var(--amber-soft); border-color: #fbe3b5; }
+  .onote.amber .ic { color: var(--amber-ink); }
+  .onote.amber strong { color: var(--amber-ink); }
+  .mlist { margin-top: 6px; }
+  .mrow { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+  .mico { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+  .mico .ic { width: 15px; height: 15px; }
+  .minfo { flex: 1 1 150px; min-width: 0; }
+  .mname { font-size: 12.5px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .minfo p { font-size: 11px; color: var(--muted); margin-top: 1px; line-height: 1.4; }
+  .seg { flex: none; margin-left: auto; display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
+  .seg button { padding: 5px 9px; border-radius: 7px; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: .15s; }
+  .seg button:hover { color: var(--ink); background: #fff; }
+  .seg button.on[data-v="view"] { background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(35,20,90,.14); }
+  .seg button.on[data-v="edit"] { background: linear-gradient(135deg,#7c3aed,#6366f1); color: #fff; box-shadow: 0 4px 10px -4px rgba(124,58,237,.6); }
+  .seg button.on[data-v="none"] { background: #fff; color: var(--body); box-shadow: 0 1px 3px rgba(35,20,90,.12); }
+  .eacts { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+  .eacts-l { display: flex; gap: 8px; flex-wrap: wrap; }
+  .saved { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mint-ink); font-weight: 600; margin-left: auto; }
+  .saved i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); animation: pulse 1.6s infinite; }
+
+  /* ── Feed em tempo real ───────────────────────────────────────────────── */
+  .feed { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 148px; overflow: auto; }
+  .feed li { display: flex; gap: 8px; font-size: 11.5px; color: var(--body); padding: 6px 9px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 9px; animation: pop .25s ease; }
+  .feed time { color: var(--subtle); font-variant-numeric: tabular-nums; flex: none; }
+
+  /* ── Pré-visualização ─────────────────────────────────────────────────── */
+  .pv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .pv-head h2 { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+  .pv-head p { margin-top: 2px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--mint-ink); background: var(--mint-soft); padding: 5px 9px; border-radius: 999px; text-transform: uppercase; }
+  .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16,185,129,.45); } 50% { opacity: .55; box-shadow: 0 0 0 4px rgba(16,185,129,0); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .pframe { border: 1px solid var(--line); border-radius: 16px; overflow: auto; background: #fff; margin-top: 12px; }
+  .mini { display: flex; height: 610px; min-width: 520px; font-size: 12px; }
+  .mini-rail { width: 200px; flex: none; background: var(--rail); color: #cbd5e1; display: flex; flex-direction: column; padding: 14px 10px; overflow-y: auto; }
+  .mini-logo { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; }
+  .ml { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg,#7c3aed,#6366f1); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 11px; flex: none; }
+  .mini-logo b { display: block; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+  .mini-logo span { display: block; color: #94a3b8; font-size: 9.5px; }
+  .mg { font-size: 9px; font-weight: 700; letter-spacing: .07em; color: #7c8aa5; padding: 10px 8px 4px; text-transform: uppercase; }
+  .mn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 11.5px; color: #cbd5e1; text-align: left; margin-bottom: 1px; transition: background .15s, color .15s; }
+  .mn .ic { width: 14px; height: 14px; color: #94a3b8; }
+  .mn:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .mn.active { background: linear-gradient(135deg,#7c3aed,#6366f1); color: #fff; font-weight: 600; }
+  .mn.active .ic { color: #fff; }
+  .mn.new { animation: navNew .6s ease; }
+  @keyframes navNew { 0% { background: rgba(16,185,129,.45); opacity: 0; transform: translateX(-6px); } 100% { opacity: 1; transform: none; } }
+  .mini-foot { margin-top: auto; padding: 10px 8px 0; border-top: 1px solid rgba(255,255,255,.1); font-size: 10px; color: #94a3b8; }
+  .mini-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #f7f5fd; overflow: hidden; }
+  .mini-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border-bottom: 1px solid var(--line); padding: 11px 16px; }
+  .mini-title { font-family: var(--display); font-weight: 700; color: var(--ink); font-size: 15px; }
+  .mini-user { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcontent { flex: 1; overflow-y: auto; padding: 14px 16px 18px; }
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 28px; gap: 8px; }
+  .empty-ico { width: 52px; height: 52px; border-radius: 16px; background: #efeafc; color: var(--brand); display: grid; place-items: center; }
+  .empty-ico .ic { width: 24px; height: 24px; }
+  .empty h3 { font-family: var(--display); font-size: 18px; color: var(--ink); font-weight: 700; }
+  .empty p { font-size: 12px; color: var(--muted); max-width: 320px; }
+  .ph { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .ph h3 { font-family: var(--display); font-size: 17px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; line-height: 1.2; }
+  .ph p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .ro { display: flex; align-items: center; gap: 8px; background: var(--amber-soft); border: 1px solid #fbe3b5; color: var(--amber-ink); border-radius: 11px; padding: 8px 11px; font-size: 11px; font-weight: 600; margin-bottom: 10px; }
+  .ro .ic { width: 14px; height: 14px; }
+  .pacts { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .pstat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; min-width: 0; }
+  .pstat b { display: block; font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .pstat span { display: block; font-size: 9.5px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .ptable { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .ptable table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .ptable th { text-align: left; padding: 8px 11px; background: var(--surface-2); color: var(--subtle); font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; border-bottom: 1px solid var(--line-soft); }
+  .ptable td { padding: 8px 11px; color: var(--body); border-bottom: 1px solid var(--line-soft); }
+  .ptable tr:last-child td { border-bottom: 0; }
+
+  /* ── Convite pendente ─────────────────────────────────────────────────── */
+  .pend { min-height: 610px; padding: 34px 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
+  .pend-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--amber-soft); color: var(--amber-ink); }
+  .pend-ico .ic { width: 24px; height: 24px; margin: auto; }
+  .pend h3 { font-family: var(--display); font-size: 20px; color: var(--ink); font-weight: 700; }
+  .pend p { color: var(--muted); font-size: 12.5px; max-width: 420px; }
+  .linkbox { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px dashed #cfc7ee; border-radius: 12px; padding: 8px 10px 8px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--ink); max-width: 100%; margin-top: 6px; }
+  .linkbox span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pend-sum { width: 100%; max-width: 440px; text-align: left; margin-top: 12px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 14px; padding: 14px 16px; }
+  .pend-sum h4 { font-size: 12px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 7px; margin: 0 0 2px; }
+  .pend-sum h4 .ic { width: 14px; height: 14px; color: var(--brand); }
+  .pend-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+  /* ── Lista resumo de permissões ───────────────────────────────────────── */
+  .pl-group { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: var(--subtle); text-transform: uppercase; margin: 11px 0 4px; }
+  .pl-group:first-of-type { margin-top: 8px; }
+  .plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .plist li { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line-soft); border-radius: 10px; background: #fff; font-size: 11.5px; color: var(--ink); font-weight: 500; }
+  .plist li .ic { width: 13px; height: 13px; color: var(--muted); }
+  .plist li .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nosum { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; color: var(--amber-ink); background: var(--amber-soft); border: 1px solid #fbe3b5; border-radius: 11px; padding: 9px 11px; margin-top: 8px; }
+  .nosum .ic { width: 14px; height: 14px; margin-top: 2px; }
+
+  /* ── Modal ────────────────────────────────────────────────────────────── */
+  .ovl { position: fixed; inset: 0; z-index: 80; background: rgba(20,14,50,.45); backdrop-filter: blur(4px); display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; overflow-y: auto; }
+  .modal { width: min(940px, 100%); background: var(--card); border-radius: 24px; box-shadow: 0 30px 80px -30px rgba(25,20,54,.5); overflow: hidden; animation: pop .22s ease; margin: auto; }
+  .modal.narrow { width: min(520px, 100%); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 24px 0; }
+  .steps { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .step { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--subtle); padding: 5px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-soft); }
+  .step b { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #e6e1f6; color: var(--muted); font-size: 9.5px; }
+  .step.on { color: var(--brand-ink); background: var(--brand-soft); border-color: #ddd4fb; }
+  .step.on b { background: linear-gradient(135deg,#7c3aed,#6366f1); color: #fff; }
+  .step.done { color: var(--mint-ink); background: var(--mint-soft); border-color: #c9f2e2; }
+  .step.done b { background: var(--mint); color: #fff; }
+  .modal-body { padding: 18px 24px 6px; }
+  .modal-body h3 { font-family: var(--display); font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+  .msub { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 24px 20px; border-top: 1px solid var(--line-soft); margin-top: 16px; flex-wrap: wrap; }
+  .modal-body.center { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .field { margin-top: 12px; text-align: left; width: 100%; }
+  .field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--body); margin-bottom: 5px; }
+  .inp { width: 100%; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 13px; }
+  .inp:focus { outline: none; border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(124,58,237,.14); }
+  .err { display: flex; gap: 5px; align-items: center; color: var(--rose-ink); font-size: 11.5px; margin-top: 6px; }
+  .err .ic { width: 13px; height: 13px; }
+  .inote { display: flex; gap: 8px; align-items: flex-start; background: var(--brand-soft); border: 1px solid #e3dbfb; border-radius: 12px; padding: 10px 12px; font-size: 11.5px; color: var(--muted); margin-top: 14px; }
+  .inote .ic { width: 15px; height: 15px; color: var(--brand); margin-top: 1px; }
+  .inote b { color: var(--brand-ink); }
+  .mcols { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, .82fr); gap: 18px; margin-top: 12px; align-items: start; }
+  .presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 6px; }
+  .preset { font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--body); transition: .15s; }
+  .preset:hover { border-color: var(--brand); color: var(--brand-ink); background: var(--brand-soft); }
+  .sumcard { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 16px; padding: 14px 15px; }
+  .sumcard h4 { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .sumcard h4 .ic { width: 14px; height: 14px; color: var(--brand); }
+  .doneico { width: 52px; height: 52px; border-radius: 16px; background: var(--mint-soft); color: var(--mint-ink); display: grid; place-items: center; margin-bottom: 10px; }
+  .doneico .ic { width: 24px; height: 24px; }
+  .actcard { width: min(360px, 100%); text-align: left; display: flex; flex-direction: column; align-items: stretch; margin-top: 6px; }
+  .actcard .brand { justify-content: center; margin-bottom: 14px; }
+  .actcard h3 { text-align: center; font-size: 20px; }
+  .actcard .msub { text-align: center; }
+
+  @media (max-width: 1080px) {
+    .cols { grid-template-columns: 1fr; }
+    .preview-panel { position: static; }
+    .mcols { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 14px 12px 32px; }
+    .top-in { padding: 10px 12px; }
+    .pill.proto { display: none; }
+    .panel { padding: 16px; }
+    .seg { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="logo">RH</div>
+      <div>
+        <strong>Kima RH</strong>
+        <span>Equipa e permissões · protótipo</span>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="pill online"><i></i> Apenas modo online</span>
+      <span class="pill proto">Protótipo para aprovação</span>
+      <div class="userchip">
+        <span class="av t-brand">CT</span>
+        <div>
+          <strong>Cornélio Teixeira</strong>
+          <span>Conta principal</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="cols">
+    <div class="col-left">
+      <section class="panel" id="membersPanel"></section>
+      <section class="panel" id="editorPanel"></section>
+      <section class="panel" id="feedPanel"></section>
+      <p class="footnote">Protótipo apenas visual. O modo local foi removido: contas, convites e permissões passam a existir só online. Na aplicação real, as permissões também são verificadas no servidor.</p>
+    </div>
+    <aside class="col-right">
+      <section class="panel preview-panel" id="previewPanel"></section>
+    </aside>
+  </div>
+</main>
+
+<div id="modalRoot"></div>
+
+<script>
+const ICONS = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+  clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  calendarClock: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/><path d="M12 12v3l2 1"/>',
+  creditCard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  userPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  arrowRight: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.5 12.5 8-8M15 8l3 3M18 5l3 3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  alert: '<path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/>'
+};
+const icon = (n, c = 'ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+const MODULES = [
+  { id: 'dashboard', group: 'Geral', label: 'Visão Geral', icon: 'dashboard', viewOnly: true, desc: 'Indicadores e atividade recente da empresa.',
+    stats: [['Funcionários ativos', '128'], ['Presenças hoje', '95%'], ['Folha do mês', '48,2 M Kz']],
+    cols: ['Atividade', 'Responsável', 'Quando'],
+    rows: [['Admissão de Joana Cardoso', 'Ana Martins', 'Hoje, 09:12'], ['Pedido de férias aprovado', 'Ana Martins', 'Ontem, 16:40'], ['Folha de novembro fechada', 'Cornélio Teixeira', '24 nov']] },
+  { id: 'approvals', group: 'Geral', label: 'Aprovações', icon: 'inbox', editLabel: 'Pode aprovar', desc: 'Pedidos à espera de decisão.', primary: 'Aprovar pedidos',
+    stats: [['Pendentes', '7'], ['Aprovadas hoje', '12'], ['Recusadas', '2']],
+    cols: ['Pedido', 'Colaborador', 'Estado'],
+    rows: [['Férias 12–16 dez', 'Joana Cardoso', 'Pendente'], ['Correção de ponto', 'Miguel Sousa', 'Pendente'], ['Adiantamento salarial', 'Rita Nunes', 'Pendente']] },
+  { id: 'employees', group: 'Pessoas', label: 'Funcionários', icon: 'users', desc: 'Fichas, contratos e documentos.', primary: 'Novo funcionário', secondary: 'Importar',
+    stats: [['Ativos', '128'], ['Contratos a terminar', '4'], ['Admissões no mês', '6']],
+    cols: ['Nome', 'Departamento', 'Estado'],
+    rows: [['Joana Cardoso', 'Vendas', 'Ativo'], ['Miguel Sousa', 'Engenharia', 'Ativo'], ['Rita Nunes', 'Financeiro', 'Férias']] },
+  { id: 'roles', group: 'Pessoas', label: 'Cargos', icon: 'shield', desc: 'Cargos e categorias internas.', primary: 'Novo cargo',
+    stats: [['Cargos', '24'], ['Vagas abertas', '3'], ['Categorias', '11']],
+    cols: ['Cargo', 'Departamento', 'Colaboradores'],
+    rows: [['Técnico de RH', 'RH', '4'], ['Engenheiro Civil', 'Engenharia', '9'], ['Contabilista', 'Financeiro', '3']] },
+  { id: 'departments', group: 'Pessoas', label: 'Departamentos', icon: 'building', desc: 'Equipas e centros de trabalho.', primary: 'Novo departamento',
+    stats: [['Departamentos', '8'], ['Maior equipa', 'Engenharia'], ['Centros de trabalho', '6']],
+    cols: ['Departamento', 'Responsável', 'Equipa'],
+    rows: [['Engenharia', 'Paulo Neto', '34'], ['Vendas', 'Ana Martins', '21'], ['RH', 'Cornélio Teixeira', '6']] },
+  { id: 'attendance', group: 'Jornada', label: 'Frequência', icon: 'clipboard', desc: 'Presenças, ausências e importação.', primary: 'Registar presença', secondary: 'Importar',
+    stats: [['Presentes hoje', '121'], ['Atrasos', '6'], ['Ausências', '1']],
+    cols: ['Colaborador', 'Entrada', 'Estado'],
+    rows: [['Joana Cardoso', '08:02', 'Presente'], ['Miguel Sousa', '08:19', 'Atraso'], ['Rita Nunes', '—', 'Ausente']] },
+  { id: 'shifts', group: 'Jornada', label: 'Escalas', icon: 'clock', desc: 'Turnos e horários das equipas.', primary: 'Nova escala',
+    stats: [['Escalas ativas', '12'], ['Turnos esta semana', '84'], ['Semanais', '9']],
+    cols: ['Escala', 'Turno', 'Colaboradores'],
+    rows: [['Loja Luanda', 'Manhã · 08h–16h', '8'], ['Armazém Viana', 'Noite · 22h–06h', '12'], ['Sede', 'Flexível', '5']] },
+  { id: 'leave', group: 'Jornada', label: 'Licenças e Férias', icon: 'calendar', desc: 'Pedidos de licença e férias.', primary: 'Aprovar pedido',
+    stats: [['Pedidos pendentes', '5'], ['Em férias hoje', '9'], ['Dias a expirar', '23']],
+    cols: ['Colaborador', 'Período', 'Estado'],
+    rows: [['Joana Cardoso', '12–16 dez', 'Pendente'], ['Miguel Sousa', '2–4 dez', 'Aprovado'], ['Rita Nunes', '20 dez', 'Pendente']] },
+  { id: 'events', group: 'Jornada', label: 'Eventos e Agenda', icon: 'calendarClock', desc: 'Agenda interna e formações.', primary: 'Novo evento',
+    stats: [['Próximos eventos', '4'], ['Formações este mês', '2'], ['Aniversários', '11']],
+    cols: ['Evento', 'Data', 'Local'],
+    rows: [['Formação de segurança', '12 dez', 'Sala A'], ['Aniversários do mês', '15 dez', 'Sede'], ['Avaliação anual', '20 dez', 'Online']] },
+  { id: 'payroll', group: 'Administração', label: 'Folha de Pagamento', icon: 'creditCard', sensitive: true, desc: 'Processamento salarial e recibos. Dá acesso a valores salariais.', primary: 'Processar folha',
+    stats: [['Folha de novembro', 'Fechada'], ['Total líquido', '31,7 M Kz'], ['Colaboradores', '128']],
+    cols: ['Colaborador', 'Base', 'Líquido'],
+    rows: [['Joana Cardoso', '850 000 Kz', '712 400 Kz'], ['Miguel Sousa', '1 200 000 Kz', '968 100 Kz'], ['Rita Nunes', '640 000 Kz', '558 200 Kz']] },
+  { id: 'settings', group: 'Sistema', label: 'Configurações', icon: 'settings', sensitive: true, desc: 'Dados da empresa, políticas e segurança.', primary: 'Guardar alterações',
+    stats: [['Empresa', 'Kima, Lda'], ['NIF', '5000123456'], ['Cópias de segurança', 'Ativas']],
+    cols: ['Definição', 'Valor', 'Estado'],
+    rows: [['Dias de férias por ano', '22', 'Ativo'], ['Horário da empresa', '08h–17h', 'Ativo'], ['Aviso de férias', '15 dias', 'Ativo']] }
+];
+const GROUPS = ['Geral', 'Pessoas', 'Jornada', 'Administração', 'Sistema'];
+const modById = (id) => MODULES.find((m) => m.id === id);
+
+const allEdit = () => Object.fromEntries(MODULES.map((m) => [m.id, 'edit']));
+const preset = (editIds, viewIds) => {
+  const out = {};
+  MODULES.forEach((m) => (out[m.id] = editIds.includes(m.id) ? 'edit' : viewIds.includes(m.id) ? 'view' : 'none'));
+  return out;
+};
+const PRESETS = {
+  rh: preset(['approvals', 'employees', 'attendance', 'shifts', 'leave'], ['dashboard', 'roles', 'departments', 'events']),
+  read: preset([], ['dashboard', 'approvals', 'employees', 'roles', 'departments', 'attendance', 'shifts', 'leave', 'events']),
+  full: preset(['dashboard', 'approvals', 'employees', 'roles', 'departments', 'attendance', 'shifts', 'leave', 'events', 'payroll'], [])
+};
+
+const nowTime = () => new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+const state = {
+  members: [
+    { id: 'owner', name: 'Cornélio Teixeira', email: 'cornelioteixeira226@gmail.com', role: 'owner', status: 'ativo', tone: 't-brand', perms: allEdit() },
+    { id: 'ana', name: 'Ana Martins', email: 'ana.martins@kima.co.ao', role: 'rh', status: 'ativo', tone: 't-indigo', perms: { dashboard: 'view', approvals: 'edit', employees: 'edit', roles: 'view', departments: 'view', attendance: 'edit', shifts: 'edit', leave: 'edit', events: 'view', payroll: 'none', settings: 'none' } },
+    { id: 'paulo', name: 'Paulo Neto', email: 'paulo.neto@kima.co.ao', role: 'rh', status: 'ativo', tone: 't-mint', perms: { dashboard: 'view', attendance: 'edit', leave: 'edit', events: 'view' } }
+  ],
+  selectedId: 'ana',
+  previewTab: 'employees',
+  invite: null,
+  feed: [{ t: nowTime(), text: 'Conta principal: Cornélio Teixeira tem sempre todas as permissões.' }],
+  lastVisible: null
+};
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const memberById = (id) => state.members.find((m) => m.id === id) || null;
+const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
+const levelOf = (m, modId) => (m.role === 'owner' ? 'edit' : (m.perms && m.perms[modId]) || 'none');
+const levelLabel = (mod, lvl) => (lvl === 'none' ? 'Sem acesso' : lvl === 'view' ? 'Apenas ver' : mod.editLabel || 'Pode editar');
+const visibleModules = (m) => MODULES.filter((mod) => levelOf(m, mod.id) !== 'none');
+const log = (text) => { state.feed.unshift({ t: nowTime(), text }); state.feed = state.feed.slice(0, 6); };
+const genToken = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const part = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  return 'KIMA-' + part() + '-' + part();
+};
+const inviteLink = (m) => 'https://app.kima.co.ao/ativar?token=' + (m.token || 'KIMA-XXXX-XXXX');
+
+function navSummaryHtml(permsObj) {
+  const vis = MODULES.filter((m) => (permsObj[m.id] || 'none') !== 'none');
+  if (!vis.length) {
+    return `<div class="nosum">${icon('alert')}<span>Sem módulos atribuídos. O colaborador não vai conseguir entrar.</span></div>`;
+  }
+  return GROUPS.map((g) => {
+    const items = vis.filter((m) => m.group === g);
+    if (!items.length) return '';
+    const lis = items.map((m) => {
+      const lvl = permsObj[m.id];
+      const tag = lvl === 'edit' ? `<span class="chip mint">${m.editLabel || 'Pode editar'}</span>` : `<span class="chip indigo">Só leitura</span>`;
+      return `<li>${icon(m.icon)}<span class="lbl">${m.label}</span>${tag}</li>`;
+    }).join('');
+    return `<div class="pl-group">${g}</div><ul class="plist">${lis}</ul>`;
+  }).join('');
+}
+
+function permRow(ownerId, perms, mod, handler) {
+  const cur = perms[mod.id] || 'none';
+  const levels = mod.viewOnly ? ['none', 'view'] : ['none', 'view', 'edit'];
+  return `<div class="mrow">
+    <span class="mico">${icon(mod.icon)}</span>
+    <div class="minfo">
+      <div class="mname">${mod.label}${mod.sensitive ? `<span class="chip grey">${icon('lock')} Sensível</span>` : ''}</div>
+      <p>${mod.desc}</p>
+    </div>
+    <div class="seg" role="group" aria-label="Permissão de ${mod.label}">
+      ${levels.map((l) => `<button type="button" data-v="${l}" class="${cur === l ? 'on' : ''}" aria-pressed="${cur === l}" onclick="${handler}('${ownerId}','${mod.id}','${l}')">${levelLabel(mod, l)}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderMembers() {
+  const el = document.getElementById('membersPanel');
+  const cards = state.members.map((m) => {
+    const sel = m.id === state.selectedId;
+    let chip;
+    if (m.role === 'owner') chip = `<span class="chip brand">${icon('shield')} Conta principal</span>`;
+    else if (m.status === 'pendente') chip = `<span class="chip amber">Convite pendente</span>`;
+    else chip = `<span class="chip indigo">RH</span>`;
+    let meta;
+    if (m.role === 'owner') meta = 'Acesso total a todos os módulos';
+    else {
+      const vis = visibleModules(m);
+      const ro = vis.filter((x) => levelOf(m, x.id) === 'view').length;
+      meta = `${vis.length} ${vis.length === 1 ? 'módulo' : 'módulos'} · ${ro} só leitura`;
+    }
+    return `<button type="button" class="mcard ${sel ? 'sel' : ''}" onclick="selectMember('${m.id}')">
+      <span class="av ${m.tone}">${initials(m.name)}</span>
+      <div class="min">
+        <div class="mline"><strong>${esc(m.name)}</strong>${chip}</div>
+        <span class="memail">${esc(m.email)}</span>
+        <div class="mmeta">${meta}</div>
+      </div>
+    </button>`;
+  }).join('');
+  el.innerHTML = `<div class="p-head">
+      <div>
+        <h2>Equipa e permissões</h2>
+        <p>Convide colaboradores RH e defina o que cada um pode ver e fazer.</p>
+      </div>
+      <button class="btn primary" onclick="openInvite()">${icon('userPlus')} Convidar RH</button>
+    </div>
+    <div class="members">${cards}</div>`;
+}
+
+function renderEditor() {
+  const el = document.getElementById('editorPanel');
+  const m = memberById(state.selectedId) || state.members[0];
+  if (m.role === 'owner') {
+    el.innerHTML = `<div class="ehead">
+        <span class="av ${m.tone}">${initials(m.name)}</span>
+        <div class="min">
+          <div class="mline"><strong>${esc(m.name)}</strong><span class="chip brand">${icon('shield')} Conta principal</span></div>
+          <span class="memail">${esc(m.email)}</span>
+        </div>
+      </div>
+      <div class="onote">${icon('shield')}<div><strong>Acesso total e permanente</strong><p>A conta principal tem todas as permissões. Não pode ser limitada nem removida.</p></div></div>
+      <div class="mlist">${MODULES.map((mod) => `<div class="mrow">
+        <span class="mico">${icon(mod.icon)}</span>
+        <div class="minfo"><div class="mname">${mod.label}</div><p>${mod.desc}</p></div>
+        <span class="chip grey" style="margin-left:auto">Acesso total</span>
+      </div>`).join('')}</div>`;
+    return;
+  }
+  const pending = m.status === 'pendente';
+  el.innerHTML = `<div class="ehead">
+      <span class="av ${m.tone}">${initials(m.name)}</span>
+      <div class="min">
+        <div class="mline"><strong>${esc(m.name)}</strong>${pending ? `<span class="chip amber">${icon('mail')} Convite pendente</span>` : '<span class="chip indigo">RH</span>'}</div>
+        <span class="memail">${esc(m.email)}</span>
+      </div>
+      ${pending ? '' : `<span class="saved"><i></i> Aplicado em tempo real</span>`}
+    </div>
+    ${pending ? `<div class="onote amber">${icon('mail')}<div><strong>Convite pendente — expira em 7 dias</strong><p>Enviado para ${esc(m.email)}. Pode ajustar as permissões antes do aceite.</p></div></div>` : ''}
+    <div class="mlist">${MODULES.map((mod) => permRow(m.id, m.perms, mod, 'setLevel')).join('')}</div>
+    <div class="eacts">
+      ${pending
+        ? `<div class="eacts-l"><button class="btn ghost sm" onclick="resendInvite('${m.id}')">${icon('send')} Reenviar convite</button><button class="btn danger sm" onclick="revokeInvite('${m.id}')">${icon('trash')} Revogar convite</button></div>
+           <button class="btn primary sm" onclick="startActivation('${m.id}')">${icon('key')} Simular aceite</button>`
+        : `<span class="hint">O colaborador vê apenas os módulos com acesso.</span>
+           <button class="btn danger sm" onclick="removeMember('${m.id}')">${icon('trash')} Remover acesso</button>`}
+    </div>`;
+}
+
+function renderFeed() {
+  const el = document.getElementById('feedPanel');
+  el.innerHTML = `<div class="p-head">
+      <div><h2 style="font-size:14px">Atividade em tempo real</h2></div>
+      <span class="live"><i></i> Ao vivo</span>
+    </div>
+    <ul class="feed">${state.feed.map((f) => `<li><time>${f.t}</time><span>${esc(f.text)}</span></li>`).join('')}</ul>`;
+}
+
+function resolveTab(m) {
+  const vis = visibleModules(m);
+  if (!vis.length) return null;
+  if (!vis.some((x) => x.id === state.previewTab)) state.previewTab = vis[0].id;
+  return state.previewTab;
+}
+
+function appHtml(m, tabId) {
+  const vis = visibleModules(m);
+  const keys = vis.map((x) => x.id);
+  const prev = state.lastVisible;
+  const added = new Set();
+  if (prev && prev.memberId === m.id) keys.forEach((k) => { if (!prev.keys.includes(k)) added.add(k); });
+  state.lastVisible = { memberId: m.id, keys };
+  const cur = tabId ? modById(tabId) : null;
+  const railNav = GROUPS.map((g) => {
+    const items = vis.filter((x) => x.group === g);
+    if (!items.length) return '';
+    return `<div class="mg">${g}</div>` + items.map((x) => `<button type="button" class="mn ${cur && cur.id === x.id ? 'active' : ''} ${added.has(x.id) ? 'new' : ''}" onclick="setPreviewTab('${x.id}')">${icon(x.icon)}<span>${x.label}</span></button>`).join('');
+  }).join('');
+  const rail = `<aside class="mini-rail">
+      <div class="mini-logo"><div class="ml">RH</div><div><b>Kima RH</b><span>Recursos Humanos</span></div></div>
+      <nav aria-label="Menu do colaborador">${railNav || '<div class="mg">Sem menus</div>'}</nav>
+      <div class="mini-foot">${m.role === 'owner' ? 'Conta principal' : 'Colaborador RH'} · ${esc(m.name.split(' ')[0])}</div>
+    </aside>`;
+  let main;
+  if (!cur) {
+    main = `<div class="mini-main"><div class="empty"><span class="empty-ico">${icon('lock')}</span><h3>Sem acesso a nenhum módulo</h3><p>Esta conta não tem permissões atribuídas. Peça ao responsável da conta para atribuir acesso.</p></div></div>`;
+  } else {
+    const lvl = levelOf(m, cur.id);
+    const canEdit = lvl === 'edit';
+    const chip = !canEdit && !cur.viewOnly ? `<span class="chip amber">Apenas leitura</span>` : '';
+    const actions = cur.primary ? `<div class="pacts">
+        <button type="button" class="btn primary sm" ${canEdit ? '' : 'disabled'} title="${canEdit ? '' : 'Sem permissão para alterar'}">${cur.primary}</button>
+        ${cur.secondary ? `<button type="button" class="btn ghost sm" ${canEdit ? '' : 'disabled'} title="${canEdit ? '' : 'Sem permissão para alterar'}">${cur.secondary}</button>` : ''}
+      </div>` : '';
+    const ro = !canEdit && !cur.viewOnly ? `<div class="ro">${icon('eye')}<span>Pode consultar esta área, mas não pode fazer alterações.</span></div>` : '';
+    main = `<div class="mini-main">
+      <div class="mini-top"><span class="mini-title">${cur.label}</span><span class="mini-user">${esc(m.name)} · ${m.role === 'owner' ? 'Principal' : 'RH'}</span></div>
+      <div class="pcontent">
+        <div class="ph"><div><h3>${cur.label}</h3><p>${cur.desc}</p></div>${chip}</div>
+        ${ro}
+        ${actions}
+        <div class="pstats">${cur.stats.map((s) => `<div class="pstat"><b>${s[1]}</b><span>${s[0]}</span></div>`).join('')}</div>
+        <div class="ptable"><table><thead><tr>${cur.cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${cur.rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      </div>
+    </div>`;
+  }
+  return `<div class="mini">${rail}${main}</div>`;
+}
+
+function pendingHtml(m) {
+  const vis = visibleModules(m);
+  return `<div class="pend">
+    <span class="pend-ico">${icon('mail')}</span>
+    <h3>Convite pendente</h3>
+    <p>Enviado para <b>${esc(m.email)}</b>. O convite expira em 7 dias.</p>
+    <div class="linkbox"><span>${esc(inviteLink(m))}</span></div>
+    <div class="pend-sum">
+      <h4>${icon('eye')} Quando aceitar, ${esc(m.name.split(' ')[0])} vai ver:</h4>
+      ${navSummaryHtml(m.perms)}
+    </div>
+    <div class="pend-acts">
+      <button class="btn primary" onclick="startActivation('${m.id}')">${icon('key')} Simular aceite do colaborador</button>
+    </div>
+    <p class="hint">Altere as permissões ao lado — esta lista atualiza em tempo real. ${vis.length ? '' : 'Sem módulos, o colaborador não conseguirá entrar.'}</p>
+  </div>`;
+}
+
+function renderPreview() {
+  const el = document.getElementById('previewPanel');
+  const m = memberById(state.selectedId) || state.members[0];
+  const roleLabel = m.role === 'owner' ? 'Conta principal' : 'Colaborador RH';
+  let body;
+  if (m.role !== 'owner' && m.status === 'pendente') {
+    state.lastVisible = null;
+    body = pendingHtml(m);
+  } else {
+    if (!visibleModules(m).length) state.lastVisible = null;
+    body = appHtml(m, resolveTab(m));
+  }
+  el.innerHTML = `<div class="pv-head">
+      <div>
+        <h2>Vista do colaborador</h2>
+        <p class="hint">Pré-visualização de <b>${esc(m.name)}</b> (${roleLabel.toLowerCase()}). Atualiza sozinha quando altera uma permissão.</p>
+      </div>
+      <span class="live"><i></i> Em tempo real</span>
+    </div>
+    <div class="pframe">${body}</div>
+    <p class="footnote" style="margin-top:10px">Selecione outra pessoa na equipa para ver o ecrã dela. Abra um item do menu para ver como os botões respondem à permissão.</p>`;
+}
+
+function renderAll() {
+  renderMembers();
+  renderEditor();
+  renderPreview();
+  renderFeed();
+}
+
+function selectMember(id) {
+  const m = memberById(id);
+  if (!m) return;
+  state.selectedId = id;
+  state.lastVisible = null;
+  renderAll();
+}
+
+function setPreviewTab(id) {
+  state.previewTab = id;
+  renderPreview();
+}
+
+function setLevel(memberId, moduleId, level) {
+  const m = memberById(memberId);
+  if (!m || m.role === 'owner') return;
+  const mod = modById(moduleId);
+  if (!mod) return;
+  const prev = levelOf(m, moduleId);
+  if (prev === level) return;
+  if (mod.viewOnly && level === 'edit') return;
+  m.perms = { ...m.perms, [moduleId]: level };
+  log(`${m.name}: ${mod.label} → ${levelLabel(mod, level)}`);
+  if (m.id === state.selectedId && state.previewTab === moduleId && level === 'none') {
+    const nxt = MODULES.find((x) => x.id !== moduleId && levelOf(m, x.id) !== 'none');
+    log(nxt ? `Ecrã atual fechado — ${m.name} passou para ${nxt.label}` : `Ecrã atual fechado — ${m.name} ficou sem acesso`);
+  }
+  renderAll();
+}
+
+function resendInvite(id) {
+  const m = memberById(id);
+  if (!m) return;
+  log(`Convite reenviado para ${m.email}`);
+  renderFeed();
+}
+
+function revokeInvite(id) {
+  const m = memberById(id);
+  if (!m) return;
+  if (!confirm(`Revogar o convite de ${m.name}? O link deixa de funcionar.`)) return;
+  state.members = state.members.filter((x) => x.id !== id);
+  state.selectedId = state.members[0].id;
+  state.lastVisible = null;
+  log(`Convite de ${m.name} revogado`);
+  renderAll();
+}
+
+function removeMember(id) {
+  const m = memberById(id);
+  if (!m) return;
+  if (!confirm(`Remover o acesso de ${m.name}? O colaborador deixa de conseguir entrar.`)) return;
+  state.members = state.members.filter((x) => x.id !== id);
+  state.selectedId = state.members[0].id;
+  state.lastVisible = null;
+  log(`${m.name} deixou de ter acesso à conta`);
+  renderAll();
+}
+
+/* ── Convite ────────────────────────────────────────────────────────── */
+const STEPS = ['Dados', 'Permissões', 'Envio'];
+function stepsHtml(cur) {
+  const st = cur > 3 ? 3 : cur;
+  return `<div class="steps">${STEPS.map((s, i) => {
+    const n = i + 1;
+    const cls = n < st ? 'done' : n === st ? 'on' : '';
+    const mark = n < st ? '✓' : String(n);
+    return `<span class="step ${cls}"><b>${mark}</b>${s}</span>`;
+  }).join('')}</div>`;
+}
+
+function openInvite() {
+  state.invite = { step: 1, name: '', email: '', perms: { ...PRESETS.rh }, err: '', memberId: null };
+  renderModal();
+}
+
+function inviteField(key, value) {
+  if (!state.invite) return;
+  state.invite[key] = value;
+}
+
+function inviteNext() {
+  const inv = state.invite;
+  if (!inv) return;
+  const name = inv.name.trim();
+  const email = inv.email.trim().toLowerCase();
+  let err = '';
+  if (name.length < 2) err = 'Indique o nome completo do colaborador.';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) err = 'Indique um e-mail válido.';
+  else if (state.members.some((m) => m.email === email)) err = 'Já existe um membro com este e-mail.';
+  if (err) { inv.err = err; renderModal(); return; }
+  inv.name = name; inv.email = email; inv.err = ''; inv.step = 2;
+  renderModal();
+}
+
+function inviteBack() {
+  if (!state.invite) return;
+  state.invite.step = 1;
+  state.invite.err = '';
+  renderModal();
+}
+
+function invitePreset(key) {
+  if (!state.invite || !PRESETS[key]) return;
+  state.invite.perms = { ...PRESETS[key] };
+  renderModal();
+}
+
+function inviteSetLevel(_id, moduleId, level) {
+  const inv = state.invite;
+  if (!inv) return;
+  const mod = modById(moduleId);
+  if (!mod || (mod.viewOnly && level === 'edit')) return;
+  inv.perms = { ...inv.perms, [moduleId]: level };
+  renderModal();
+}
+
+function inviteSend() {
+  const inv = state.invite;
+  if (!inv) return;
+  const id = 'm' + Date.now().toString(36);
+  const m = {
+    id, name: inv.name.trim(), email: inv.email.trim().toLowerCase(), role: 'rh', status: 'pendente',
+    tone: 't-amber', perms: { ...inv.perms }, token: genToken()
+  };
+  state.members.push(m);
+  log(`Convite enviado para ${m.email}`);
+  state.invite = { step: 3, memberId: id, err: '' };
+  renderAll();
+  renderModal();
+}
+
+function closeModal() {
+  state.invite = null;
+  renderModal();
+}
+
+function selectAndClose(id) {
+  state.selectedId = id;
+  state.lastVisible = null;
+  closeModal();
+  renderAll();
+}
+
+function startActivation(id) {
+  const m = memberById(id);
+  if (!m) return;
+  state.invite = { step: 4, memberId: id, err: '' };
+  renderModal();
+}
+
+function activatePending() {
+  const inv = state.invite;
+  if (!inv) return;
+  const m = memberById(inv.memberId);
+  const p1 = (document.getElementById('act-p1') || {}).value || '';
+  const p2 = (document.getElementById('act-p2') || {}).value || '';
+  const errEl = document.getElementById('act-err');
+  const fail = (msg) => { errEl.style.display = 'flex'; errEl.innerHTML = icon('alert') + ' ' + esc(msg); };
+  if (p1.length < 8) return fail('A palavra-passe deve ter pelo menos 8 caracteres.');
+  if (p1 !== p2) return fail('As palavras-passe não coincidem.');
+  if (!m) return closeModal();
+  m.status = 'ativo';
+  m.tone = 't-indigo';
+  state.selectedId = m.id;
+  state.lastVisible = null;
+  state.previewTab = 'dashboard';
+  log(`${m.name} aceitou o convite — conta ativa (${m.email})`);
+  closeModal();
+  renderAll();
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+function copyLink(btn) {
+  const holder = btn.parentElement.querySelector('span');
+  if (!holder) return;
+  copyText(holder.textContent);
+  const old = btn.innerHTML;
+  btn.innerHTML = icon('check') + ' Copiado';
+  setTimeout(() => { if (document.contains(btn)) btn.innerHTML = old; }, 1600);
+}
+
+/* ── Modal ──────────────────────────────────────────────────────────── */
+function renderModal() {
+  const root = document.getElementById('modalRoot');
+  const inv = state.invite;
+  if (!inv) {
+    root.innerHTML = '';
+    document.body.style.overflow = '';
+    return;
+  }
+  document.body.style.overflow = 'hidden';
+  const head = (inner) => `<div class="modal-head">${inner}<button class="iconbtn" onclick="closeModal()" aria-label="Fechar">${icon('x')}</button></div>`;
+  let content = '';
+  let narrow = false;
+
+  if (inv.step === 1) {
+    narrow = true;
+    content = `${head(stepsHtml(1))}
+      <div class="modal-body">
+        <h3>Convidar colaborador RH</h3>
+        <p class="msub">O convidado recebe um link e cria a própria palavra-passe. O acesso é sempre online — não existe modo local.</p>
+        <div class="field"><label for="inv-name">Nome completo</label><input id="inv-name" class="inp" placeholder="Ex.: Ana Martins" value="${esc(inv.name)}" oninput="inviteField('name', this.value)" autocomplete="off"></div>
+        <div class="field"><label for="inv-email">E-mail</label><input id="inv-email" class="inp" type="email" placeholder="nome@empresa.co.ao" value="${esc(inv.email)}" oninput="inviteField('email', this.value)" autocomplete="off"></div>
+        ${inv.err ? `<div class="err">${icon('alert')} ${esc(inv.err)}</div>` : ''}
+        <div class="inote">${icon('info')}<span>Ao enviar, o convite fica <b>pendente</b> durante 7 dias. O colaborador só entra depois de ativar a conta.</span></div>
+      </div>
+      <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="inviteNext()">Seguinte ${icon('arrowRight')}</button></div>`;
+  } else if (inv.step === 2) {
+    content = `${head(stepsHtml(2))}
+      <div class="modal-body">
+        <h3>Permissões de ${esc(inv.name || 'colaborador')}</h3>
+        <p class="msub">Escolha o que este colaborador pode ver e fazer. A pré-visualização muda à medida que altera.</p>
+        <div class="mcols">
+          <div>
+            <div class="presets">
+              <span class="hint">Perfis rápidos:</span>
+              <button class="preset" onclick="invitePreset('rh')">Gestão de pessoas</button>
+              <button class="preset" onclick="invitePreset('read')">Só leitura</button>
+              <button class="preset" onclick="invitePreset('full')">Completo (sem Configurações)</button>
+            </div>
+            <div class="mlist">${MODULES.map((mod) => permRow('', inv.perms, mod, 'inviteSetLevel')).join('')}</div>
+          </div>
+          <div class="mcol-r">
+            <div class="sumcard">
+              <h4>${icon('eye')} Menu do novo colaborador</h4>
+              <p class="hint">Atualiza em tempo real.</p>
+              ${navSummaryHtml(inv.perms)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot"><button class="btn ghost" onclick="inviteBack()">${icon('arrowLeft')} Voltar</button><button class="btn primary" onclick="inviteSend()">${icon('send')} Enviar convite</button></div>`;
+  } else if (inv.step === 3) {
+    const m = memberById(inv.memberId);
+    if (!m) { closeModal(); return; }
+    content = `${head(stepsHtml(3))}
+      <div class="modal-body center">
+        <span class="doneico">${icon('check')}</span>
+        <h3>Convite criado</h3>
+        <p class="msub">Em produção, o Kima RH envia este link por e-mail para <b>${esc(m.email)}</b>. O convite expira em 7 dias.</p>
+        <div class="linkbox"><span>${esc(inviteLink(m))}</span><button class="btn ghost sm" onclick="copyLink(this)">${icon('copy')} Copiar</button></div>
+        <p class="hint" style="margin-top:6px">Código: <b style="font-family:ui-monospace,monospace">${m.token}</b></p>
+        <div class="pend-sum" style="margin-top:14px">
+          <h4>${icon('eye')} O que ${esc(m.name.split(' ')[0])} vai ver</h4>
+          ${navSummaryHtml(m.perms)}
+        </div>
+      </div>
+      <div class="modal-foot"><button class="btn ghost" onclick="selectAndClose('${m.id}')">Ajustar permissões na equipa</button><button class="btn primary" onclick="startActivation('${m.id}')">${icon('key')} Simular aceite do colaborador</button></div>`;
+  } else if (inv.step === 4) {
+    const m = memberById(inv.memberId);
+    if (!m) { closeModal(); return; }
+    narrow = true;
+    content = `<div class="modal-head"><span class="chip amber">${icon('key')} Aceite simulado</span><button class="iconbtn" onclick="closeModal()" aria-label="Fechar">${icon('x')}</button></div>
+      <div class="modal-body center">
+        <div class="actcard">
+          <div class="brand"><div class="logo">RH</div><div><strong>Kima RH</strong><span>Ativar conta</span></div></div>
+          <h3>Olá, ${esc(m.name.split(' ')[0])}</h3>
+          <p class="msub">Recebeu um convite para colaborar no RH de Kima, Lda.<br><b>${esc(m.email)}</b></p>
+          <div class="field"><label for="act-p1">Criar palavra-passe</label><input id="act-p1" class="inp" type="password" placeholder="Mínimo 8 caracteres"></div>
+          <div class="field"><label for="act-p2">Confirmar palavra-passe</label><input id="act-p2" class="inp" type="password" placeholder="Repita a palavra-passe" onkeydown="if(event.key==='Enter') activatePending()"></div>
+          <div class="err" id="act-err" style="display:none"></div>
+          <button class="btn primary" style="width:100%;margin-top:14px" onclick="activatePending()">${icon('check')} Ativar conta e entrar</button>
+          <p class="hint" style="margin-top:10px;text-align:center">Simulação do ecrã que o colaborador vê ao abrir o link do convite.</p>
+        </div>
+      </div>`;
+  }
+
+  root.innerHTML = `<div class="ovl" onclick="if(event.target===this) closeModal()"><div class="modal ${narrow ? 'narrow' : ''}" role="dialog" aria-modal="true">${content}</div></div>`;
+}
+
+renderAll();
+</script>
+</body>
+</html>

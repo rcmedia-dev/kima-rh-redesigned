@@ -113,6 +113,7 @@ function normalizeSettings(value: unknown): CompanySettings | null {
       parsed.vacationDaysPerYear,
       DEFAULT_SETTINGS.vacationDaysPerYear
     ),
+    attendancePointEnabled: parsed.attendancePointEnabled !== false,
     attendanceMethod: parsed.attendanceMethod === 'Biométrico' ? 'Biométrico' : 'QR Code',
     attendanceQrValiditySeconds: Math.max(
       15,

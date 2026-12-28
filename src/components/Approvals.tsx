@@ -1,17 +1,29 @@
 import { toast } from 'sonner';
-import {useMemo, useState} from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Banknote,
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronRight,
+  CreditCard,
   ClipboardCheck,
-  Clock,
   Paperclip,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { requestFocus } from '../lib/focusTarget';
+import { CURRENT_PERIOD, nextPayrollStatus } from '../mockData';
+import type { LeaveRequest } from '../mockData';
+import { formatDateHuman, formatDateRange, formatPeriod } from '../lib/dates';
+import { formatMoney } from '../lib/money';
+import { useReadOnly } from '../lib/readOnly';
+import { useHr } from '../store/hr';
+import {
+  DsButton,
+  DsDialog,
+  DsField,
+  DsTextarea,
+} from './ds';
+import './approvals-redesign.css';
 
 const QUICK_DECISION_NOTES = [
   'Período sem conflitos com a equipa.',
@@ -20,22 +32,42 @@ const QUICK_DECISION_NOTES = [
   'Saldo de férias insuficiente.',
   'Pedido aprovado conforme política interna.',
 ];
-import { CURRENT_PERIOD, nextPayrollStatus } from '../mockData';
-import type { LeaveRequest } from '../mockData';
-import { formatDateRange, formatPeriod } from '../lib/dates';
-import { formatMoney } from '../lib/money';
-import { useHr } from '../store/hr';
-import {
-  DsAvatar,
-  DsBadge,
-  DsButton,
-  DsCard,
-  DsDialog,
-  DsField,
-  DsPageHeader,
-  DsStatCard,
-  DsTextarea,
-} from './ds';
+
+const WEEKDAYS_LONG = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const LEAVE_AVATAR_TONES = ['t-indigo', 't-amber', 't-mint', 't-brand'];
+const PAY_AVATAR_TONES = ['t-amber', 't-neutral', 't-indigo', 't-brand'];
+const POINT_AVATAR_TONES = ['t-mint', 't-amber', 't-indigo', 't-brand'];
+
+const DEPT_TONES: Record<string, string> = {
+  Engenharia: 'd-brand',
+  Vendas: 'd-amber',
+  Design: 'd-indigo',
+  RH: 'd-indigo',
+  Marketing: 'd-mint',
+  Financeiro: 'd-mint',
+};
+
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+// Os meses em português ficam em minúsculas no texto corrido (ex.: "5 a 16 de janeiro de 2027").
+const lowerMonths = (text: string) =>
+  text.replace(
+    /\b(Janeiro|Fevereiro|Março|Abril|Maio|Junho|Julho|Agosto|Setembro|Outubro|Novembro|Dezembro)\b/g,
+    (month) => month.toLowerCase()
+  );
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
 
 interface ApprovalsProps {
   onNavigate: (tab: string) => void;
@@ -50,12 +82,12 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
     setPayrollStatus,
     leaveBalance,
   } = useHr();
+  const readOnly = useReadOnly();
   const [decision, setDecision] = useState<{
     request: LeaveRequest;
     status: 'Aprovada' | 'Rejeitada';
   } | null>(null);
   const [note, setNote] = useState('');
-
 
   const pendingLeave = useMemo(
     () =>
@@ -88,6 +120,38 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
   );
 
   const total = pendingLeave.length + pendingPayroll.length + attendanceExceptions.length;
+
+  const now = new Date();
+  const todayLabel = capitalize(
+    `${WEEKDAYS_LONG[now.getDay()]}, ${now.getDate()} de ${MONTHS_LONG[now.getMonth()]}`
+  );
+
+  const leadParts = [
+    plural(pendingLeave.length, 'pedido de ausência', 'pedidos de ausência'),
+    `${plural(pendingPayroll.length, 'lançamento', 'lançamentos')} de folha por aprovar`,
+    `${plural(attendanceExceptions.length, 'ponto', 'pontos')} por justificar`,
+  ];
+  const lead =
+    total === 0
+      ? 'Nada à espera de decisão. Tudo em ordem.'
+      : `Tudo o que aguarda a tua decisão: ${leadParts.slice(0, -1).join(', ')} e ${leadParts[leadParts.length - 1]}.`;
+
+  const queueSegments = [
+    { key: 'amber', className: 'qb-amber', count: pendingLeave.length },
+    { key: 'violet', className: 'qb-violet', count: pendingPayroll.length },
+    { key: 'sky', className: 'qb-sky', count: attendanceExceptions.length },
+  ].filter((segment) => segment.count > 0);
+
+  const pointsHint =
+    attendanceExceptions.length === 0
+      ? 'sem pontos em falta'
+      : attendanceExceptions.every((record) => record.status === 'Atraso')
+        ? 'atraso sem observações'
+        : 'falta sem observações';
+
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const openDecision = (request: LeaveRequest, status: 'Aprovada' | 'Rejeitada') => {
     setDecision({ request, status });
@@ -125,186 +189,355 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
   };
 
   return (
-    <div className="space-y-5">
-      <DsPageHeader
-        title="Aprovações"
-        description="Tudo o que aguarda decisão de RH: pedidos de ausência, folha por aprovar e pontos por justificar."
-        actions={
-          <DsBadge tone={total > 0 ? 'warning' : 'success'} dot>
-            {total} {total === 1 ? 'item pendente' : 'itens pendentes'}
-          </DsBadge>
-        }
-      />
+    <div className="appr-page">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="appr-hero-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="date">
+                <svg className="ic" viewBox="0 0 24 24">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                {todayLabel}
+              </p>
+              <h1 id="appr-hero-title">Aprovações</h1>
+              <p className="lead">{lead}</p>
+              <div className="hero-actions">
+                <button type="button" className="btn-primary" onClick={() => scrollTo('ausencias')}>
+                  <CalendarDays className="ic" />
+                  Ver pedidos de ausência
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => scrollTo('folha')}>
+                  <CreditCard className="ic" />
+                  Abrir folha do mês
+                </button>
+              </div>
+            </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <DsStatCard label="Férias e licenças" value={String(pendingLeave.length)} icon={CalendarDays} tone="warning" hint="a aguardar decisão" />
-        <DsStatCard label="Folha do mês" value={String(pendingPayroll.length)} icon={Banknote} tone="brand" hint={formatPeriod(CURRENT_PERIOD)} />
-        <DsStatCard label="Pontos por justificar" value={String(attendanceExceptions.length)} icon={ClipboardCheck} tone="info" hint="atrasos/ausências sem nota" />
-      </div>
-
-      <DsCard>
-        <div className="flex items-center justify-between gap-3 border-b border-ds-line-soft px-5 py-3.5">
-          <div>
-            <h2 className="text-ds-label font-bold text-ds-ink">Pedidos de ausência</h2>
-            <p className="text-ds-xs text-ds-muted">A decisão exige motivo e fica registada.</p>
+            <div className="queue" aria-label="Fila de decisões">
+              <div className="queue-head">
+                <span className="queue-title">Fila de decisões</span>
+                <span className="live">
+                  <i />
+                  Em direto
+                </span>
+              </div>
+              <div className="queue-total">
+                <b>{total}</b>
+                <span>itens à espera de decisão</span>
+              </div>
+              <div className="queue-bar" aria-hidden="true">
+                {queueSegments.map((segment) => (
+                  <i
+                    key={segment.key}
+                    className={segment.className}
+                    style={{ width: `${(segment.count / total) * 100}%` }}
+                  />
+                ))}
+              </div>
+              <div className="queue-foot">
+                <span>
+                  <i className="k-amber" />
+                  Licenças {pendingLeave.length}
+                </span>
+                <span>
+                  <i className="k-violet" />
+                  Folha {pendingPayroll.length}
+                </span>
+                <span>
+                  <i className="k-sky" />
+                  Pontos {attendanceExceptions.length}
+                </span>
+              </div>
+            </div>
           </div>
-          <DsBadge tone={pendingLeave.length > 0 ? 'warning' : 'success'}>
-            {pendingLeave.length}
-          </DsBadge>
-        </div>
+        </section>
 
-        {pendingLeave.length === 0 ? (
-          <div className="flex items-center gap-2 px-5 py-8 text-ds-sm text-ds-muted">
-            <CheckCircle2 className="h-4 w-4 text-ds-success-ink" />
-            Nenhum pedido pendente.
+        {/* Resumo */}
+        <section className="summary three" aria-label="Itens pendentes">
+          <div className="stat">
+            <div className="stat-ico tint-amber">
+              <CalendarDays className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Férias e licenças</p>
+              <p className="value">{pendingLeave.length}</p>
+              <p className="hint">a aguardar decisão</p>
+            </div>
           </div>
-        ) : (
-          <ul className="divide-y divide-ds-line-soft">
-            {pendingLeave.map((request) => {
-              const balance = leaveBalance(
-                request.employeeId,
-                Number(request.startDate.slice(0, 4))
-              );
+          <div className="stat">
+            <div className="stat-ico tint-brand">
+              <CreditCard className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Folha do mês</p>
+              <p className="value">{pendingPayroll.length}</p>
+              <p className="hint">rascunhos em {MONTHS_LONG[now.getMonth()]}</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-info">
+              <ClipboardCheck className="ic" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Pontos por justificar</p>
+              <p className="value">{attendanceExceptions.length}</p>
+              <p className="hint">{pointsHint}</p>
+            </div>
+          </div>
+        </section>
 
-              return (
-                <li key={request.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <DsAvatar name={request.employee} size="md" />
-                  <div className="min-w-[220px] flex-1">
-                    <p className="text-ds-label font-semibold text-ds-ink">
-                      {request.employee} · {request.type}
-                    </p>
-                    <p className="text-ds-xs text-ds-muted">
-                      {formatDateRange(request.startDate, request.endDate)} · {request.workingDays}{' '}
-                      dia(s) úteis
-                      {request.type === 'Férias'
-                        ? ` · saldo ${balance.available}/${balance.entitlement}`
-                        : ''}
-                    </p>
-                    {request.reason ? (
-                      <p className="mt-1 max-w-[520px] truncate text-ds-xs text-ds-body" title={request.reason}>
-                        <span className="font-semibold text-ds-muted">Motivo: </span>
-                        {request.reason}
+        {/* Pedidos de ausência */}
+        <section
+          className="card"
+          id="ausencias"
+          aria-labelledby="aus-title"
+          style={{ animation: 'appr-rise .5s cubic-bezier(.2,.7,.2,1) .42s both' }}
+        >
+          <div className="card-head">
+            <div>
+              <h2 className="card-title" id="aus-title">Pedidos de ausência</h2>
+              <p className="card-sub">A decisão exige motivo e fica registada na auditoria.</p>
+            </div>
+            <span
+              className="count-chip amber"
+              aria-label={`${pendingLeave.length} pedidos pendentes`}
+            >
+              {pendingLeave.length}
+            </span>
+          </div>
+          <div className="card-body">
+            {pendingLeave.length === 0 ? (
+              <div className="appr-empty">
+                <CheckCircle2 className="ic" />
+                Nenhum pedido pendente.
+              </div>
+            ) : (
+              pendingLeave.map((request, index) => {
+                const balance = leaveBalance(
+                  request.employeeId,
+                  Number(request.startDate.slice(0, 4))
+                );
+                const count = request.workingDays > 0 ? request.workingDays : request.days;
+                const daysText =
+                  request.type === 'Férias' || request.workingDays > 1
+                    ? `${count} ${count === 1 ? 'dia útil' : 'dias úteis'}`
+                    : `${count} ${count === 1 ? 'dia' : 'dias'}`;
+
+                return (
+                  <div className="appr" key={request.id}>
+                    <span
+                      className={`av ${LEAVE_AVATAR_TONES[index % LEAVE_AVATAR_TONES.length]}`}
+                      aria-hidden="true"
+                    >
+                      {initials(request.employee)}
+                    </span>
+                    <div className="appr-info">
+                      <div className="appr-top">
+                        <span className="appr-name">{request.employee}</span>
+                        <span className="chip brand">{request.type}</span>
+                        <span
+                          className={`dept ${DEPT_TONES[request.department.trim()] ?? 'd-mint'}`}
+                        >
+                          {request.department}
+                        </span>
+                      </div>
+                      <p className="appr-meta">
+                        {lowerMonths(formatDateRange(request.startDate, request.endDate))} ·{' '}
+                        {daysText}
+                        {request.type === 'Férias' ? (
+                          <>
+                            {' '}
+                            ·{' '}
+                            <span style={{ whiteSpace: 'nowrap' }}>
+                              saldo {balance.available}/{balance.entitlement}
+                            </span>
+                          </>
+                        ) : null}
                       </p>
-                    ) : (
-                      <p className="mt-1 text-ds-xs text-ds-subtle">Sem motivo indicado.</p>
-                    )}
-                    {request.attachmentName && (
-                      <p className="mt-0.5 flex items-center gap-1 text-ds-xs text-ds-subtle">
-                        <Paperclip className="h-3 w-3" />
-                        {request.attachmentName}
+                      <p className={`appr-reason${request.reason ? '' : ' empty'}`}>
+                        <b>Motivo do colaborador</b>
+                        {request.reason ? request.reason : 'Sem motivo indicado.'}
                       </p>
-                    )}
+                      {request.attachmentName ? (
+                        <p className="appr-attach">
+                          <Paperclip className="ic" />
+                          {request.attachmentName}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="appr-actions">
+                      <button
+                        type="button"
+                        className="btn-approve"
+                        disabled={readOnly}
+                        title={readOnly ? 'Apenas leitura: não tem permissão para aprovar.' : undefined}
+                        onClick={() => openDecision(request, 'Aprovada')}
+                      >
+                        <Check className="ic" />
+                        Aprovar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-deny"
+                        disabled={readOnly}
+                        title={readOnly ? 'Apenas leitura: não tem permissão para rejeitar.' : undefined}
+                        onClick={() => openDecision(request, 'Rejeitada')}
+                      >
+                        <X className="ic" />
+                        Rejeitar
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <DsButton variant="secondary" size="sm" onClick={() => openDecision(request, 'Rejeitada')}>
-                      <X className="h-3.5 w-3.5" />
-                      Rejeitar
-                    </DsButton>
-                    <DsButton variant="primary" size="sm" onClick={() => openDecision(request, 'Aprovada')}>
-                      <Check className="h-3.5 w-3.5" />
-                      Aprovar
-                    </DsButton>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </DsCard>
-
-      <DsCard>
-        <div className="flex items-center justify-between gap-3 border-b border-ds-line-soft px-5 py-3.5">
-          <div>
-            <h2 className="text-ds-label font-bold text-ds-ink">Folha do período</h2>
-            <p className="text-ds-xs text-ds-muted">Lançamentos em rascunho de {formatPeriod(CURRENT_PERIOD)}.</p>
+                );
+              })
+            )}
           </div>
-          <DsButton variant="ghost" size="sm" onClick={() => onNavigate('payroll')}>
-            Abrir folha
-            <ChevronRight className="h-3.5 w-3.5" />
-          </DsButton>
-        </div>
+        </section>
 
-        {pendingPayroll.length === 0 ? (
-          <div className="flex items-center gap-2 px-5 py-8 text-ds-sm text-ds-muted">
-            <CheckCircle2 className="h-4 w-4 text-ds-success-ink" />
-            Nenhum lançamento à espera de aprovação.
-          </div>
-        ) : (
-          <ul className="divide-y divide-ds-line-soft">
-            {pendingPayroll.map((entry) => {
-              const next = nextPayrollStatus(entry.status);
-              return (
-                <li key={entry.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <DsAvatar name={entry.employee} size="md" />
-                  <div className="min-w-[220px] flex-1">
-                    <p className="text-ds-label font-semibold text-ds-ink">{entry.employee}</p>
-                    <p className="text-ds-xs text-ds-muted">
-                      {entry.department} · {formatMoney(entry.salary)} AOA
-                    </p>
-                  </div>
-                  <DsBadge tone="warning" dot>
-                    {entry.status}
-                  </DsBadge>
-                  {next && (
-                    <DsButton variant="secondary" size="sm" onClick={() => advancePayroll(entry.id, entry.employee)}>
-                      <Check className="h-3.5 w-3.5" />
-                      Aprovar
-                    </DsButton>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </DsCard>
-
-      <DsCard>
-        <div className="flex items-center justify-between gap-3 border-b border-ds-line-soft px-5 py-3.5">
-          <div>
-            <h2 className="text-ds-label font-bold text-ds-ink">Pontos por justificar</h2>
-            <p className="text-ds-xs text-ds-muted">Atrasos e ausências sem observações.</p>
-          </div>
-          <DsButton variant="ghost" size="sm" onClick={() => onNavigate('attendance')}>
-            Abrir frequência
-            <ChevronRight className="h-3.5 w-3.5" />
-          </DsButton>
-        </div>
-
-        {attendanceExceptions.length === 0 ? (
-          <div className="flex items-center gap-2 px-5 py-8 text-ds-sm text-ds-muted">
-            <CheckCircle2 className="h-4 w-4 text-ds-success-ink" />
-            Todos os pontos estão justificados.
-          </div>
-        ) : (
-          <ul className="divide-y divide-ds-line-soft">
-            {attendanceExceptions.map((record) => (
-              <li key={record.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <DsAvatar name={record.employee} size="md" />
-                <div className="min-w-[220px] flex-1">
-                  <p className="text-ds-label font-semibold text-ds-ink">{record.employee}</p>
-                  <p className="text-ds-xs text-ds-muted">
-                    {record.date} · {record.department} · {record.status}
-                  </p>
+        {/* Folha + pontos */}
+        <div className="row-2 start sections-rise">
+          <section className="card" id="folha" aria-labelledby="folha-title">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title" id="folha-title">Folha do período</h2>
+                <p className="card-sub">
+                  Lançamentos em rascunho de {formatPeriod(CURRENT_PERIOD)}
+                </p>
+              </div>
+              <button type="button" className="link-btn" onClick={() => onNavigate('payroll')}>
+                Abrir folha
+              </button>
+            </div>
+            <div className="card-body">
+              {pendingPayroll.length === 0 ? (
+                <div className="appr-empty">
+                  <CheckCircle2 className="ic" />
+                  Nenhum lançamento à espera de aprovação.
                 </div>
-                <DsBadge tone={record.status === 'Atraso' ? 'warning' : 'danger'} dot>
-                  <Clock className="h-3 w-3" />
-                  {record.status}
-                </DsBadge>
-                <DsButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    requestFocus('attendance', record.id);
-                    onNavigate('attendance');
-                  }}
+              ) : (
+                pendingPayroll.map((entry, index) => {
+                  const next = nextPayrollStatus(entry.status);
+                  return (
+                    <div className="pay" key={entry.id}>
+                      <div className="pay-id">
+                        <span
+                          className={`av ${PAY_AVATAR_TONES[index % PAY_AVATAR_TONES.length]}`}
+                          aria-hidden="true"
+                        >
+                          {initials(entry.employee)}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <strong>{entry.employee}</strong>
+                          <span>
+                            {entry.department} · {formatMoney(entry.salary)} AOA
+                          </span>
+                        </div>
+                      </div>
+                      <span className="chip amber">
+                        <i className="dot" />
+                        {entry.status}
+                      </span>
+                      {next ? (
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          disabled={readOnly}
+                          onClick={() => advancePayroll(entry.id, entry.employee)}
+                        >
+                          <Check className="ic" />
+                          Aprovar
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
+
+          <div className="stack">
+            <section className="card" id="pontos" aria-labelledby="pontos-title">
+              <div className="card-head">
+                <div>
+                  <h2 className="card-title" id="pontos-title">Pontos por justificar</h2>
+                  <p className="card-sub">Atrasos e ausências sem observações</p>
+                </div>
+                <span
+                  className="count-chip info"
+                  aria-label={`${attendanceExceptions.length} pontos por justificar`}
                 >
-                  Corrigir
-                </DsButton>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DsCard>
+                  {attendanceExceptions.length}
+                </span>
+              </div>
+              <div className="card-body">
+                {attendanceExceptions.length === 0 ? (
+                  <div className="appr-empty">
+                    <CheckCircle2 className="ic" />
+                    Todos os pontos estão justificados.
+                  </div>
+                ) : (
+                  attendanceExceptions.map((record, index) => (
+                    <div className="point" key={record.id}>
+                      <span
+                        className={`av ${POINT_AVATAR_TONES[index % POINT_AVATAR_TONES.length]}`}
+                        aria-hidden="true"
+                      >
+                        {initials(record.employee)}
+                      </span>
+                      <div className="point-info">
+                        <div className="appr-top">
+                          <span className="appr-name">{record.employee}</span>
+                          <span className="chip amber">
+                            <i className="dot" />
+                            {record.status}
+                          </span>
+                        </div>
+                        <p className="appr-meta">
+                          {lowerMonths(formatDateHuman(record.date))} · {record.department}
+                          {record.entry ? ` · entrada ${record.entry}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        onClick={() => {
+                          requestFocus('attendance', record.id);
+                          onNavigate('attendance');
+                        }}
+                      >
+                        Corrigir
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <div className="decision-note">
+              <span className="dn-ico" aria-hidden="true">
+                <ShieldCheck className="ic" />
+              </span>
+              <div>
+                <strong>Decisão com registo</strong>
+                <p>
+                  Ao aprovar ou rejeitar, o motivo fica guardado na auditoria do pedido e o
+                  colaborador é notificado.
+                </p>
+                <div className="note-chips">
+                  {QUICK_DECISION_NOTES.slice(0, 4).map((item) => (
+                    <span className="note-chip" key={item}>
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <DsDialog
         open={decision !== null}

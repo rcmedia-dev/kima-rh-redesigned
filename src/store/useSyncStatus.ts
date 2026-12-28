@@ -1,11 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import {
-  getSyncStatus,
-  subscribeSyncStatus,
-  syncConfigured,
-} from '../lib/supabase/syncStatus';
+import { getSyncStatus, subscribeSyncStatus } from '../lib/supabase/syncStatus';
 
-export type SyncState = 'disabled' | 'idle' | 'syncing' | 'synced' | 'error';
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'error';
 
 export interface SyncStatusView {
   state: SyncState;
@@ -16,10 +12,6 @@ export interface SyncStatusView {
 /** Estado apresentável do indicador de sincronização do cabeçalho. */
 export function useSyncStatus(): SyncStatusView {
   const status = useSyncExternalStore(subscribeSyncStatus, getSyncStatus, getSyncStatus);
-
-  if (!syncConfigured) {
-    return { state: 'disabled', lastSuccessAt: null, lastError: null };
-  }
 
   const failing =
     status.lastErrorAt !== null &&

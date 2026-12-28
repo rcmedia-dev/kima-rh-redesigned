@@ -16,25 +16,40 @@ export interface ProvisionInput {
   responsibleName?: string;
 }
 
-/** Membership do utilizador: empresa (tenant) e papel (`owner`, `colaborador`). */
+/** Membership do utilizador: empresa (tenant), papel (`owner`, `rh`, `colaborador`) e permissões. */
 export interface UserMembership {
   tenantId: string;
   role: string;
+  permissions?: unknown;
+  email?: string;
+  displayName?: string;
 }
 
 export async function resolveMembershipForUser(userId: string): Promise<UserMembership | null> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
     .from('tenant_memberships')
-    .select('tenant_id, role')
+    .select('tenant_id, role, permissions, email, display_name')
     .eq('user_id', userId)
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  const row = data as { tenant_id?: string; role?: string } | null;
+  const row = data as {
+    tenant_id?: string;
+    role?: string;
+    permissions?: unknown;
+    email?: string | null;
+    display_name?: string | null;
+  } | null;
   if (!row?.tenant_id) return null;
-  return { tenantId: row.tenant_id, role: row.role ?? 'owner' };
+  return {
+    tenantId: row.tenant_id,
+    role: row.role ?? 'owner',
+    permissions: row.permissions,
+    email: row.email ?? undefined,
+    displayName: row.display_name ?? undefined,
+  };
 }
 
 /** Tenant do utilizador autenticado, a partir das suas memberships. */

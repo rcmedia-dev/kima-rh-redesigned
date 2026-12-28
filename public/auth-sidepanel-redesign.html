@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kima RH — Redesign do painel lateral (Login / Signup)</title>
+<style>
+  :root {
+    --ds-canvas: #f4f5f9;
+    --ds-surface: #ffffff;
+    --ds-line: #e6e8ef;
+    --ds-line-strong: #d7dce6;
+    --ds-ink: #0f172a;
+    --ds-body: #334155;
+    --ds-muted: #64748b;
+    --ds-subtle: #94a3b8;
+    --ds-faint: #a3aec0;
+    --ds-brand: #7c3aed;
+    --ds-brand-strong: #6d28d9;
+    --ds-brand-ink: #5b21b6;
+    --ds-brand-soft: #f5f3ff;
+    --ds-success: #10b981;
+    --ds-ring: rgba(124, 58, 237, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ds-body);
+    background: var(--ds-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .ic { width: 18px; height: 18px; flex: none; }
+
+  .screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  @media (min-width: 1024px) {
+    .screen { grid-template-columns: 1.06fr 1fr; height: 100vh; overflow: hidden; }
+    .pane { overflow-y: auto; }
+  }
+
+  /* ============================================================
+     PAINEL LATERAL — arte, rabiscos e gradientes
+     ============================================================ */
+  .visual {
+    position: relative;
+    display: none;
+    overflow: hidden;
+    isolation: isolate;
+    background:
+      radial-gradient(1100px 740px at 12% -10%, #ede9fe 0%, rgba(237, 233, 254, 0) 62%),
+      radial-gradient(820px 620px at 96% 8%, #ffe4ef 0%, rgba(255, 228, 239, 0) 58%),
+      radial-gradient(760px 620px at 88% 104%, #d9fbf5 0%, rgba(217, 251, 245, 0) 60%),
+      radial-gradient(620px 520px at -8% 92%, #ffe9c7 0%, rgba(255, 233, 199, 0) 62%),
+      linear-gradient(158deg, #f1ecff 0%, #f7f4ff 48%, #f4f0ff 100%);
+  }
+  @media (min-width: 1024px) {
+    .visual { display: flex; }
+  }
+
+  /* grão de papel */
+  .visual__grain {
+    position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+  /* pontilhado artístico */
+  .visual__dots {
+    position: absolute; z-index: 0; pointer-events: none;
+    width: 190px; height: 190px; right: 34px; top: 92px;
+    background-image: radial-gradient(rgba(124, 58, 237, 0.28) 1.4px, transparent 1.5px);
+    background-size: 12px 12px;
+    -webkit-mask-image: radial-gradient(closest-side, #000 40%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 40%, transparent 100%);
+    opacity: 0.7;
+  }
+  .visual__dots--left {
+    left: 26px; right: auto; top: auto; bottom: 58px;
+    background-image: radial-gradient(rgba(20, 184, 166, 0.32) 1.4px, transparent 1.5px);
+    width: 170px; height: 170px;
+  }
+
+  /* manchas de tinta */
+  .blob {
+    position: absolute; z-index: 0; pointer-events: none;
+    filter: blur(46px); opacity: 0.55;
+  }
+  .blob--a {
+    width: 320px; height: 300px; left: -90px; top: 8%;
+    background: #c7b6ff; border-radius: 58% 42% 63% 37% / 45% 55% 45% 55%;
+  }
+  .blob--b {
+    width: 300px; height: 280px; right: -80px; top: 30%;
+    background: #ffc2d4; border-radius: 42% 58% 37% 63% / 55% 40% 60% 45%;
+  }
+  .blob--c {
+    width: 280px; height: 240px; right: 12%; bottom: -70px;
+    background: #a7f3e8; border-radius: 60% 40% 55% 45% / 45% 60% 40% 55%;
+  }
+  .blob--d {
+    width: 210px; height: 210px; left: 18%; bottom: -50px;
+    background: #ffe0a3; border-radius: 50% 50% 42% 58% / 55% 45% 55% 45%;
+  }
+
+  /* camada de rabiscos em SVG */
+  .doodles {
+    position: absolute; inset: 0; z-index: 1;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .doodles path, .doodles circle, .doodles line, .doodles ellipse {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .doodle-stroke { stroke-dasharray: 2 0; }
+  .float-slow { animation: floatSlow 9s ease-in-out infinite; }
+  .float-slower { animation: floatSlow 12s ease-in-out infinite reverse; }
+  .spin-slow { transform-box: fill-box; transform-origin: center; animation: spinSlow 26s linear infinite; }
+  @keyframes floatSlow {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+  /* marca no topo */
+  .visual__brand {
+    position: absolute; z-index: 5; top: 30px; left: 32px;
+    display: inline-flex; align-items: center; gap: 11px;
+  }
+  .visual__mark {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(140deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 800; font-size: 14px; letter-spacing: -0.02em;
+    box-shadow: 0 10px 20px -10px rgba(124, 58, 237, 0.75);
+  }
+  .visual__brand .name { font-size: 15px; font-weight: 700; color: #1e1b4b; line-height: 1.15; }
+  .visual__brand .tag { font-size: 11px; color: #6d5fa8; letter-spacing: 0.01em; }
+
+  /* etiqueta de rodapé */
+  .visual__tag {
+    position: absolute; z-index: 5; left: 32px; bottom: 28px;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(124, 58, 237, 0.16);
+    box-shadow: 0 12px 28px -20px rgba(76, 29, 149, 0.55);
+    backdrop-filter: blur(8px);
+    font-size: 11px; font-weight: 600; color: #4c1d95; letter-spacing: 0.02em;
+  }
+  .visual__tag .spark { color: #f59e0b; display: inline-flex; }
+  .visual__tag .spark .ic { width: 13px; height: 13px; }
+
+  /* palco da imagem */
+  .stage {
+    position: relative; z-index: 2;
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    padding: 48px 40px;
+  }
+  .hero {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+  }
+  .hero::before {
+    content: "";
+    position: absolute; z-index: -1;
+    width: min(68%, 440px); aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 38%, rgba(255,255,255,0.92), rgba(255,255,255,0.35) 55%, rgba(255,255,255,0) 72%);
+    filter: blur(2px);
+  }
+  .hero__img {
+    display: block;
+    width: auto; height: auto;
+    max-width: 100%; max-height: 100%;
+    object-fit: contain; object-position: center;
+    user-select: none;
+    filter: drop-shadow(0 26px 34px rgba(76, 29, 149, 0.16));
+    animation: floatSlow 10s ease-in-out infinite;
+  }
+
+  /* ============================================================
+     FORMULÁRIO (mantém o layout actual)
+     ============================================================ */
+  .pane {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 22px;
+    background: var(--ds-surface);
+  }
+  .pane::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(640px 320px at 100% -8%, rgba(124, 58, 237, 0.06), transparent 68%),
+      radial-gradient(420px 280px at -10% 108%, rgba(99, 102, 241, 0.05), transparent 66%);
+  }
+  @media (min-width: 640px) { .pane { padding: 40px 32px; } }
+  @media (min-width: 1024px) { .pane { padding: 40px 56px; } }
+  .pane-inner { position: relative; width: 100%; max-width: 400px; }
+
+  .mobile-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; }
+  @media (min-width: 1024px) { .mobile-brand { display: none; } }
+  .mobile-brand .mark {
+    width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 800; font-size: 14px;
+  }
+  .mobile-brand .name { font-size: 16px; font-weight: 700; color: var(--ds-ink); line-height: 1.2; }
+  .mobile-brand .tag { font-size: 11.5px; color: var(--ds-muted); }
+
+  .view { display: none; animation: fade 220ms ease; }
+  .view.is-active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .view h1 {
+    margin: 0; font-size: 25px; line-height: 1.15; font-weight: 700;
+    letter-spacing: -0.02em; color: var(--ds-ink);
+  }
+  .view .sub { margin: 6px 0 0; font-size: 13.5px; color: var(--ds-muted); }
+
+  .stepper { display: flex; align-items: center; gap: 8px; margin: 24px 0 0; }
+  .stepper .step { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .stepper .node {
+    width: 26px; height: 26px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11.5px; font-weight: 700;
+    border: 1px solid var(--ds-line-strong); color: var(--ds-subtle); background: var(--ds-surface);
+  }
+  .stepper .label { font-size: 11.5px; font-weight: 600; color: var(--ds-subtle); white-space: nowrap; }
+  .stepper .bar { flex: 1; height: 2px; border-radius: 2px; background: var(--ds-line); min-width: 10px; }
+  .stepper .step.is-active .node {
+    border-color: transparent; color: #fff;
+    background: linear-gradient(140deg, var(--ds-brand), var(--ds-brand-strong));
+    box-shadow: 0 6px 14px -8px var(--ds-brand);
+  }
+  .stepper .step.is-active .label { color: var(--ds-brand-ink); }
+
+  .form { margin-top: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--ds-body); }
+  .control { position: relative; }
+  .control .lead-ic {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--ds-subtle); pointer-events: none; display: flex;
+  }
+  .control .lead-ic .ic { width: 16px; height: 16px; }
+  .control input {
+    width: 100%; height: 44px; border-radius: 9px;
+    border: 1px solid var(--ds-line-strong); background: var(--ds-surface);
+    color: var(--ds-ink); padding: 0 14px 0 42px; outline: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .control input::placeholder { color: var(--ds-faint); }
+  .control input:focus { border-color: var(--ds-brand); box-shadow: 0 0 0 3px var(--ds-ring); }
+  .control .trail {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--ds-subtle); font-size: 11px; font-weight: 700;
+  }
+  .control .trail.ok { color: #047857; }
+  .hint { font-size: 11.5px; color: var(--ds-subtle); }
+
+  .link-inline {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--ds-brand-ink); font-size: 11.5px; font-weight: 600;
+  }
+  .link-inline:hover { text-decoration: underline; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 9px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 600; transition: 140ms ease; text-decoration: none;
+  }
+  .btn .ic { width: 16px; height: 16px; }
+  .btn-primary {
+    color: #fff; background: linear-gradient(135deg, var(--ds-brand), var(--ds-brand-strong));
+    box-shadow: 0 8px 18px -12px var(--ds-brand);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-primary:active { filter: brightness(0.96); }
+  .btn-block { width: 100%; }
+
+  .footer-link { margin-top: 24px; font-size: 12.5px; color: var(--ds-muted); }
+  .footer-link button {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--ds-brand-ink); font-weight: 600;
+  }
+  .footer-link button:hover { text-decoration: underline; }
+
+  .note { margin-top: 22px; font-size: 11.5px; color: var(--ds-subtle); line-height: 1.55; }
+
+  /* controle só do protótipo */
+  .preview-switch {
+    position: fixed; z-index: 50; right: 18px; bottom: 18px;
+    display: flex; align-items: center; gap: 4px; padding: 5px;
+    border-radius: 999px; background: rgba(15, 23, 42, 0.92);
+    box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(8px);
+  }
+  .preview-switch span {
+    font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45); padding: 0 6px;
+  }
+  .preview-switch button {
+    border: 0; background: transparent; color: rgba(255, 255, 255, 0.72);
+    font-size: 11.5px; font-weight: 600; padding: 7px 13px; border-radius: 999px;
+    transition: 140ms ease;
+  }
+  .preview-switch button.on { background: #fff; color: #1e1b4b; }
+  .preview-switch button:not(.on):hover { color: #fff; }
+  @media (max-width: 1023px) {
+    .preview-switch { right: 50%; transform: translateX(50%); }
+  }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <!-- ============ PAINEL LATERAL REDESENHADO ============ -->
+    <aside class="visual" aria-label="Arte Kima RH">
+      <!-- manchas de tinta -->
+      <div class="blob blob--a"></div>
+      <div class="blob blob--b"></div>
+      <div class="blob blob--c"></div>
+      <div class="blob blob--d"></div>
+      <div class="visual__dots"></div>
+      <div class="visual__dots visual__dots--left"></div>
+
+      <!-- rabiscos / pintura -->
+      <svg class="doodles" viewBox="0 0 720 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <!-- pincelada roxa larga atrás da imagem -->
+        <path d="M128 640 C 220 560, 420 590, 585 508" stroke="rgba(167,139,250,0.34)" stroke-width="54" />
+        <path d="M150 286 C 286 196, 486 214, 616 292" stroke="rgba(253,186,116,0.30)" stroke-width="44" />
+        <path d="M96 468 C 120 380, 118 320, 170 248" stroke="rgba(94,234,212,0.30)" stroke-width="34" />
+
+        <!-- espiral no canto superior direito -->
+        <g class="float-slower" transform="translate(590 128)">
+          <path d="M0 0 C 12 -26, 52 -28, 58 2 C 64 30, 26 44, 8 24 C -8 6, 14 -14, 32 -4 C 44 4, 38 22, 24 20"
+                stroke="#7c3aed" stroke-width="3" opacity="0.62" />
+        </g>
+
+        <!-- rabisco ondulado superior esquerdo -->
+        <g class="float-slow" transform="translate(74 150)">
+          <path d="M0 16 C 18 -6, 34 22, 52 4 C 70 -12, 86 20, 106 4 C 122 -8, 138 16, 156 4"
+                stroke="#f472b6" stroke-width="3.4" opacity="0.7" />
+          <path d="M6 34 C 24 22, 42 38, 62 28" stroke="#fbbf24" stroke-width="2.6" opacity="0.75" />
+        </g>
+
+        <!-- estrelas e brilhos -->
+        <g class="float-slow" transform="translate(118 330)">
+          <path d="M0 -14 L4 -4 L14 0 L4 4 L0 14 L-4 4 L-14 0 L-4 -4 Z" fill="#fbbf24" stroke="none" opacity="0.9" />
+          <circle cx="34" cy="24" r="3" fill="#7c3aed" opacity="0.55" />
+        </g>
+        <g class="float-slower" transform="translate(614 356)">
+          <path d="M0 -18 L5 -5 L18 0 L5 5 L0 18 L-5 5 L-18 0 L-5 -5 Z" fill="#fb7185" stroke="none" opacity="0.85" />
+        </g>
+        <g class="float-slow" transform="translate(164 748)">
+          <path d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3 Z" fill="#7c3aed" stroke="none" opacity="0.7" />
+        </g>
+        <g transform="translate(548 792)">
+          <path d="M0 0 C 16 -6, 26 10, 44 2" stroke="#14b8a6" stroke-width="3" opacity="0.7" />
+          <circle cx="56" cy="0" r="3.4" fill="#14b8a6" opacity="0.7" />
+        </g>
+
+        <!-- arcos concêntricos à direita -->
+        <g transform="translate(650 560)" opacity="0.5">
+          <path d="M-70 -44 A 82 82 0 0 1 38 -74" stroke="#8b5cf6" stroke-width="3" />
+          <path d="M-46 -24 A 52 52 0 0 1 22 -52" stroke="#c4b5fd" stroke-width="3" />
+          <circle cx="-80" cy="14" r="4" fill="#8b5cf6" stroke="none" />
+        </g>
+
+        <!-- ziguezague à esquerda -->
+        <g transform="translate(52 470)">
+          <path d="M0 0 L14 10 L2 22 L16 32 L4 44 L18 54" stroke="#6366f1" stroke-width="3" opacity="0.55" />
+        </g>
+
+        <!-- cruzamentos tipo xadrez no fundo direito -->
+        <g transform="translate(590 690)" opacity="0.45">
+          <path d="M0 0 L18 18 M18 0 L0 18 M26 0 L44 18 M44 0 L26 18 M52 0 L70 18 M70 0 L52 18"
+                stroke="#a78bfa" stroke-width="3" />
+        </g>
+
+        <!-- seta curva para a imagem -->
+        <g transform="translate(88 590)" opacity="0.65">
+          <path d="M0 0 C 34 -34, 78 -40, 118 -20" stroke="#5b21b6" stroke-width="2.8" />
+          <path d="M108 -32 L 118 -20 L 102 -16" stroke="#5b21b6" stroke-width="2.8" />
+        </g>
+
+        <!-- linha de tinta com respingos -->
+        <path d="M56 96 C 170 58, 270 72, 366 44" stroke="#c4b5fd" stroke-width="2.4" opacity="0.7" />
+        <circle cx="386" cy="38" r="3" fill="#c4b5fd" stroke="none" />
+        <circle cx="402" cy="46" r="2" fill="#c4b5fd" stroke="none" />
+
+        <!-- rabisco circular à volta da base -->
+        <g class="spin-slow" transform="translate(360 455)">
+          <ellipse cx="0" cy="0" rx="252" ry="332" stroke="rgba(124,58,237,0.16)" stroke-width="2.4" stroke-dasharray="10 16" />
+        </g>
+      </svg>
+
+      <div class="visual__brand">
+        <div class="visual__mark">RH</div>
+        <div>
+          <div class="name">Kima RH</div>
+          <div class="tag">Recursos Humanos</div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="hero">
+          <img class="hero__img" src="./splash-and-sidepanel-image.png" alt="Ilustração de equipas e gestão de recursos humanos" />
+        </div>
+      </div>
+
+      <div class="visual__tag">
+        <span class="spark">
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.2L20.5 10l-6.3 1.8L12 22l-2.2-10.2L3.5 10l6.3-1.8L12 2z"/></svg>
+        </span>
+        Pessoas no centro.
+      </div>
+
+      <div class="visual__grain"></div>
+    </aside>
+
+    <!-- ============ FORMULÁRIO (LOGIN / SIGNUP) ============ -->
+    <main class="pane">
+      <div class="pane-inner">
+        <div class="mobile-brand">
+          <div class="mark">RH</div>
+          <div><div class="name">Kima RH</div><div class="tag">Recursos Humanos</div></div>
+        </div>
+
+        <!-- LOGIN -->
+        <section class="view is-active" id="view-login">
+          <h1>Bem-vindo de volta</h1>
+          <p class="sub">Inicie sessão para acessar o painel de recursos humanos ou o portal do colaborador.</p>
+
+          <form class="form" onsubmit="return false">
+            <div class="field">
+              <label for="login-email">E-mail da empresa</label>
+              <div class="control">
+                <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+                <input id="login-email" type="email" autocomplete="email" placeholder="geral@empresa.ao" />
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label for="login-pass">Palavra-passe</label>
+                <button type="button" class="link-inline">Esqueceu-se?</button>
+              </div>
+              <div class="control">
+                <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">
+              Entrar
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </form>
+
+          <p class="footer-link">Ainda não tem conta? <button type="button" data-goto="signup">Criar conta</button></p>
+          <p class="footer-link" style="margin-top:8px">Recebeu um convite? <button type="button">Ativar conta</button></p>
+          <p class="note">Cada empresa tem os seus próprios dados: funcionários, folha e histórico não são partilhados com outras contas.</p>
+        </section>
+
+        <!-- SIGNUP (passo NIF) -->
+        <section class="view" id="view-signup">
+          <h1>Criar conta da empresa</h1>
+          <p class="sub">Comece por indicar o NIF da sua empresa. Vamos validá-lo junto da AGT.</p>
+
+          <div class="stepper">
+            <div class="step is-active"><div class="node">1</div><div class="label">NIF</div></div>
+            <div class="bar"></div>
+            <div class="step"><div class="node">2</div><div class="label">Confirmação</div></div>
+            <div class="bar"></div>
+            <div class="step"><div class="node">3</div><div class="label">Acesso</div></div>
+          </div>
+
+          <form class="form" onsubmit="return false">
+            <div class="field">
+              <div class="field-head">
+                <label for="signup-nif">NIF da empresa</label>
+                <span class="trail" id="nifCount">0/10</span>
+              </div>
+              <div class="control">
+                <span class="lead-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/></svg></span>
+                <input id="signup-nif" inputmode="numeric" autocomplete="off" placeholder="5000000000" maxlength="10" />
+              </div>
+              <p class="hint">Empresas têm um NIF com 10 dígitos, começado por 5. Sem espaços nem pontos.</p>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              Validar NIF
+            </button>
+          </form>
+
+          <p class="footer-link">Já tem conta? <button type="button" data-goto="login">Iniciar sessão</button></p>
+          <p class="note">Os dados públicos da empresa são consultados junto da Agência Geral de Tributação (AGT). Apenas o NIF é usado nesta verificação.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Controle só do protótipo -->
+  <div class="preview-switch" aria-label="Pré-visualizar ecrã">
+    <span>Preview</span>
+    <button type="button" data-goto="login" class="on">Login</button>
+    <button type="button" data-goto="signup">Signup</button>
+  </div>
+
+<script>
+  const views = { login: document.getElementById('view-login'), signup: document.getElementById('view-signup') };
+
+  function showView(name) {
+    Object.entries(views).forEach(([key, el]) => el.classList.toggle('is-active', key === name));
+    document.querySelectorAll('.preview-switch [data-goto], .view [data-goto]').forEach((btn) => {
+      if (btn.closest('.preview-switch')) btn.classList.toggle('on', btn.dataset.goto === name);
+    });
+    const target = name === 'signup' ? document.getElementById('signup-nif') : document.getElementById('login-email');
+    if (target) target.focus();
+  }
+
+  document.querySelectorAll('[data-goto]').forEach((btn) => {
+    btn.addEventListener('click', () => showView(btn.dataset.goto));
+  });
+
+  const nif = document.getElementById('signup-nif');
+  const nifCount = document.getElementById('nifCount');
+  nif.addEventListener('input', () => {
+    const digits = nif.value.replace(/\D/g, '').slice(0, 10);
+    nif.value = digits;
+    nifCount.textContent = digits.length + '/10';
+    nifCount.classList.toggle('ok', /^5\d{9}$/.test(digits));
+  });
+
+  if (location.hash === '#signup') showView('signup');
+</script>
+</body>
+</html>

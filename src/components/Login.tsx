@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { CheckCircle2, Lock, Mail } from 'lucide-react';
 import AuthLayout from './auth/AuthLayout';
 import AuthField from './auth/AuthField';
-import { isDemoMode, isValidEmail } from '../lib/auth';
+import { isValidEmail } from '../lib/auth';
 import { cn } from '../lib/utils';
 
 interface LoginProps {
@@ -36,7 +36,6 @@ export default function Login({
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [demoMode] = useState(() => isDemoMode());
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -198,12 +197,6 @@ export default function Login({
         </button>
       </form>
 
-      {demoMode && (
-        <p className="mt-6 text-left text-ds-xs text-ds-subtle">
-          Ambiente de demonstração — ainda não existem contas, por isso qualquer e-mail e palavra-passe
-          permitem entrar. Crie uma conta para ativar a autenticação.
-        </p>
-      )}
     </AuthLayout>
   );
 }

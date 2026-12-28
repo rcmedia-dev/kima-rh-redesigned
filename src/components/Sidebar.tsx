@@ -12,18 +12,31 @@ import {
   Shield,
   Clock,
   ChevronDown,
-  Inbox
+  Inbox,
+  Home,
+  CalendarCheck,
+  CalendarDays,
+  Wallet,
+  UserRound,
+  History,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { mediaSrc } from '../lib/media';
 import { useHr } from '../store/hr';
 import { motion, AnimatePresence } from 'framer-motion';
+import { canView, moduleForTab, type Permissions } from '../lib/permissions';
 
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   userRole: 'admin' | 'employee';
+  /** Permissões por módulo (papel `rh`); o owner tem tudo. */
+  permissions?: Permissions;
+  /** Abas pessoais visíveis (Início, Ponto, Escalas, Férias, Recibos, Perfil). */
+  personalTabs?: string[];
+  /** Mostra o item de auditoria da equipa (só conta principal). */
+  canSeeTeamActivity?: boolean;
   /** Drawer em ecrãs <lg; no desktop a rail é permanente. */
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
@@ -41,15 +54,33 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const PERSONAL_NAV: Record<string, { label: string; icon: LucideIcon }> = {
+  inicio: { label: 'Início', icon: Home },
+  ponto: { label: 'Ponto', icon: Clock },
+  escalas: { label: 'Escalas', icon: CalendarCheck },
+  ferias: { label: 'Férias', icon: CalendarDays },
+  recibos: { label: 'Recibos', icon: Wallet },
+  perfil: { label: 'Perfil', icon: UserRound },
+};
+
 export default function Sidebar({
   activeTab,
   setActiveTab,
   userRole,
+  permissions,
+  personalTabs = [],
+  canSeeTeamActivity = false,
   mobileOpen = false,
   onCloseMobile,
 }: SidebarProps) {
   const { settings } = useHr();
   const logoSrc = mediaSrc(settings.logoUrl);
+  const personalItems: NavItem[] = personalTabs
+    .map((id) => {
+      const item = PERSONAL_NAV[id];
+      return item ? { id, label: item.label, icon: item.icon } : null;
+    })
+    .filter((item): item is NavItem => item !== null);
 
   const navGroups: NavGroup[] = [
     {
@@ -58,6 +89,10 @@ export default function Sidebar({
         { id: 'dashboard', label: 'Visão Geral', icon: LayoutDashboard },
         { id: 'approvals', label: 'Aprovações', icon: Inbox, hidden: userRole === 'employee' },
       ],
+    },
+    {
+      label: 'A minha área',
+      items: personalItems,
     },
     {
       label: 'Pessoas',
@@ -80,6 +115,17 @@ export default function Sidebar({
       label: 'Administração',
       items: [
         { id: 'payroll', label: 'Folha de Pagamento', icon: CreditCard, hidden: userRole === 'employee' },
+      ],
+    },
+    {
+      label: 'Equipa',
+      items: [
+        {
+          id: 'team-activity',
+          label: 'Atividade da equipa',
+          icon: History,
+          hidden: !canSeeTeamActivity,
+        },
       ],
     },
   ];
@@ -166,7 +212,12 @@ export default function Sidebar({
 
       <nav aria-label="Secções da aplicação" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         {navGroups.map((group) => {
-          const visibleItems = group.items.filter((item) => !item.hidden);
+          const visibleItems = group.items.filter((item) => {
+            if (item.hidden) return false;
+            const module = moduleForTab(item.id);
+            // Itens pessoais e de auditoria não pertencem a um módulo de gestão.
+            return !module || canView(permissions, module);
+          });
 
           if (visibleItems.length === 0) return null;
 
@@ -245,6 +296,7 @@ export default function Sidebar({
       </nav>
 
       <div className="shrink-0 border-t border-white/10 p-3">
+        {canView(permissions, 'settings') && (
         <button
           onClick={() => goTo('settings')}
           aria-current={activeTab === 'settings' ? 'page' : undefined}
@@ -258,6 +310,7 @@ export default function Sidebar({
           <Settings className="h-4 w-4" />
           <span>Configurações</span>
         </button>
+        )}
       </div>
       </aside>
     </>

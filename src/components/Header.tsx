@@ -45,7 +45,6 @@ const ACTIVITY_ICON_OVERRIDES: Partial<Record<string, React.ElementType>> = {
 };
 
 const SYNC_LABELS: Record<SyncState, string> = {
-  disabled: 'Local',
   idle: 'A ligar…',
   syncing: 'A sincronizar',
   synced: 'Sincronizado',
@@ -53,7 +52,6 @@ const SYNC_LABELS: Record<SyncState, string> = {
 };
 
 const SYNC_DOTS: Record<SyncState, string> = {
-  disabled: 'bg-ds-subtle',
   idle: 'bg-ds-warning',
   syncing: 'bg-ds-brand animate-pulse',
   synced: 'bg-ds-success',
@@ -71,15 +69,13 @@ function SyncIndicator() {
     : null;
 
   const detail =
-    state === 'disabled'
-      ? 'Supabase não configurado — os dados ficam apenas neste dispositivo.'
-      : state === 'syncing'
-        ? 'A enviar e receber alterações do servidor…'
-        : state === 'error'
-          ? `Sem ligação ao servidor.${lastError ? ` ${lastError}` : ''}`
-          : state === 'synced'
-            ? `Sincronizado${time ? ` às ${time}` : ''}.`
-            : 'A ligar ao servidor…';
+    state === 'syncing'
+      ? 'A enviar e receber alterações do servidor…'
+      : state === 'error'
+        ? `Sem ligação ao servidor.${lastError ? ` ${lastError}` : ''}`
+        : state === 'synced'
+          ? `Sincronizado${time ? ` às ${time}` : ''}.`
+          : 'A ligar ao servidor…';
 
   return (
     <span
@@ -108,9 +104,25 @@ interface HeaderProps {
   onMenu?: () => void;
   /** Estado do menu lateral em ecrãs pequenos. */
   menuOpen?: boolean;
+  /** Cabeçalho translúcido sobre o fundo do dashboard. */
+  onCanvas?: boolean;
+  /** Aba aberta pelo botão Perfil (por omissão Configurações). */
+  profileTab?: string;
+  /** Mostra o atalho de Configurações no menu do utilizador. */
+  showSettings?: boolean;
 }
 
-export default function Header({ onNavigate, title, user, onLogout, onMenu, menuOpen = false }: HeaderProps) {
+export default function Header({
+  onNavigate,
+  title,
+  user,
+  onLogout,
+  onMenu,
+  menuOpen = false,
+  onCanvas = false,
+  profileTab = 'settings',
+  showSettings = true,
+}: HeaderProps) {
   const [dark, setDark] = useState(storedDark);
 
   useEffect(() => {
@@ -178,7 +190,7 @@ export default function Header({ onNavigate, title, user, onLogout, onMenu, menu
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-ds-line bg-ds-surface pt-[env(safe-area-inset-top)]">
+      <header className={cn('sticky top-0 z-40 pt-[env(safe-area-inset-top)]', onCanvas ? 'dash-header' : 'border-b border-ds-line bg-ds-surface')}>
         <div className="flex min-h-14 items-center justify-between gap-3 px-3 sm:min-h-16 sm:gap-4 sm:px-4 lg:px-7">
           <div className="flex min-w-0 items-center gap-2 text-ds-sm">
             <button
@@ -365,24 +377,26 @@ export default function Header({ onNavigate, title, user, onLogout, onMenu, menu
                           type="button"
                           onClick={() => {
                             setUserOpen(false);
-                            onNavigate('settings');
+                            onNavigate(profileTab);
                           }}
                           className="flex w-full items-center gap-2.5 rounded-ds-sm px-3 py-2 text-ds-label text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
                         >
                           <User className="h-4 w-4 text-ds-muted" />
                           Perfil
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUserOpen(false);
-                            onNavigate('settings');
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-ds-sm px-3 py-2 text-ds-label text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
-                        >
-                          <SettingsIcon className="h-4 w-4 text-ds-muted" />
-                          Configurações
-                        </button>
+                        {showSettings && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserOpen(false);
+                              onNavigate('settings');
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-ds-sm px-3 py-2 text-ds-label text-ds-body transition-colors hover:bg-ds-brand-soft hover:text-ds-brand-ink focus-visible:ring-2 focus-visible:ring-ds-ring"
+                          >
+                            <SettingsIcon className="h-4 w-4 text-ds-muted" />
+                            Configurações
+                          </button>
+                        )}
                         <div className="my-1 border-t border-ds-line-soft" />
                         <button
                           type="button"

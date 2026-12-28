@@ -518,7 +518,7 @@ export async function listEvents(): Promise<CalendarEvent[]> {
   return docs.map(toEvent).filter((event) => event.date);
 }
 
-/** Configuração de ponto publicada pelo RH (método e descontos automáticos). */
+/** Configuração de ponto publicada pelo RH (ativado, método e descontos). */
 export async function getAttendancePointSettings(): Promise<AttendancePointSettings> {
   try {
     const docs = await listRows('attendance_settings', { limit: 1 });
@@ -526,12 +526,47 @@ export async function getAttendancePointSettings(): Promise<AttendancePointSetti
     if (!doc) return DEFAULT_ATTENDANCE_POINT_SETTINGS;
 
     return {
+      enabled: doc.enabled !== false,
       method: doc.method === 'Biométrico' ? 'Biométrico' : 'QR Code',
       qrValiditySeconds: Math.max(15, num(doc.qrValiditySeconds, 60)),
       autoDeductions: doc.autoDeductions !== false,
     };
   } catch {
     return DEFAULT_ATTENDANCE_POINT_SETTINGS;
+  }
+}
+
+/** Registo de uma ação pessoal na auditoria da empresa (tolerante a falhas). */
+export async function logPortalActivity(input: {
+  actor: string;
+  actorId?: string;
+  actorRole?: string;
+  message: string;
+  kind: 'attendance' | 'leave';
+}): Promise<void> {
+  try {
+    const tenantId = getTenantId();
+    if (!tenantId) return;
+    const supabase = requireSupabase();
+    const now = nowIso();
+    const { error } = await supabase.from('activity').insert({
+      id: crypto.randomUUID(),
+      tenant_id: tenantId,
+      data: {
+        at: now,
+        actor: input.actor,
+        actorId: input.actorId,
+        actorRole: input.actorRole,
+        message: input.message,
+        kind: input.kind,
+      },
+      client_updated_at: now,
+      origin_device: 'portal',
+      version: 1,
+    });
+    if (error) throw error;
+  } catch {
+    // A auditoria não pode impedir o registo de ponto nem o pedido de férias.
   }
 }
 

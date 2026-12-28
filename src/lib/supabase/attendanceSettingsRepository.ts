@@ -15,6 +15,7 @@ const COLLECTION = 'attendance_settings';
 const remoteEnabled = SUPABASE_CONFIGURED;
 
 export interface AttendancePointSettings {
+  enabled: boolean;
   method: 'Biométrico' | 'QR Code';
   qrValiditySeconds: number;
   autoDeductions: boolean;
@@ -22,6 +23,7 @@ export interface AttendancePointSettings {
 
 const dataFor = (settings: AttendancePointSettings) => ({
   tenantId: getRemoteTenant(),
+  enabled: settings.enabled,
   method: settings.method,
   qrValiditySeconds: Math.max(15, settings.qrValiditySeconds),
   autoDeductions: settings.autoDeductions,

@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kima RH — Novo funcionário (redesign para aprovação)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── Tokens ─────────────────────────────────────────────────────────────── */
+  :root {
+    --canvas: #f1eefb;
+    --card: #ffffff;
+    --surface-2: #fbfaff;
+    --line: #e8e3f7;
+    --line-soft: #f3f0fc;
+
+    --ink: #191436;
+    --body: #3f3b5f;
+    --muted: #6d688d;
+    --subtle: #9b96b9;
+
+    --brand: #7c3aed;
+    --brand-strong: #6d28d9;
+    --brand-ink: #5b21b6;
+    --brand-soft: #f4f1ff;
+    --brand-tint: #e9e3fd;
+    --indigo: #6366f1;
+
+    --mint: #10b981;
+    --mint-ink: #047857;
+    --mint-soft: #e9fbf3;
+
+    --amber: #f59e0b;
+    --amber-ink: #b45309;
+    --amber-soft: #fff6e5;
+
+    --rose: #f43f5e;
+    --rose-ink: #be123c;
+    --rose-soft: #fff0f2;
+
+    --rail: #1e293b;
+
+    --display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+    --shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 24px 44px -36px rgba(35, 20, 90, .5);
+    --r-card: 20px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--body);
+    background:
+      radial-gradient(900px 520px at 90% -8%, rgba(245, 158, 11, .13), transparent 62%),
+      radial-gradient(1000px 640px at -4% 18%, rgba(124, 58, 237, .12), transparent 58%),
+      radial-gradient(700px 500px at 70% 100%, rgba(99, 102, 241, .10), transparent 60%),
+      var(--canvas);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  input, select, textarea { font: inherit; }
+  h1, h2, h3, p { margin: 0; }
+  a { color: inherit; }
+  svg.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+
+  /* ── Estrutura ──────────────────────────────────────────────────────────── */
+  .app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+  /* ── Sidebar (mantida igual à aplicação) ────────────────────────────────── */
+  .rail {
+    position: sticky; top: 0; height: 100vh; width: 256px; flex: none;
+    display: flex; flex-direction: column;
+    background: var(--rail);
+    color: #cbd5e1;
+    z-index: 10;
+  }
+  .rail-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 20px; }
+  .rail-logo {
+    width: 36px; height: 36px; flex: none; border-radius: 9px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 700; font-size: 12.5px;
+  }
+  .rail-id { min-width: 0; }
+  .rail-id strong { display: block; color: #fff; font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+  .rail-id span { display: block; color: #94a3b8; font-size: 11.5px; line-height: 1.4; }
+  .rail-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; }
+  .grp + .grp { margin-top: 4px; }
+  .grp-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; min-height: 44px; padding: 8px 12px;
+    border-radius: 9px; color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  }
+  .grp-btn:hover { background: rgba(255, 255, 255, .05); color: #e2e8f0; }
+  .grp-btn svg { width: 14px; height: 14px; flex: none; }
+  .grp-items { padding-top: 2px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; height: 44px; padding: 0 12px;
+    border-radius: 9px; color: #cbd5e1; font-size: 13px; font-weight: 400;
+    transition: background-color .15s, color .15s;
+  }
+  .nav-item:hover { background: rgba(255, 255, 255, .05); color: #fff; }
+  .nav-item.active {
+    background: linear-gradient(135deg, #7c3aed, #6366f1);
+    color: #fff; font-weight: 600;
+  }
+  .nav-l { display: flex; align-items: center; gap: 10px; min-width: 0; text-decoration: none; }
+  .nav-l span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item .ic { color: #94a3b8; }
+  .nav-item.active .ic { color: #fff; }
+  .nav-item:hover .ic { color: #e2e8f0; }
+  .rail-foot { flex: none; border-top: 1px solid rgba(255, 255, 255, .1); padding: 12px; }
+
+  /* ── Coluna de conteúdo ─────────────────────────────────────────────────── */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 9;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    height: 64px; padding: 0 24px;
+    background: linear-gradient(180deg, rgba(241, 238, 251, .92), rgba(241, 238, 251, .74));
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(124, 58, 237, .09);
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+  .crumb-logo {
+    width: 24px; height: 24px; border-radius: 7px; flex: none;
+    display: grid; place-items: center; font-size: 9px; font-weight: 700;
+    color: #fff; background: linear-gradient(135deg, #7c3aed, #6366f1);
+  }
+  .crumbs .co { color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumbs .sep { color: var(--subtle); }
+  .crumbs a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+  .crumbs a:hover { color: var(--brand-ink); }
+  .crumbs strong { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-right { display: flex; align-items: center; gap: 6px; }
+  .sync {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line);
+    font-size: 11.5px; font-weight: 600; color: var(--muted);
+  }
+  .sync i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+  .icon-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 12px;
+    display: grid; place-items: center; color: var(--body);
+    transition: background-color .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--brand-soft); color: var(--brand-ink); }
+  .icon-btn .ic { width: 18px; height: 18px; }
+  .icon-btn .badge {
+    position: absolute; top: 4px; right: 4px;
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+    display: grid; place-items: center;
+    background: var(--rose); color: #fff; font-size: 10px; font-weight: 700;
+    box-shadow: 0 0 0 2px var(--canvas);
+  }
+  .user-chip { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 12px; transition: background-color .15s; }
+  .user-chip:hover { background: var(--brand-soft); }
+  .user-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+
+  .wrap { width: 100%; max-width: 1320px; margin: 0 auto; padding: 22px 24px 56px; }
+  .wrap > * + * { margin-top: 20px; }
+
+  /* ── Avatares ───────────────────────────────────────────────────────────── */
+  .av {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 34px; height: 34px; border-radius: 50%;
+    font-size: 11px; font-weight: 700; letter-spacing: -.02em;
+  }
+  .av.t-brand { background: var(--brand-tint); color: var(--brand-ink); }
+  .av.t-indigo { background: var(--brand-soft); color: var(--brand-ink); }
+  .av.t-mint { background: var(--mint-soft); color: var(--mint-ink); }
+  .av.t-amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .av.t-neutral { background: #f1f0f7; color: var(--muted); }
+  .av.av-xl { width: 58px; height: 58px; font-size: 17px; }
+
+  /* ── Hero ───────────────────────────────────────────────────────────────── */
+  .hero {
+    position: relative; overflow: hidden;
+    border-radius: 26px;
+    padding: 30px 32px 64px;
+    color: #fff;
+    background:
+      radial-gradient(440px 280px at 90% -6%, rgba(251, 146, 60, .40), transparent 66%),
+      radial-gradient(560px 340px at 8% 112%, rgba(99, 102, 241, .48), transparent 66%),
+      linear-gradient(118deg, #1b1540 0%, #261b5e 52%, #3b1f86 100%);
+    box-shadow: 0 34px 60px -40px rgba(35, 18, 95, .7);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.3px);
+    background-size: 18px 18px;
+    -webkit-mask-image: linear-gradient(104deg, transparent 24%, #000 86%);
+    mask-image: linear-gradient(104deg, transparent 24%, #000 86%);
+    opacity: .55; pointer-events: none;
+  }
+  .hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 32px; align-items: center; }
+  .date { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .74); }
+  .date .ic { width: 15px; height: 15px; color: #fbbf24; }
+  .hero h1 { margin-top: 12px; font-family: var(--display); font-size: 38px; line-height: 1.06; font-weight: 700; letter-spacing: -.025em; }
+  .hero .lead { margin-top: 12px; max-width: 48ch; font-size: 13.5px; line-height: 1.6; color: rgba(255, 255, 255, .76); }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .btn-primary, .btn-ghost { text-decoration: none; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 12px;
+    background: #fff; color: #241646;
+    font-size: 13px; font-weight: 700;
+    box-shadow: 0 14px 26px -14px rgba(0, 0, 0, .6);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 18px 30px -14px rgba(0, 0, 0, .65); }
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 44px; padding: 0 18px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .24);
+    color: rgba(255, 255, 255, .9); font-size: 13px; font-weight: 600;
+    transition: background-color .15s;
+  }
+  .btn-ghost:hover { background: rgba(255, 255, 255, .09); }
+
+  /* Painel: progresso */
+  .queue { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .15); border-radius: 18px; padding: 16px 18px 14px; backdrop-filter: blur(8px); }
+  .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .queue-title { font-size: 13px; font-weight: 700; color: #fff; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, .72); }
+  .live i { width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; }
+  .queue-total { display: flex; align-items: baseline; gap: 7px; margin-top: 12px; }
+  .queue-total b { font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
+  .queue-total span { font-size: 12px; color: rgba(255, 255, 255, .72); }
+  .queue-bar { margin-top: 13px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+  .queue-bar i { display: block; height: 100%; width: 91%; border-radius: 999px; background: linear-gradient(90deg, #c4b5fd, #a78bfa); }
+  .queue-foot { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 12px; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .68); }
+  .queue-foot span { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* ── Cartões ────────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 0; }
+  .card-title { font-family: var(--display); font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); line-height: 1.25; }
+  .card-sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .card-body { padding: 16px 22px 20px; }
+
+  .row-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; align-items: stretch; }
+  .row-2.start { align-items: start; }
+  .row-2 > .card { display: flex; flex-direction: column; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .chip.amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .chip.brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .chip.mint { background: var(--mint-soft); color: var(--mint-ink); }
+
+  .dept { display: inline-flex; align-items: center; width: fit-content; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .dept.d-brand { background: var(--brand-soft); color: var(--brand-ink); }
+  .dept.d-mint { background: var(--mint-soft); color: var(--mint-ink); }
+  .dept.d-amber { background: var(--amber-soft); color: var(--amber-ink); }
+  .dept.d-indigo { background: var(--brand-tint); color: var(--brand-ink); }
+
+  /* ── Formulário ─────────────────────────────────────────────────────────── */
+  .form-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+  .sec-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 0; }
+  .sec-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; }
+  .sec-ico .ic { width: 17px; height: 17px; }
+  .sec-title { font-family: var(--display); font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); line-height: 1.25; }
+  .sec-sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
+
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+  .span-2 { grid-column: span 2; }
+  .fld { display: flex; flex-direction: column; min-width: 0; }
+  .lbl { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  .lbl .req { color: var(--rose); }
+  .lbl .opt { font-size: 10.5px; font-weight: 600; color: var(--subtle); letter-spacing: .01em; }
+
+  .inp {
+    width: 100%; height: 42px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: 11px;
+    background: #fff; color: var(--ink); font-size: 13px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .inp::placeholder { color: var(--subtle); }
+  .inp:hover { border-color: #d9d2f0; }
+  .inp:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(124, 58, 237, .14); }
+  textarea.inp { height: auto; min-height: 88px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
+  .sel {
+    appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236d688d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .hint { margin-top: 5px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+
+  .money { position: relative; }
+  .money .inp { padding-right: 46px; font-variant-numeric: tabular-nums; }
+  .money .cur { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 11px; font-weight: 700; color: var(--subtle); pointer-events: none; }
+  .date-wrap { position: relative; }
+  .date-wrap .inp { padding-right: 36px; font-variant-numeric: tabular-nums; }
+  .date-wrap .ic { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--subtle); pointer-events: none; }
+
+  /* Foto */
+  .photo-row { display: flex; align-items: center; gap: 15px; padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line-soft); }
+  .photo-title { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .photo-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+
+  .btn-line {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 44px; padding: 0 16px; border-radius: 12px;
+    border: 1px solid var(--line); background: #fff; color: var(--body);
+    font-size: 13px; font-weight: 700; white-space: nowrap; text-decoration: none;
+    transition: border-color .15s, color .15s, background-color .15s;
+  }
+  .btn-line:hover { border-color: var(--brand-tint); background: var(--brand-soft); color: var(--brand-ink); }
+  .btn-line.sm { height: 34px; padding: 0 12px; border-radius: 10px; font-size: 12px; }
+  .btn-line .ic { width: 14px; height: 14px; }
+  .btn-line:disabled { opacity: .45; cursor: default; }
+  .btn-line:disabled:hover { border-color: var(--line); background: #fff; color: var(--body); }
+  .btn-solid {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    width: 100%; height: 44px; padding: 0 18px; border-radius: 12px;
+    background: linear-gradient(135deg, #7c3aed, #6366f1); color: #fff;
+    font-size: 13px; font-weight: 700; text-decoration: none;
+    box-shadow: 0 14px 26px -16px rgba(76, 29, 149, .8);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-solid:hover { transform: translateY(-1px); box-shadow: 0 18px 30px -16px rgba(76, 29, 149, .85); }
+  .btn-solid .ic { width: 15px; height: 15px; }
+  .btn-line.full { width: 100%; }
+
+  /* Segmented */
+  .seg { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); }
+  .seg button {
+    flex: 1; height: 34px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    transition: background-color .15s, color .15s, box-shadow .15s;
+  }
+  .seg button:hover { color: var(--body); }
+  .seg button.on { background: #fff; color: var(--brand-ink); font-weight: 700; box-shadow: 0 1px 3px rgba(35, 20, 90, .14); }
+
+  /* Subsídios */
+  .sub-row { display: grid; grid-template-columns: minmax(0, 1fr) 158px 36px; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .ico-act {
+    width: 34px; height: 34px; border-radius: 9px;
+    display: grid; place-items: center; color: var(--subtle);
+    transition: background-color .15s, color .15s;
+  }
+  .ico-act .ic { width: 15px; height: 15px; }
+  .ico-act.danger:hover { background: var(--rose-soft); color: var(--rose-ink); }
+  .subtotal { margin: 4px 0 10px; font-size: 11.5px; color: var(--muted); }
+  .subtotal b { color: var(--ink); font-weight: 600; }
+
+  .impact { border: 1px solid var(--brand-tint); background: var(--brand-soft); border-radius: 12px; padding: 10px 14px; }
+  .impact .i-lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--brand); }
+  .impact .i-val { margin-top: 3px; font-family: var(--display); font-size: 19px; font-weight: 700; color: var(--brand-ink); line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .impact .i-val span { font-family: var(--sans); font-size: 11.5px; font-weight: 500; color: var(--brand); }
+
+  /* Switch */
+  .switch-row { display: flex; align-items: flex-start; gap: 12px; }
+  .switch { width: 42px; height: 24px; border-radius: 999px; background: #dcd6ee; position: relative; flex: none; margin-top: 1px; transition: background-color .15s; }
+  .switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(35, 20, 90, .3); transition: transform .15s; }
+  .switch.on { background: linear-gradient(135deg, #7c3aed, #6366f1); }
+  .switch.on i { transform: translateX(18px); }
+  .switch-txt strong { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .switch-txt p { margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+
+  /* ── Coluna lateral ─────────────────────────────────────────────────────── */
+  .side-col { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .side-id { display: flex; align-items: center; gap: 13px; }
+  .side-name { font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); line-height: 1.2; }
+  .side-meta { margin-top: 2px; font-size: 12px; color: var(--muted); }
+  .side-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+  .money-rows { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; }
+  .mrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+  .mrow span { color: var(--muted); }
+  .mrow b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mrow.total { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+  .mrow.total span { color: var(--ink); font-weight: 700; font-size: 12.5px; }
+  .mrow.total b { font-family: var(--display); font-size: 19px; font-weight: 700; color: var(--brand-ink); }
+  .mrow.total b small { font-family: var(--sans); font-size: 11px; font-weight: 500; color: var(--brand); }
+
+  .checklist { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--body); }
+  .chk .ok { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--mint-soft); color: var(--mint-ink); flex: none; }
+  .chk .ok .ic { width: 11px; height: 11px; stroke-width: 2.6; }
+  .chk.todo .ok { background: var(--amber-soft); color: var(--amber-ink); }
+  .chk.todo { color: var(--muted); }
+
+  .side-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+  .side-note { margin-top: 10px; font-size: 11px; color: var(--subtle); text-align: center; }
+  .side-note .req { color: var(--rose); }
+
+  .decision-note { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--brand-tint); background: linear-gradient(120deg, #f7f4ff, #fff 70%); }
+  .decision-note .dn-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); flex: none; }
+  .decision-note strong { display: block; font-size: 13px; color: var(--ink); font-weight: 700; }
+  .decision-note p { margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Movimento ──────────────────────────────────────────────────────────── */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  .hero-left > * { animation: rise .5s cubic-bezier(.2, .7, .2, 1) both; }
+  .hero-left > *:nth-child(1) { animation-delay: .05s; }
+  .hero-left > *:nth-child(2) { animation-delay: .12s; }
+  .hero-left > *:nth-child(3) { animation-delay: .19s; }
+  .hero-left > *:nth-child(4) { animation-delay: .26s; }
+  .queue { animation: rise .55s cubic-bezier(.2, .7, .2, 1) .22s both; }
+  .sections-rise { animation: rise .5s cubic-bezier(.2, .7, .2, 1) .42s both; }
+
+  /* ── Responsivo ─────────────────────────────────────────────────────────── */
+  @media (max-width: 1180px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 22px; }
+    .queue { max-width: 460px; }
+    .row-2 { grid-template-columns: 1fr; }
+    .side-col { position: static; }
+  }
+  @media (max-width: 1023px) {
+    .rail { display: none; }
+    .topbar { padding: 0 16px; }
+    .wrap { padding: 16px 16px 44px; }
+    .hero { padding: 24px 22px 58px; }
+    .hero h1 { font-size: 30px; }
+    .user-name { display: none; }
+    .sync { display: none; }
+  }
+  @media (max-width: 639px) {
+    .hero-actions { flex-direction: column; }
+    .hero-actions .btn-primary, .hero-actions .btn-ghost { justify-content: center; }
+    .queue { max-width: none; }
+    .fgrid { grid-template-columns: 1fr; gap: 14px; }
+    .span-2 { grid-column: auto; }
+    .card-head, .sec-head { padding: 18px 18px 0; }
+    .card-body { padding: 14px 18px 18px; }
+    .photo-row { flex-direction: column; align-items: flex-start; }
+    .sub-row { grid-template-columns: minmax(0, 1fr) 128px 36px; }
+    .crumbs .co, .crumb-logo, .crumbs .co + .sep { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── Sidebar (igual à aplicação atual) ──────────────────────────────── -->
+  <aside class="rail" aria-label="Menu de navegação">
+    <div class="rail-head">
+      <div class="rail-logo" aria-hidden="true">RH</div>
+      <div class="rail-id">
+        <strong>Kima RH</strong>
+        <span>Recursos Humanos</span>
+      </div>
+    </div>
+
+    <nav class="rail-nav" aria-label="Secções da aplicação">
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Geral</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+              <span>Visão Geral</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+              <span>Aprovações</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Pessoas</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <a href="prototipo-funcionarios-redesign.html" class="nav-item active" aria-current="page" style="text-decoration:none;">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Funcionários</span>
+            </span>
+          </a>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+              <span>Cargos</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
+              <span>Departamentos</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Jornada</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+              <span>Frequência</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Escalas</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+              <span>Licenças e Férias</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>
+              <span>Eventos e Agenda</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="grp-btn" aria-expanded="true">
+          <span>Administração</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="grp-items">
+          <button type="button" class="nav-item">
+            <span class="nav-l">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+              <span>Folha de Pagamento</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="rail-foot">
+      <button type="button" class="nav-item">
+        <span class="nav-l">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Configurações</span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── Conteúdo ───────────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <header class="topbar">
+      <div class="crumbs">
+        <div class="crumb-logo" aria-hidden="true">RH</div>
+        <span class="co">Kima RH</span>
+        <span class="sep">/</span>
+        <a href="prototipo-funcionarios-redesign.html">Funcionários</a>
+        <span class="sep">/</span>
+        <strong>Novo funcionário</strong>
+      </div>
+      <div class="top-right">
+        <span class="sync" role="status"><i></i>Sincronizado</span>
+        <button type="button" class="icon-btn" aria-label="Ativar tema escuro" title="Tema escuro">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label="Notificações (2 não lidas)" title="Notificações">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="badge">2</span>
+        </button>
+        <button type="button" class="user-chip">
+          <span class="av t-brand" aria-hidden="true">AC</span>
+          <span class="user-name">Aline Costa</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="wrap">
+
+      <!-- Hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-grid">
+          <div class="hero-left">
+            <p class="date">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Quarta-feira, 23 de dezembro
+            </p>
+            <h1 id="hero-title">Novo funcionário</h1>
+            <p class="lead">Preenche os dados do colaborador e cria o registo no quadro. Os campos com * são obrigatórios.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn-primary">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                Criar funcionário
+              </button>
+              <a class="btn-ghost" href="prototipo-funcionarios-redesign.html">Cancelar</a>
+            </div>
+          </div>
+
+          <div class="queue" aria-label="Progresso do formulário">
+            <div class="queue-head">
+              <span class="queue-title">Progresso do formulário</span>
+              <span class="live"><i></i>20 de 22</span>
+            </div>
+            <div class="queue-total"><b>91%</b><span>dos campos obrigatórios preenchidos</span></div>
+            <div class="queue-bar" aria-hidden="true"><i></i></div>
+            <div class="queue-foot">
+              <span>Faltam 2: número do documento, centro de trabalho</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Formulário + resumo -->
+      <div class="row-2 start sections-rise">
+
+        <form class="form-col" aria-label="Formulário de novo funcionário">
+
+          <!-- Dados pessoais -->
+          <section class="card" aria-labelledby="sec-pessoal">
+            <div class="sec-head">
+              <span class="sec-ico tint-brand" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-pessoal">Dados pessoais</h2>
+                <p class="sec-sub">Identificação e contactos do colaborador</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="photo-row">
+                <span class="av av-xl t-brand" aria-hidden="true">JC</span>
+                <div>
+                  <p class="photo-title">Foto do colaborador</p>
+                  <p class="hint" style="margin-top:2px;">PNG ou JPG, máx. 5 MB. A imagem é redimensionada automaticamente.</p>
+                  <div class="photo-acts">
+                    <button type="button" class="btn-line sm">
+                      <svg class="ic" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                      Carregar foto
+                    </button>
+                    <button type="button" class="btn-line sm" disabled>Remover</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="fgrid">
+                <div class="fld span-2">
+                  <label class="lbl" for="f-name">Nome completo <span class="req">*</span></label>
+                  <input class="inp" id="f-name" value="Joana Cardoso" autocomplete="name">
+                  <p class="hint">Como aparecerá no diretório interno.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-birth">Data de nascimento <span class="req">*</span></label>
+                  <div class="date-wrap">
+                    <input class="inp" id="f-birth" value="14/03/1994">
+                    <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                  </div>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-gender">Género <span class="req">*</span></label>
+                  <select class="inp sel" id="f-gender">
+                    <option>Feminino</option>
+                    <option>Masculino</option>
+                  </select>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-marital">Estado civil <span class="req">*</span></label>
+                  <select class="inp sel" id="f-marital">
+                    <option>Solteiro(a)</option>
+                    <option>Casado(a)</option>
+                    <option>União de facto</option>
+                    <option>Divorciado(a)</option>
+                    <option>Viúvo(a)</option>
+                  </select>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-nat">Nacionalidade <span class="req">*</span></label>
+                  <input class="inp" id="f-nat" value="Angolana">
+                  <p class="hint">Comece a escrever para ver sugestões. Tab aceita a sugestão.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-birthplace">Naturalidade <span class="opt">opcional</span></label>
+                  <input class="inp" id="f-birthplace" value="Luanda">
+                  <p class="hint">Província ou município de nascimento.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-email">E-mail <span class="opt">opcional</span></label>
+                  <input class="inp" id="f-email" type="email" value="joana.cardoso@empresa.com" autocomplete="email">
+                  <p class="hint">Opcional se indicar telefone angolano. Usado para acesso e convites.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-phone">Telefone <span class="opt">opcional</span></label>
+                  <input class="inp" id="f-phone" type="tel" value="+244 923 456 789" autocomplete="tel">
+                  <p class="hint">Telefone angolano. Obrigatório se não indicar e-mail.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Documentação e segurança social -->
+          <section class="card" aria-labelledby="sec-doc">
+            <div class="sec-head">
+              <span class="sec-ico tint-info" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4"/><path d="M14 14h4"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-doc">Documentação e segurança social</h2>
+                <p class="sec-sub">NIF, NISS e documento de identificação</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="fgrid">
+                <div class="fld">
+                  <label class="lbl" for="f-nif">NIF <span class="req">*</span></label>
+                  <input class="inp" id="f-nif" value="009876543LA045">
+                  <p class="hint">Para cidadãos nacionais é o número do BI (ex.: 001234567LA012).</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-niss">NISS <span class="req">*</span></label>
+                  <input class="inp" id="f-niss" inputmode="numeric" value="987654321">
+                  <p class="hint">Número de beneficiário da Segurança Social (INSS).</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-doctype">Tipo de documento <span class="req">*</span></label>
+                  <select class="inp sel" id="f-doctype">
+                    <option>Bilhete de Identidade</option>
+                    <option>Passaporte</option>
+                    <option>Carta de Condução</option>
+                  </select>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-docnum">Número do documento <span class="req">*</span></label>
+                  <input class="inp" id="f-docnum" placeholder="Ex.: 009876543LA045">
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-issued">Data de emissão <span class="req">*</span></label>
+                  <div class="date-wrap">
+                    <input class="inp" id="f-issued" value="12/04/2019">
+                    <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                  </div>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-expires">Data de validade <span class="req">*</span></label>
+                  <div class="date-wrap">
+                    <input class="inp" id="f-expires" value="12/04/2029">
+                    <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Morada + habilitações -->
+          <section class="card" aria-labelledby="sec-morada">
+            <div class="sec-head">
+              <span class="sec-ico tint-mint" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-morada">Morada e habilitações</h2>
+                <p class="sec-sub">Endereço de residência e nível académico</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="fgrid">
+                <div class="fld span-2">
+                  <label class="lbl" for="f-address">Morada completa <span class="req">*</span></label>
+                  <input class="inp" id="f-address" value="Rua dos Kimbundos, 14, Talatona">
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-education">Nível académico <span class="req">*</span></label>
+                  <select class="inp sel" id="f-education">
+                    <option>Licenciatura</option>
+                    <option>Mestrado</option>
+                    <option>Doutoramento</option>
+                    <option>Ensino Médio</option>
+                    <option>Bacharelato</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Informação profissional -->
+          <section class="card" aria-labelledby="sec-prof">
+            <div class="sec-head">
+              <span class="sec-ico tint-amber" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-prof">Informação profissional</h2>
+                <p class="sec-sub">Vínculo, horário e colocação na empresa</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="fgrid">
+                <div class="fld">
+                  <label class="lbl" for="f-dept">Departamento <span class="req">*</span></label>
+                  <select class="inp sel" id="f-dept">
+                    <option>Design</option>
+                    <option>Engenharia</option>
+                    <option>Marketing</option>
+                    <option>Vendas</option>
+                    <option>RH</option>
+                  </select>
+                  <p class="hint">Equipa a que o colaborador pertence.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-role">Cargo <span class="req">*</span></label>
+                  <select class="inp sel" id="f-role">
+                    <option>Designer de Produto</option>
+                    <option>Designer de UI</option>
+                    <option>Engenheiro de Software</option>
+                    <option>Especialista de RH</option>
+                  </select>
+                  <p class="hint">Função exercida atualmente.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-cat">Categoria profissional <span class="req">*</span></label>
+                  <input class="inp" id="f-cat" value="Técnico Superior">
+                  <p class="hint">Sugestões a partir das categorias já usadas na empresa.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-center">Centro de trabalho <span class="req">*</span></label>
+                  <input class="inp" id="f-center" placeholder="Ex.: Sede - Luanda">
+                  <p class="hint">Sugestões a partir dos centros já registados.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-join">Data de admissão <span class="req">*</span></label>
+                  <div class="date-wrap">
+                    <input class="inp" id="f-join" value="05/01/2027">
+                    <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                  </div>
+                  <p class="hint">Início efetivo do contrato.</p>
+                </div>
+
+                <div class="fld">
+                  <span class="lbl" id="lbl-contract">Tipo de contrato</span>
+                  <div class="seg" role="group" aria-labelledby="lbl-contract">
+                    <button type="button" class="on">Efetivo</button>
+                    <button type="button">Contrato</button>
+                    <button type="button">Estágio</button>
+                  </div>
+                  <p class="hint">Define o regime aplicado na folha.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-end">Fim do contrato</label>
+                  <div class="date-wrap">
+                    <input class="inp" id="f-end" placeholder="dd/mm/aaaa">
+                    <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                  </div>
+                  <p class="hint">Deixe vazio se não houver data de fim.</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-situation">Situação profissional <span class="req">*</span></label>
+                  <select class="inp sel" id="f-situation">
+                    <option>Ativo</option>
+                    <option>Inativo</option>
+                    <option>Licença sem vencimento</option>
+                  </select>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-dhours">Horas de trabalho diárias <span class="req">*</span></label>
+                  <input class="inp" id="f-dhours" type="number" value="8" min="1" max="24">
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-whours">Horas de trabalho semanais <span class="req">*</span></label>
+                  <input class="inp" id="f-whours" type="number" value="40" min="1" max="168">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Remuneração -->
+          <section class="card" aria-labelledby="sec-rem">
+            <div class="sec-head">
+              <span class="sec-ico tint-brand" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-rem">Remuneração</h2>
+                <p class="sec-sub">O salário base é usado como referência na folha de pagamento deste colaborador.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="fgrid">
+                <div class="fld">
+                  <label class="lbl" for="f-salary">Salário base <span class="req">*</span></label>
+                  <div class="money">
+                    <input class="inp" id="f-salary" inputmode="numeric" value="520.000">
+                    <span class="cur">AOA</span>
+                  </div>
+                  <p class="hint">Valor bruto mensal em kwanzas (AOA).</p>
+                </div>
+
+                <div class="fld">
+                  <label class="lbl" for="f-bonus">Bónus mensal <span class="opt">opcional</span></label>
+                  <div class="money">
+                    <input class="inp" id="f-bonus" inputmode="numeric" value="30.000">
+                    <span class="cur">AOA</span>
+                  </div>
+                  <p class="hint">Bónus fixo mensal (AOA). Entra automaticamente na folha.</p>
+                </div>
+
+                <div class="fld span-2">
+                  <p class="lbl" style="margin-bottom:2px;">Subsídios mensais</p>
+                  <p class="hint" style="margin:0 0 9px;">Ex.: Transporte — 150.000 AOA. Todos entram automaticamente na folha.</p>
+
+                  <div class="sub-row">
+                    <input class="inp" value="Transporte" aria-label="Nome do subsídio">
+                    <div class="money">
+                      <input class="inp" inputmode="numeric" value="150.000" aria-label="Valor do subsídio Transporte">
+                      <span class="cur">AOA</span>
+                    </div>
+                    <button type="button" class="ico-act danger" aria-label="Remover subsídio Transporte">
+                      <svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    </button>
+                  </div>
+                  <div class="sub-row">
+                    <input class="inp" value="Alimentação" aria-label="Nome do subsídio">
+                    <div class="money">
+                      <input class="inp" inputmode="numeric" value="80.000" aria-label="Valor do subsídio Alimentação">
+                      <span class="cur">AOA</span>
+                    </div>
+                    <button type="button" class="ico-act danger" aria-label="Remover subsídio Alimentação">
+                      <svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    </button>
+                  </div>
+                  <p class="subtotal">Subtotal dos subsídios: <b class="num">230.000 AOA</b></p>
+                  <button type="button" class="btn-line sm">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                    Adicionar subsídio
+                  </button>
+                </div>
+
+                <div class="fld span-2">
+                  <div class="impact">
+                    <p class="i-lbl">Impacto na folha</p>
+                    <p class="i-val num">780.000 AOA <span>/ mês</span></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Contacto de emergência + dados bancários -->
+          <section class="card" aria-labelledby="sec-emg">
+            <div class="sec-head">
+              <span class="sec-ico tint-info" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M14 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8" cy="7" r="4"/><path d="M22 11h-6"/><path d="M19 8v6"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-emg">Contacto de emergência</h2>
+                <p class="sec-sub">Quem contactar em caso de necessidade</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="fgrid">
+                <div class="fld">
+                  <label class="lbl" for="f-relation">Parentesco <span class="opt">opcional</span></label>
+                  <input class="inp" id="f-relation" value="Mãe">
+                  <p class="hint">Comece a escrever para ver sugestões.</p>
+                </div>
+                <div class="fld">
+                  <label class="lbl" for="f-emgphone">Telefone de emergência <span class="opt">opcional</span></label>
+                  <input class="inp" id="f-emgphone" type="tel" value="+244 923 000 999">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="sec-bank">
+            <div class="sec-head">
+              <span class="sec-ico tint-amber" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-bank">Dados bancários e agregado familiar</h2>
+                <p class="sec-sub">Conta de pagamento e notas internas</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="fgrid">
+                <div class="fld span-2">
+                  <label class="lbl" for="f-iban">IBAN <span class="opt">opcional</span></label>
+                  <input class="inp" id="f-iban" value="AO06000600000456789101104">
+                  <p class="hint">Conta usada para pagamento de salários.</p>
+                </div>
+                <div class="fld span-2">
+                  <label class="lbl" for="f-notes">Observações <span class="opt">opcional</span></label>
+                  <textarea class="inp" id="f-notes" rows="3" placeholder="Notas internas sobre o colaborador, competências relevantes, etc."></textarea>
+                  <p class="hint">Visível apenas para administradores de RH.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Estado -->
+          <section class="card" aria-labelledby="sec-state">
+            <div class="sec-head">
+              <span class="sec-ico tint-mint" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+              </span>
+              <div>
+                <h2 class="sec-title" id="sec-state">Estado</h2>
+                <p class="sec-sub">Visibilidade do colaborador nas listas</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="switch-row">
+                <button type="button" class="switch on" role="switch" aria-checked="true" aria-label="Funcionário ativo"><i></i></button>
+                <div class="switch-txt">
+                  <strong>Funcionário ativo</strong>
+                  <p>Colaboradores inativos mantêm o histórico, mas não aparecem nas listas operacionais.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </form>
+
+        <!-- Coluna lateral -->
+        <aside class="side-col" aria-label="Resumo do funcionário">
+
+          <section class="card" aria-labelledby="res-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="res-title">Resumo</h2>
+                <p class="card-sub">Como o colaborador entra no quadro</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="side-id">
+                <span class="av av-xl t-brand" aria-hidden="true">JC</span>
+                <div>
+                  <p class="side-name">Joana Cardoso</p>
+                  <p class="side-meta">Design · Designer de Produto</p>
+                  <div class="side-chips">
+                    <span class="chip brand">Efetivo</span>
+                    <span class="dept d-mint">Sede - Luanda</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="money-rows">
+                <div class="mrow"><span>Salário base</span><b>520.000 AOA</b></div>
+                <div class="mrow"><span>Bónus mensal</span><b>30.000 AOA</b></div>
+                <div class="mrow"><span>Subsídios</span><b>230.000 AOA</b></div>
+                <div class="mrow total"><span>Impacto na folha</span><b>780.000 AOA <small>/ mês</small></b></div>
+              </div>
+
+              <div class="checklist">
+                <div class="chk">
+                  <span class="ok"><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  Nome e contacto preenchidos
+                </div>
+                <div class="chk">
+                  <span class="ok"><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  NIF, NISS e documento
+                </div>
+                <div class="chk">
+                  <span class="ok"><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  Departamento e cargo
+                </div>
+                <div class="chk">
+                  <span class="ok"><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  Salário base
+                </div>
+                <div class="chk todo">
+                  <span class="ok"><svg class="ic" viewBox="0 0 24 24"><path d="M12 8v4"/><path d="M12 16h.01"/><circle cx="12" cy="12" r="10"/></svg></span>
+                  Faltam: número do documento, centro de trabalho
+                </div>
+              </div>
+
+              <div class="side-acts">
+                <button type="button" class="btn-solid">
+                  <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                  Criar funcionário
+                </button>
+                <a class="btn-line full" href="prototipo-funcionarios-redesign.html">Cancelar</a>
+              </div>
+              <p class="side-note">Os campos com <span class="req">*</span> são obrigatórios.</p>
+            </div>
+          </section>
+
+          <div class="decision-note">
+            <span class="dn-ico" aria-hidden="true">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <div>
+              <strong>Depois de criar</strong>
+              <p>O colaborador entra na folha do período atual e podes enviar-lhe um convite para o portal.</p>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>

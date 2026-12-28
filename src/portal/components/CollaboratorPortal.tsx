@@ -114,12 +114,14 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
       }
     : null;
 
+  const pointEnabled = snapshot?.pointSettings.enabled !== false;
   const isBiometric = snapshot?.pointSettings.method === 'Biométrico';
-  const visibleTabs = TABS.filter((item) => !(isBiometric && item.id === 'ponto'));
+  const hidePonto = !pointEnabled || isBiometric;
+  const visibleTabs = TABS.filter((item) => !(hidePonto && item.id === 'ponto'));
 
   useEffect(() => {
-    if (isBiometric && tab === 'ponto') setTab('inicio');
-  }, [isBiometric, tab]);
+    if (hidePonto && tab === 'ponto') setTab('inicio');
+  }, [hidePonto, tab]);
 
   const showToast = (message: string) => setToast(message);
 
@@ -199,7 +201,7 @@ export function CollaboratorPortal({ session, onLogout, onActivate }: Collaborat
     }
 
     if (notification.tab) {
-      setTab(notification.tab === 'ponto' && isBiometric ? 'inicio' : notification.tab);
+      setTab(notification.tab === 'ponto' && hidePonto ? 'inicio' : notification.tab);
     }
   };
 

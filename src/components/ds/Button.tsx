@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
+import { useReadOnly } from '../../lib/readOnly';
 
 type DsButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type DsButtonSize = 'sm' | 'md';
@@ -26,11 +27,19 @@ export function DsButton({
   size = 'sm',
   className,
   type = 'button',
+  disabled,
+  title,
   ...props
 }: DsButtonProps) {
+  // Em módulos "Apenas ver", os botões de escrita ficam desactivados.
+  const readOnly = useReadOnly();
+  const blocked = readOnly && (variant === 'primary' || variant === 'danger');
   return (
     <button
       type={type}
+      disabled={disabled || blocked}
+      title={blocked ? 'Apenas leitura: não tem permissão para alterar neste módulo.' : title}
+      aria-disabled={disabled || blocked || undefined}
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-ds-sm font-semibold transition-[filter,background-color,color] focus-visible:ring-2 focus-visible:ring-ds-ring disabled:opacity-50 disabled:pointer-events-none',
         SIZES[size],

@@ -1151,6 +1151,11 @@ export interface ActivityEntry {
   actor: string;
   message: string;
   kind: 'employee' | 'leave' | 'attendance' | 'payroll' | 'org' | 'event' | 'circular' | 'settings';
+  /** Conta que fez a ação (para auditoria da equipa). */
+  actorId?: string;
+  actorRole?: 'owner' | 'rh' | 'colaborador' | string;
+  /** Módulo ou área da ação. */
+  module?: string;
 }
 
 /** Método de registo de ponto configurado pelo RH. */
@@ -1175,6 +1180,8 @@ export interface CompanySettings {
   logoUrl: string;
   /** Dias de férias anuais por colaborador (política da empresa). */
   vacationDaysPerYear: number;
+  /** Registo de ponto ativo (mostra a aba Ponto a colaboradores e RH). */
+  attendancePointEnabled: boolean;
   /** Método usado pelos colaboradores para registar o ponto. */
   attendanceMethod: AttendanceMethod;
   /** Segundos de validade de cada código QR mostrado no desktop. */
@@ -1198,6 +1205,7 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   locale: 'pt-AO',
   logoUrl: '',
   vacationDaysPerYear: 22,
+  attendancePointEnabled: true,
   attendanceMethod: 'QR Code',
   attendanceQrValiditySeconds: 60,
   attendanceAutoDeductions: true,

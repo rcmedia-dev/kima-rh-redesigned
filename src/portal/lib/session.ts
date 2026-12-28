@@ -5,4 +5,6 @@ export interface AuthSession {
   name: string;
   /** ID da empresa (tenant) resolvido pela membership. */
   tenantId: string;
+  /** Papel na empresa (usado no registo de atividade). */
+  memberRole?: 'owner' | 'rh' | 'colaborador';
 }

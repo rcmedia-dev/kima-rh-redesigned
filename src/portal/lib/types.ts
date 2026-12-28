@@ -15,12 +15,15 @@ export const COMPANY_WIDE_DEPARTMENT = 'Toda a empresa';
 export type AttendanceMethod = 'Biométrico' | 'QR Code';
 
 export interface AttendancePointSettings {
+  /** Registo de ponto ativo para colaboradores e RH. */
+  enabled: boolean;
   method: AttendanceMethod;
   qrValiditySeconds: number;
   autoDeductions: boolean;
 }
 
 export const DEFAULT_ATTENDANCE_POINT_SETTINGS: AttendancePointSettings = {
+  enabled: true,
   method: 'QR Code',
   qrValiditySeconds: 60,
   autoDeductions: true,

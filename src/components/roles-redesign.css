@@ -1,0 +1,129 @@
+/* Estilos com âmbito do redesign de "Cargos" e "Novo / Editar cargo".
+   Complementa employees-redesign.css (a página usa também a classe .emp-page). */
+
+/* ── Ícone do cargo ─────────────────────────────────────────────────────── */
+.roles-page .role-ico {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex: none;
+  line-height: 0;
+}
+
+.roles-page .role-ico .ic {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.roles-page .role-ico.lg {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.roles-page .role-ico.lg .ic {
+  width: 19px;
+  height: 19px;
+}
+
+/* ── Célula do cargo na tabela ──────────────────────────────────────────── */
+.roles-page .role-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 230px;
+}
+
+.roles-page .role-cell strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.roles-page .role-cell > div span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.roles-page .tbl tbody tr {
+  cursor: default;
+}
+
+.roles-page .tbl tbody tr.is-off td {
+  opacity: 0.72;
+}
+
+.roles-page .tbl .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.roles-page .tbl .count .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── Chips e tons adicionais ────────────────────────────────────────────── */
+.roles-page .chip.info {
+  background: var(--brand-tint);
+  color: #4f46e5;
+}
+
+.dark .roles-page .chip.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+.roles-page .dept.d-any,
+.roles-page .dept.d-neutral {
+  background: #f1f0f7;
+  color: var(--muted);
+}
+
+.dark .roles-page .dept.d-any,
+.dark .roles-page .dept.d-neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ── Coluna lateral do formulário ───────────────────────────────────────── */
+.roles-page .side-desc {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Cartões móveis ─────────────────────────────────────────────────────── */
+.roles-page .m-top .role-ico {
+  width: 38px;
+  height: 38px;
+  margin-top: 1px;
+}
+
+.roles-page .m-acts {
+  padding-left: 49px;
+}
+
+@media (max-width: 639px) {
+  .roles-page .m-acts {
+    padding-left: 0;
+  }
+}

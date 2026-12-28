@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { toast } from 'sonner';
-import { Building2, Info, Lock, Upload, Check, CalendarDays, Database } from 'lucide-react';
+import { Building2, Info, Lock, Upload, Check, CalendarDays, Database, Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import type { CompanySettings } from '../mockData';
 import { useHr } from '../store/hr';
@@ -10,12 +10,13 @@ import { DsPageHeader } from './ds/PageHeader';
 import { DsField, DsInput, DsSelect } from './ds/Form';
 import { DsButton } from './ds/Button';
 import { APP_STATE_VERSION } from '../lib/appState';
-import { isRemoteAuth, passwordProblem } from '../lib/auth';
+import { passwordProblem } from '../lib/auth';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { AboutPanel } from './AboutPanel';
+import { TeamPermissions } from './TeamPermissions';
 
 /* ── Types ── */
-type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'sobre';
+type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'sobre' | 'equipa';
 
 interface NavItem {
   id: Panel;
@@ -25,6 +26,7 @@ interface NavItem {
 
 /* ── Static data ── */
 const NAV_ITEMS: NavItem[] = [
+  { id: 'equipa',    label: 'Equipa e permissões', icon: Users },
   { id: 'empresa',   label: 'Dados da empresa', icon: Building2 },
   { id: 'politicas', label: 'Políticas de RH',  icon: CalendarDays },
   { id: 'dados',     label: 'Dados e backup',   icon: Database },
@@ -479,7 +481,6 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
   const [form, setForm] = useState<SenhaForm>(SENHA_EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof SenhaForm, string>>>({});
   const [busy, setBusy] = useState(false);
-  const remote = isRemoteAuth();
 
   const set = (key: keyof SenhaForm) => (value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -504,14 +505,6 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
 
     if (Object.keys(next).length) {
       setErrors(next);
-      return;
-    }
-
-    if (!remote) {
-      onSave(
-        'A alteração de palavra-passe requer a autenticação no servidor, que não está configurada neste build.',
-        'info'
-      );
       return;
     }
 
@@ -548,16 +541,6 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
           <DsCardDescription>Escolha uma palavra-passe segura para proteger a sua conta.</DsCardDescription>
         </div>
       </DsCardHeader>
-
-      {!remote && (
-        <div className="flex items-start gap-2 border-b border-ds-line-soft bg-ds-warning-soft px-5 py-3 text-ds-sm text-ds-body">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-ds-warning-ink" />
-          <p>
-            Este build está em modo local (sem servidor configurado): a palavra-passe não pode ser
-            alterada.
-          </p>
-        </div>
-      )}
 
       <div className="flex flex-col gap-3.5 px-5 py-5" style={{ maxWidth: 380 }}>
         <DsField
@@ -633,8 +616,16 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
 }
 
 /* ── Main component ── */
-export default function Settings() {
-  const [active, setActive] = useState<Panel>('empresa');
+interface SettingsProps {
+  /** A equipa só é gerida pela conta principal. */
+  canManageTeam?: boolean;
+  currentUser?: { userId?: string; name: string; email: string };
+}
+
+export default function Settings({ canManageTeam = false, currentUser }: SettingsProps) {
+  const [active, setActive] = useState<Panel>(canManageTeam ? 'equipa' : 'empresa');
+  const navItems = NAV_ITEMS.filter((item) => item.id !== 'equipa' || canManageTeam);
+
   function showToast(message: string, tone: 'success' | 'info' | 'error') {
     if (tone === 'success') toast.success(message);
     else if (tone === 'error') toast.error(message);
@@ -645,7 +636,11 @@ export default function Settings() {
     <div className="flex flex-col gap-5">
       <DsPageHeader
         title="Configurações"
-        description="Dados da empresa e segurança da conta."
+        description={
+          canManageTeam
+            ? 'Equipa, dados da empresa e segurança da conta.'
+            : 'Dados da empresa e segurança da conta.'
+        }
       />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_1fr]">
@@ -655,7 +650,7 @@ export default function Settings() {
           aria-label="Secções de configurações"
           className="flex flex-row flex-wrap gap-1 rounded-ds border border-ds-line bg-ds-surface p-2 lg:flex-col"
         >
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+          {navItems.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -681,6 +676,9 @@ export default function Settings() {
 
         {/* ── Panels ── */}
         <div>
+          {active === 'equipa' && canManageTeam && currentUser && (
+            <TeamPermissions currentUser={currentUser} />
+          )}
           {active === 'empresa'   && <PanelEmpresa onSave={showToast} />}
           {active === 'politicas' && <PanelPoliticas onSave={showToast} />}
           {active === 'dados'     && <PanelDados />}

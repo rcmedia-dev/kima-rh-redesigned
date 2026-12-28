@@ -57,24 +57,28 @@ const METHOD_CARDS: {
 export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
   const { settings, saveAttendanceSettings } = useHr();
 
+  const [enabled, setEnabled] = useState(settings.attendancePointEnabled !== false);
   const [method, setMethod] = useState<AttendanceMethod>(settings.attendanceMethod);
   const [validity, setValidity] = useState(String(settings.attendanceQrValiditySeconds));
   const [autoDeductions, setAutoDeductions] = useState(settings.attendanceAutoDeductions);
 
   // Mantém o formulário alinhado quando a configuração é guardada.
   useEffect(() => {
+    setEnabled(settings.attendancePointEnabled !== false);
     setMethod(settings.attendanceMethod);
     setValidity(String(settings.attendanceQrValiditySeconds));
     setAutoDeductions(settings.attendanceAutoDeductions);
   }, [
+    settings.attendancePointEnabled,
     settings.attendanceMethod,
     settings.attendanceQrValiditySeconds,
     settings.attendanceAutoDeductions,
   ]);
 
   const savedValidity = settings.attendanceQrValiditySeconds;
-  const isQrActive = settings.attendanceMethod === 'QR Code';
+  const isQrActive = settings.attendanceMethod === 'QR Code' && settings.attendancePointEnabled !== false;
   const dirty =
+    enabled !== (settings.attendancePointEnabled !== false) ||
     method !== settings.attendanceMethod ||
     Number(validity) !== savedValidity ||
     autoDeductions !== settings.attendanceAutoDeductions;
@@ -159,6 +163,7 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
     }
 
     const result = saveAttendanceSettings({
+      enabled,
       method,
       qrValiditySeconds: parsedValidity,
       autoDeductions,
@@ -170,9 +175,11 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
     }
 
     toast.success(
-      method === 'QR Code'
-        ? 'Registo por código QR ativado. O código já está disponível.'
-        : 'Registo biométrico ativado.'
+      !enabled
+        ? 'Registo de ponto desativado. A aba Ponto desaparece para todos.'
+        : method === 'QR Code'
+          ? 'Registo por código QR ativado. O código já está disponível.'
+          : 'Registo biométrico ativado.'
     );
   };
 
@@ -197,6 +204,28 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
             </DsCardHeader>
 
             <DsCardBody className="space-y-4 pt-4">
+              <div className="flex items-start justify-between gap-4 rounded-ds-sm border border-ds-line bg-ds-surface-muted px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-ds-label font-semibold text-ds-ink">Ativar registo de ponto</p>
+                  <p className="mt-0.5 text-ds-xs leading-relaxed text-ds-muted">
+                    Quando desativado, a aba Ponto desaparece para colaboradores e para o RH.
+                  </p>
+                </div>
+                <DsSwitch
+                  checked={enabled}
+                  onChange={setEnabled}
+                  label=""
+                  ariaLabel="Ativar registo de ponto"
+                />
+              </div>
+
+              {!enabled && (
+                <p className="flex items-start gap-2 rounded-ds-sm border border-ds-warning-soft bg-ds-warning-soft px-3 py-2 text-ds-xs text-ds-body">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ds-warning-ink" />
+                  O registo de ponto fica indisponível até voltar a ativar e guardar.
+                </p>
+              )}
+
               <div role="radiogroup" aria-label="Método de registo de ponto" className="grid gap-3 sm:grid-cols-2">
                 {METHOD_CARDS.map(({ value, title, description, icon: Icon }) => {
                   const selected = method === value;
@@ -274,6 +303,7 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
                 variant="secondary"
                 size="md"
                 onClick={() => {
+                  setEnabled(settings.attendancePointEnabled !== false);
                   setMethod(settings.attendanceMethod);
                   setValidity(String(settings.attendanceQrValiditySeconds));
                   setAutoDeductions(settings.attendanceAutoDeductions);
@@ -352,7 +382,17 @@ export default function AttendanceSettings({ onBack }: { onBack: () => void }) {
           </DsCardHeader>
 
           <DsCardBody className="pt-5">
-            {!isQrActive ? (
+            {settings.attendancePointEnabled === false ? (
+              <div className="flex flex-col items-center gap-3 rounded-ds border border-dashed border-ds-line-strong px-5 py-10 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-ds bg-ds-surface-muted text-ds-muted">
+                  <Timer className="h-6 w-6" />
+                </span>
+                <p className="text-ds-label font-semibold text-ds-ink">Registo de ponto desativado</p>
+                <p className="max-w-[260px] text-ds-xs leading-relaxed text-ds-muted">
+                  Ative o registo de ponto e guarde para mostrar novamente a aba Ponto.
+                </p>
+              </div>
+            ) : !isQrActive ? (
               <div className="flex flex-col items-center gap-3 rounded-ds border border-dashed border-ds-line-strong px-5 py-10 text-center">
                 <span className="grid h-12 w-12 place-items-center rounded-ds bg-ds-surface-muted text-ds-muted">
                   <Fingerprint className="h-6 w-6" />

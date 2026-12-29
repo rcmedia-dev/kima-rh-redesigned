@@ -2277,6 +2277,7 @@ export default function Employees({ initialView = 'list', onNavigate }: Employee
   const [search, setSearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [nameSort, setNameSort] = useState<'none' | 'az' | 'za'>('none');
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [inviteTarget, setInviteTarget] = useState<Employee | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -2294,7 +2295,7 @@ export default function Employees({ initialView = 'list', onNavigate }: Employee
   const visibleEmployees = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return employees.filter((employee) => {
+    const filtered = employees.filter((employee) => {
       const matchesQuery =
         !query ||
         employee.name.toLowerCase().includes(query) ||
@@ -2305,7 +2306,14 @@ export default function Employees({ initialView = 'list', onNavigate }: Employee
 
       return matchesQuery && matchesDepartment && matchesStatus;
     });
-  }, [employees, search, departmentFilter, statusFilter]);
+
+    if (nameSort === 'none') return filtered;
+    return [...filtered].sort((a, b) =>
+      nameSort === 'az'
+        ? a.name.localeCompare(b.name, 'pt', { sensitivity: 'base' })
+        : b.name.localeCompare(a.name, 'pt', { sensitivity: 'base' }),
+    );
+  }, [employees, search, departmentFilter, statusFilter, nameSort]);
 
   const selection = useTableSelection(visibleEmployees, (employee) => employee.id);
 
@@ -2892,6 +2900,16 @@ export default function Employees({ initialView = 'list', onNavigate }: Employee
                 <option value="">Todos os estados</option>
                 <option value="Ativo">Ativo</option>
                 <option value="Inativo">Inativo</option>
+              </select>
+              <select
+                className="select"
+                value={nameSort}
+                onChange={(event) => setNameSort(event.target.value as 'none' | 'az' | 'za')}
+                aria-label="Ordenar por nome"
+              >
+                <option value="none">Ordem atual</option>
+                <option value="az">Nome (A–Z)</option>
+                <option value="za">Nome (Z–A)</option>
               </select>
               <span className="tbl-count">
                 {visibleEmployees.length}{' '}

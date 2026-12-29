@@ -854,6 +854,7 @@ export default function Payroll() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [nameSort, setNameSort] = useState<'none' | 'az' | 'za'>('none');
   const [periodFilter, setPeriodFilter] = useState(CURRENT_PERIOD);
   const [deleteTarget, setDeleteTarget] = useState<PayrollEntry | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -878,7 +879,7 @@ export default function Payroll() {
   const visibleEntries = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return periodEntries.filter((entry) => {
+    const filtered = periodEntries.filter((entry) => {
       const matchesQuery =
         !query ||
         entry.employee.toLowerCase().includes(query) ||
@@ -887,7 +888,14 @@ export default function Payroll() {
 
       return matchesQuery && matchesStatus;
     });
-  }, [periodEntries, search, statusFilter]);
+
+    if (nameSort === 'none') return filtered;
+    return [...filtered].sort((a, b) =>
+      nameSort === 'az'
+        ? a.employee.localeCompare(b.employee, 'pt', { sensitivity: 'base' })
+        : b.employee.localeCompare(a.employee, 'pt', { sensitivity: 'base' }),
+    );
+  }, [periodEntries, search, statusFilter, nameSort]);
 
   const selection = useTableSelection(visibleEntries, (entry) => entry.id);
   const bulkApprovable = selection.selectedItems.filter((entry) => entry.status === 'Rascunho');
@@ -1552,6 +1560,16 @@ export default function Payroll() {
                   {status}
                 </option>
               ))}
+            </select>
+            <select
+              className="select"
+              value={nameSort}
+              onChange={(event) => setNameSort(event.target.value as 'none' | 'az' | 'za')}
+              aria-label="Ordenar por nome"
+            >
+              <option value="none">Ordem atual</option>
+              <option value="az">Nome (A–Z)</option>
+              <option value="za">Nome (Z–A)</option>
             </select>
             <span className="tbl-count">
               {visibleEntries.length}{' '}

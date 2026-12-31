@@ -31,7 +31,9 @@ import { ActivateAccount } from './portal/screens/ActivateAccount';
 import { acceptInvite, inviteTokenFromLocation } from './portal/lib/supabase/invite';
 import { HrProvider } from './store/hr';
 import { NotificationProvider } from './lib/notifications';
-import { useHashTab } from './lib/router';
+import { useCompanionRoute, useHashTab } from './lib/router';
+import CompanionMobile from './components/CompanionMobile';
+import { clearCompanionSession } from './lib/companion/pairing';
 import { setRemoteTenant } from './lib/supabase/tenantContext';
 import {
   checkForUpdate,
@@ -128,6 +130,7 @@ const readAuthView = (): AuthView => {
 
 function App() {
   const { tab: activeTab, navigate } = useHashTab();
+  const companion = useCompanionRoute();
   const [user, setUser] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [authView, setAuthView] = useState<AuthView>(readAuthView);
@@ -244,7 +247,7 @@ function App() {
 
   // Sem permissão para a aba atual: vai para a primeira aba permitida.
   useEffect(() => {
-    if (!user) return;
+    if (!user || companion.active) return;
 
     if (user.role === 'employee') {
       if (!isPersonalTab(activeTab)) navigate('inicio');
@@ -279,6 +282,7 @@ function App() {
   }, [
     user,
     activeTab,
+    companion.active,
     navigate,
     portalMeta.loading,
     portalMeta.hasEmployee,
@@ -314,6 +318,8 @@ function App() {
     setUser(session);
     setAuthEmail(session.email);
     setAuthNotice(undefined);
+    // Quem entrou pelo QR do companheiro fica no ecrã do telemóvel.
+    if (companion.active) return;
     if (session.role === 'admin') {
       navigate(firstAllowedTab(session.permissions) || 'settings');
     } else {
@@ -349,6 +355,7 @@ function App() {
 
   const handleLogout = async () => {
     await signOut();
+    clearCompanionSession();
     setRemoteTenant(null);
     setUser(null);
     setAuthView('login');
@@ -406,6 +413,19 @@ function App() {
         onActivate={() => setAuthView('activate')}
         initialEmail={authEmail}
         initialNotice={authNotice}
+      />
+    );
+  }
+
+  // Companheiro no telemóvel: ecrã próprio, antes do portal/painel.
+  if (companion.active) {
+    return (
+      <CompanionMobile
+        token={companion.token}
+        userEmail={user.email}
+        onExit={() => {
+          window.location.hash = user.role === 'employee' ? '/inicio' : '/dashboard';
+        }}
       />
     );
   }

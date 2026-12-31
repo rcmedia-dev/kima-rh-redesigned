@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { toast } from 'sonner';
-import { Building2, Info, Lock, Upload, Check, CalendarDays, Database, Users, Volume2 } from 'lucide-react';
+import { Building2, Info, Lock, Upload, Check, CalendarDays, Database, Users, Volume2, Smartphone } from 'lucide-react';
 import type { CompanySettings } from '../mockData';
 import { useHr } from '../store/hr';
 import { DsField, DsInput, DsSelect } from './ds/Form';
@@ -9,6 +9,7 @@ import { APP_STATE_VERSION } from '../lib/appState';
 import { passwordProblem } from '../lib/auth';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { AboutPanel } from './AboutPanel';
+import CompanionPanel from './CompanionPanel';
 import { TeamPermissions } from './TeamPermissions';
 import { loadTtsSettings, saveTtsSettings, type TtsEngine, type TtsSettings } from '../lib/voice/ttsSettings';
 import {
@@ -23,7 +24,7 @@ import './employees-redesign.css';
 import './settings-redesign.css';
 
 /* ── Types ── */
-type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'voz' | 'sobre' | 'equipa';
+type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'voz' | 'telemovel' | 'sobre' | 'equipa';
 
 interface NavItem {
   id: Panel;
@@ -39,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dados',     label: 'Dados e backup',   icon: Database },
   { id: 'senha',     label: 'Palavra-passe',    icon: Lock },
   { id: 'voz',       label: 'Voz do assistente', icon: Volume2 },
+  { id: 'telemovel', label: 'Telemóvel',        icon: Smartphone },
   { id: 'sobre',     label: 'Sobre',            icon: Info },
 ];
 
@@ -958,6 +960,7 @@ export default function Settings({ canManageTeam = false, currentUser }: Setting
             {active === 'dados'     && <PanelDados />}
             {active === 'senha'     && <PanelSenha   onSave={showToast} />}
             {active === 'voz'       && <PanelVoz     onSave={showToast} />}
+            {active === 'telemovel' && <CompanionPanel />}
             {active === 'sobre'     && <AboutPanel />}
           </div>
         </div>

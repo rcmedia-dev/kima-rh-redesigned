@@ -8,6 +8,8 @@ import {
 import { classifyAssistantQuery } from '../lib/assistant/rerank';
 import { normalizeVoiceText } from '../lib/voice/normalizer';
 import { speakPt } from '../lib/voice/speak';
+import { startDesktopBridge } from '../lib/companion/bridge';
+import { isCompanionRoute } from '../lib/router';
 import { useHr } from '../store/hr';
 
 interface AssistantContextValue {
@@ -19,11 +21,12 @@ interface AssistantContextValue {
   closeDrawer: () => void;
   toggleDrawer: () => void;
   clearConversation: () => void;
+  /** Devolve o texto principal da resposta (usado pelo companheiro no telemóvel). */
   sendQuery: (
     text: string,
     contextLabel: string,
     options?: { speak?: boolean; onSpeakEnd?: () => void },
-  ) => Promise<void>;
+  ) => Promise<string>;
 }
 
 const CONTEXT_KEY = Symbol.for('kima.rh.assistant.context');
@@ -76,7 +79,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     options?: { speak?: boolean; onSpeakEnd?: () => void },
   ) => {
     const text = normalizeVoiceText(rawText.trim());
-    if (!text) return;
+    if (!text) return '';
 
     const snapshot = hrRef.current;
     // Cascata completa (rerank.ts): catálogo com portão de confiança,
@@ -174,7 +177,32 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     } else if (options?.onSpeakEnd) {
       options.onSpeakEnd();
     }
+    return result.lead || (result.denied ? 'Acesso restrito para este pedido.' : '');
   }, []);
+
+  // Companheiro no telemóvel (Opção A): no desktop, ouve os comandos do
+  // telemóvel pareado e executa o assistente com os dados locais.
+  useEffect(() => {
+    if (typeof window === 'undefined' || isCompanionRoute()) return;
+    if (!window.matchMedia?.('(min-width: 1024px)').matches) return;
+    let cleanup: (() => void) | null = null;
+    let cancelled = false;
+    startDesktopBridge(async (text) => {
+      const answer = await sendQuery(text, 'Telemóvel', { speak: true });
+      return { reqId: '', ok: true, text: answer || 'Pedido recebido.' };
+    })
+      .then((stop) => {
+        if (cancelled) stop();
+        else cleanup = stop;
+      })
+      .catch((error: unknown) => {
+        console.warn('[Companheiro] ponte indisponível.', error);
+      });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [sendQuery]);
 
   const value = useMemo(
     () => ({

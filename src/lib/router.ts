@@ -28,6 +28,38 @@ export const VALID_TABS = new Set([
 
 export const DEFAULT_TAB = 'dashboard';
 
+/** Rota do companheiro no telemóvel (`#/companion?pair=...`). */
+export interface CompanionRoute {
+  active: boolean;
+  token: string | null;
+}
+
+const readCompanionRoute = (): CompanionRoute => {
+  if (typeof window === 'undefined') return { active: false, token: null };
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [path, query = ''] = raw.split('?');
+  if (path !== 'companion') return { active: false, token: null };
+  const token = (new URLSearchParams(query).get('pair') ?? '').trim();
+  return { active: true, token: token || null };
+};
+
+/** Verdadeiro quando o URL atual é o ecrã Companheiro. */
+export function isCompanionRoute(): boolean {
+  return readCompanionRoute().active;
+}
+
+export function useCompanionRoute(): CompanionRoute {
+  const [route, setRoute] = useState<CompanionRoute>(() => readCompanionRoute());
+
+  useEffect(() => {
+    const sync = () => setRoute(readCompanionRoute());
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+
+  return route;
+}
+
 const readTab = (): string => {
   if (typeof window === 'undefined') return DEFAULT_TAB;
   const raw = window.location.hash.replace(/^#\/?/, '').trim();

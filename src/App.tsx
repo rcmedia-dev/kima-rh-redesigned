@@ -22,6 +22,11 @@ import { PersonalAreaPage } from './portal/components/PersonalAreaPage';
 import { usePortalMeta } from './portal/lib/usePortalMeta';
 import type { PortalTab } from './portal/components/portalTypes';
 import TeamActivity from './components/TeamActivity';
+import Assistant from './components/Assistant';
+import { AssistantProvider } from './components/AssistantContext';
+import { preloadPiperBackground } from './lib/voice/piperEngine';
+import { loadTtsSettings } from './lib/voice/ttsSettings';
+import { AssistantDrawer } from './components/AssistantDrawer';
 import { ActivateAccount } from './portal/screens/ActivateAccount';
 import { acceptInvite, inviteTokenFromLocation } from './portal/lib/supabase/invite';
 import { HrProvider } from './store/hr';
@@ -51,6 +56,7 @@ import { subscribeToTeamChanges } from './lib/supabase/team';
 
 const TAB_LABELS: Record<string, string> = {
   dashboard: 'Visão Geral',
+  assistant: 'Assistente Kima',
   approvals: 'Aprovações',
   employees: 'Funcionários',
   roles: 'Cargos',
@@ -140,6 +146,25 @@ function App() {
         }
       : null
   );
+
+  // Voz Piper: descarrega e aquece o motor em idle ao abrir o site, sem
+  // bloquear a UI; respeita "economia de dados"/redes 2G do utilizador.
+  useEffect(() => {
+    const settings = loadTtsSettings();
+    if (settings.engine !== 'piper') return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+      .connection;
+    if (connection?.saveData || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g') {
+      return;
+    }
+    const start = () => preloadPiperBackground(settings.voiceId, settings.speed);
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(start, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(start, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // Recupera a sessão ativa (Supabase quando configurado, ou local).
   // Falha de rede não desloga: a sessão guardada é mantida e a app avisa.
@@ -231,6 +256,10 @@ function App() {
         const first = firstAllowedTab(user.permissions);
         if (first && first !== activeTab) navigate(first);
       }
+      return;
+    }
+
+    if (activeTab === 'assistant') {
       return;
     }
 
@@ -407,8 +436,13 @@ function App() {
   const activeModule = moduleForTab(activeTab);
   const isPersonal = isPersonalTab(activeTab);
   const isTeamActivity = activeTab === 'team-activity';
-  const canSeeTab = isPersonal || (isTeamActivity ? user.memberRole === 'owner' : canView(user.permissions, activeModule));
-  const readOnlyTab = isPersonal || isTeamActivity ? false : !canEdit(user.permissions, activeModule);
+  const isAssistant = activeTab === 'assistant';
+  const canSeeTab =
+    isPersonal ||
+    isAssistant ||
+    (isTeamActivity ? user.memberRole === 'owner' : canView(user.permissions, activeModule));
+  const readOnlyTab =
+    isPersonal || isTeamActivity || isAssistant ? false : !canEdit(user.permissions, activeModule);
   const pointTabVisible =
     portalMeta.hasEmployee &&
     portalMeta.pointSettings.enabled !== false &&
@@ -443,6 +477,10 @@ function App() {
 
     if (isTeamActivity) {
       return user.memberRole === 'owner' ? <TeamActivity /> : null;
+    }
+
+    if (isAssistant) {
+      return <Assistant onNavigate={navigate} userName={user.name} />;
     }
 
     if (!canSeeTab) {
@@ -515,6 +553,7 @@ function App() {
       userId={user.userId}
     >
       <NotificationProvider key={user.tenantId} tenantId={user.tenantId}>
+        <AssistantProvider>
         <a
           href="#main-content"
           className="sr-only z-[100] rounded-ds-sm bg-ds-surface px-4 py-2 text-ds-label font-semibold text-ds-brand-ink shadow focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
@@ -569,6 +608,10 @@ function App() {
           </div>
         </main>
         </div>
+        {user.role !== 'employee' && (
+          <AssistantDrawer activeTab={activeTab} onNavigate={navigate} />
+        )}
+        </AssistantProvider>
       </NotificationProvider>
     </HrProvider>
   );

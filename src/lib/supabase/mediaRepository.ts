@@ -6,6 +6,7 @@
  */
 
 import { requireSupabase, SUPABASE_CONFIGURED, SUPABASE_MEDIA_BUCKET_ID } from './client';
+import { newId } from '../id';
 import { getRemoteTenant } from './tenantContext';
 
 export const isMediaStorageConfigured = () => SUPABASE_CONFIGURED;
@@ -20,7 +21,7 @@ export async function uploadMediaFile(file: File): Promise<string> {
   const supabase = requireSupabase();
   const tenantId = getRemoteTenant() || 'default';
   const ext = file.name.includes('.') ? file.name.split('.').pop() : 'bin';
-  const name = `${tenantId}/${crypto.randomUUID()}.${ext}`;
+  const name = `${tenantId}/${newId()}.${ext}`;
   const { error } = await supabase.storage
     .from(SUPABASE_MEDIA_BUCKET_ID)
     .upload(name, file, { upsert: true });

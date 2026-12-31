@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 /** Ecrãs navegáveis por hash. Mantém deep links e o botão "voltar" do browser. */
 export const VALID_TABS = new Set([
   'dashboard',
+  'assistant',
   'approvals',
   'employees',
   'add-employee',

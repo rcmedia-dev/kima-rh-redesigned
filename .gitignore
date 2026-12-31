@@ -22,3 +22,18 @@ npm-debug.log*
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Tooling, mídia e protótipos locais
+.agents/
+.claude/
+.tools/
+prototypes/
+skills-lock.json
+prototipo-*.html
+public/prototipo-*.html
+kima-rh-elements.html
+promo-videos/
+video-kima-rh/
+supabase/.temp/
+public/*.mp4
+public/*.mp3

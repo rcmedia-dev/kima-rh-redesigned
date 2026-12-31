@@ -1,4 +1,5 @@
 import { getSessionUser } from './auth';
+import { newId } from '../id';
 import { getDocument, listDocuments, updateDocument, upsertDocument } from './db';
 import { requireSupabase } from './client';
 import { getRemoteTenant } from './tenantContext';
@@ -87,7 +88,7 @@ export async function createInvite(employee: {
   const tokenHash = await hashInviteToken(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const docId = crypto.randomUUID();
+  const docId = newId();
 
   await upsertDocument(COLLECTION, docId, {
     tenantId,

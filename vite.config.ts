@@ -47,6 +47,15 @@ export default defineConfig({
             handler: 'NetworkOnly',
           },
           {
+            // Modelo local de wake word (Sherpa-ONNX KWS ~13 MB) em cache após 1.º load.
+            urlPattern: /\/models\/kws\/.+$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'kima-kws-model',
+              expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
@@ -58,14 +67,39 @@ export default defineConfig({
       },
     }),
   ],
+  optimizeDeps: {
+    exclude: ['@sherpaw/kws'],
+    include: [
+      '@moeru/eventa',
+      '@moeru/eventa/adapters/webworkers',
+      '@sherpaw/kws > @moeru/eventa > picomatch',
+    ],
+  },
+  worker: {
+    format: 'es',
+  },
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   // Configuração recomendada para Tauri: porta fixa e não vigiar a pasta Rust.
   clearScreen: false,
   server: {
     port: 5173,
     strictPort: true,
+    // Dev apenas: permite testar via túnel ngrok/outro dispositivo na rede.
+    allowedHosts: true,
+    // Isolamento cross-origin: o Piper usa WASM multi-thread (3–4× mais rápido)
+    // quando `crossOriginIsolated` está activo; sem isto cai para 1 thread.
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
+    },
     watch: {
       ignored: ['**/src-tauri/**'],
+    },
+  },
+  preview: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
     },
   },
 })

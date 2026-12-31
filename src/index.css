@@ -47,6 +47,11 @@
 
   /* Foco */
   --ds-ring: rgba(124, 58, 237, 0.14);
+
+  /* Scrollbar (contraste >= 3:1 sobre canvas e surface) */
+  --ds-scrollbar-thumb: #788296;
+  --ds-scrollbar-thumb-hover: #7c3aed;
+  --ds-scrollbar-track: transparent;
 }
 
 .dark {
@@ -88,6 +93,10 @@
   --ds-danger-soft: #3b0d18;
 
   --ds-ring: rgba(139, 92, 246, 0.28);
+
+  --ds-scrollbar-thumb: #64748b;
+  --ds-scrollbar-thumb-hover: #8b5cf6;
+  --ds-scrollbar-track: transparent;
 }
 
 @layer base {
@@ -136,6 +145,67 @@
   textarea:focus-visible,
   select:focus-visible {
     outline: none;
+  }
+
+  /* Scrollbar unificada — identidade Kima RH (claro, .dark e rail escuro).
+     Mantida em @layer base para que utilitários como [scrollbar-width:none] prevaleçam. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ds-scrollbar-thumb) var(--ds-scrollbar-track);
+  }
+
+  #app-sidebar {
+    --ds-scrollbar-thumb: #7388a3;
+    --ds-scrollbar-thumb-hover: #a78bfa;
+    --ds-scrollbar-track: transparent;
+  }
+}
+
+/* Alto contraste: reforça a separação visual da scrollbar. */
+@media (prefers-contrast: more) {
+  :root {
+    --ds-scrollbar-thumb: #000000;
+    --ds-scrollbar-thumb-hover: #000000;
+    --ds-scrollbar-track: #ffffff;
+  }
+
+  .dark,
+  #app-sidebar {
+    --ds-scrollbar-thumb: #ffffff;
+    --ds-scrollbar-thumb-hover: #ffffff;
+    --ds-scrollbar-track: #000000;
+  }
+}
+
+/* Fallback WebKit/Blink para motores sem suporte a scrollbar-color. */
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--ds-scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--ds-scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--ds-scrollbar-thumb-hover);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 }
 

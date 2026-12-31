@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { toast } from 'sonner';
-import { Building2, Info, Lock, Upload, Check, CalendarDays, Database, Users } from 'lucide-react';
+import { Building2, Info, Lock, Upload, Check, CalendarDays, Database, Users, Volume2 } from 'lucide-react';
 import type { CompanySettings } from '../mockData';
 import { useHr } from '../store/hr';
 import { DsField, DsInput, DsSelect } from './ds/Form';
@@ -10,11 +10,20 @@ import { passwordProblem } from '../lib/auth';
 import { MediaError, deleteImage, isOwnedMedia, mediaSrc, saveImage } from '../lib/media';
 import { AboutPanel } from './AboutPanel';
 import { TeamPermissions } from './TeamPermissions';
+import { loadTtsSettings, saveTtsSettings, type TtsEngine, type TtsSettings } from '../lib/voice/ttsSettings';
+import {
+  PIPER_VOICES,
+  ensurePiperVoice,
+  isPiperVoiceCached,
+  removePiperVoiceCache,
+  subscribePiperVoice,
+} from '../lib/voice/piperEngine';
+import { speakPt } from '../lib/voice/speak';
 import './employees-redesign.css';
 import './settings-redesign.css';
 
 /* ── Types ── */
-type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'sobre' | 'equipa';
+type Panel = 'empresa' | 'politicas' | 'dados' | 'senha' | 'voz' | 'sobre' | 'equipa';
 
 interface NavItem {
   id: Panel;
@@ -29,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'politicas', label: 'Políticas de RH',  icon: CalendarDays },
   { id: 'dados',     label: 'Dados e backup',   icon: Database },
   { id: 'senha',     label: 'Palavra-passe',    icon: Lock },
+  { id: 'voz',       label: 'Voz do assistente', icon: Volume2 },
   { id: 'sobre',     label: 'Sobre',            icon: Info },
 ];
 
@@ -670,6 +680,185 @@ function PanelSenha({ onSave }: { onSave: (msg: string, tone: 'success' | 'info'
   );
 }
 
+/* ── Voz do assistente panel ── */
+const TTS_ENGINE_OPTIONS: { value: TtsEngine; label: string }[] = [
+  { value: 'piper', label: 'Piper (recomendado)' },
+  { value: 'native', label: 'Voz do dispositivo' },
+  { value: 'off', label: 'Desligado' },
+];
+
+const TTS_SPEED_OPTIONS = [
+  { value: '0.8', label: '0,8× — mais lenta' },
+  { value: '0.9', label: '0,9×' },
+  { value: '1', label: '1,0× — normal' },
+  { value: '1.1', label: '1,1×' },
+  { value: '1.25', label: '1,25×' },
+  { value: '1.5', label: '1,5× — mais rápida' },
+];
+
+function PanelVoz({ onSave }: { onSave: (msg: string, tone: 'success' | 'info' | 'error') => void }) {
+  const [tts, setTts] = useState<TtsSettings>(() => loadTtsSettings());
+  const [cached, setCached] = useState<boolean | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const voiceDef = PIPER_VOICES[tts.voiceId] ?? PIPER_VOICES.faber;
+
+  useEffect(() => {
+    let alive = true;
+    void isPiperVoiceCached(tts.voiceId).then((value) => {
+      if (alive) setCached(value);
+    });
+    // A voz também é descarregada automaticamente ao abrir a app; reflecte
+    // esse progresso/resultado aqui sem precisar de clicar em nada.
+    const unsubscribe = subscribePiperVoice((event) => {
+      if (!alive || event.voiceId !== tts.voiceId) return;
+      if (event.status === 'downloading') {
+        setDownloading(true);
+        setProgress({
+          loaded: event.loaded ?? 0,
+          total: event.total ?? voiceDef.sizeBytes,
+        });
+      } else if (event.status === 'ready') {
+        setCached(true);
+        setDownloading(false);
+        setProgress(null);
+      } else if (event.status === 'error') {
+        setDownloading(false);
+        setProgress(null);
+      }
+    });
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, [tts.voiceId, voiceDef.sizeBytes]);
+
+  const update = (patch: Partial<TtsSettings>) => {
+    setTts(saveTtsSettings(patch));
+  };
+
+  async function handleDownload() {
+    setDownloading(true);
+    setProgress({ loaded: 0, total: voiceDef.sizeBytes });
+    try {
+      await ensurePiperVoice(tts.voiceId, {
+        onProgress: (loaded, total) => setProgress({ loaded, total }),
+      });
+      setCached(true);
+      onSave('Voz Piper descarregada. O assistente já fala com esta voz.', 'success');
+    } catch {
+      onSave('Não foi possível descarregar a voz. A voz do dispositivo continua disponível.', 'error');
+    } finally {
+      // Se outro pedido concorrente (pré-carregamento) continuar, os eventos
+      // mantêm o estado; só fecha quando não há descarga activa.
+      setProgress(null);
+    }
+  }
+
+  async function handleRemove() {
+    await removePiperVoiceCache(tts.voiceId);
+    setCached(false);
+    onSave('Voz descarregada removida deste aparelho.', 'info');
+  }
+
+  const progressPct =
+    progress && progress.total > 0 ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : 0;
+
+  return (
+    <section className="card" aria-labelledby="set-voz-title">
+      <div className="sec-head">
+        <span className="sec-ico tint-brand" aria-hidden="true">
+          <Volume2 className="ic" />
+        </span>
+        <div>
+          <h2 className="sec-title" id="set-voz-title">
+            Voz do assistente
+          </h2>
+          <p className="sec-sub">Como o Assistente Kima lê as respostas em voz alta.</p>
+        </div>
+      </div>
+
+      <div className="card-body">
+        <div className="fgrid" style={{ maxWidth: 640 }}>
+          <DsField label="Motor de voz" htmlFor="ttsEngine" className="span-2">
+            <DsSelect
+              id="ttsEngine"
+              value={tts.engine}
+              options={TTS_ENGINE_OPTIONS}
+              onChange={(e) => update({ engine: e.target.value as TtsEngine })}
+            />
+          </DsField>
+
+          <DsField
+            label="Voz"
+            htmlFor="ttsVoice"
+            className="span-2"
+            hint={
+              cached
+                ? 'Voz já descarregada neste aparelho.'
+                : tts.engine === 'piper'
+                  ? 'É descarregada automaticamente (~18 MB) ao abrir a app; o botão só repete o pedido.'
+                  : 'Só é usada com o motor Piper.'
+            }
+          >
+            <DsSelect
+              id="ttsVoice"
+              value={tts.voiceId}
+              options={Object.values(PIPER_VOICES).map((voice) => ({ value: voice.id, label: voice.label }))}
+              disabled={tts.engine !== 'piper'}
+              onChange={(e) => update({ voiceId: e.target.value })}
+            />
+          </DsField>
+
+          <DsField label="Velocidade" htmlFor="ttsSpeed" className="span-2">
+            <DsSelect
+              id="ttsSpeed"
+              value={String(tts.speed)}
+              options={TTS_SPEED_OPTIONS}
+              onChange={(e) => update({ speed: Number(e.target.value) })}
+            />
+          </DsField>
+        </div>
+
+        <div className="logo-acts" style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            className="btn-line sm"
+            onClick={() => void handleDownload()}
+            disabled={downloading || cached === true}
+          >
+            {downloading
+              ? `A descarregar… ${progressPct}%`
+              : cached
+                ? 'Voz descarregada'
+                : 'Descarregar voz (~18 MB)'}
+          </button>
+          <button
+            type="button"
+            className="btn-line sm danger"
+            disabled={!cached || downloading}
+            onClick={() => void handleRemove()}
+          >
+            Remover voz descarregada
+          </button>
+          <button
+            type="button"
+            className="btn-line sm"
+            onClick={() => speakPt('Olá. Esta é a voz do Assistente Kima.')}
+          >
+            Ouvir teste
+          </button>
+        </div>
+        {downloading && (
+          <p className="foot-note" role="status" style={{ marginTop: 8 }}>
+            A descarregar a voz Piper… {progressPct}% — pode usar o assistente; a fala usa a voz do dispositivo até terminar.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /* ── Main component ── */
 interface SettingsProps {
   /** A equipa só é gerida pela conta principal. */
@@ -768,6 +957,7 @@ export default function Settings({ canManageTeam = false, currentUser }: Setting
             {active === 'politicas' && <PanelPoliticas onSave={showToast} />}
             {active === 'dados'     && <PanelDados />}
             {active === 'senha'     && <PanelSenha   onSave={showToast} />}
+            {active === 'voz'       && <PanelVoz     onSave={showToast} />}
             {active === 'sobre'     && <AboutPanel />}
           </div>
         </div>

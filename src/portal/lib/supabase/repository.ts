@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { DEFAULT_ATTENDANCE_POINT_SETTINGS } from '../types';
 import { requireSupabase } from './client';
+import { newId } from '../../../lib/id';
 import { getTenantId } from './tenantContext';
 
 type RowData = Record<string, unknown>;
@@ -278,7 +279,7 @@ async function insertRow(
   const { data: row, error } = await supabase
     .from(table)
     .insert({
-      id: crypto.randomUUID(),
+      id: newId(),
       tenant_id: tenantId,
       data,
       client_updated_at: now,
@@ -550,7 +551,7 @@ export async function logPortalActivity(input: {
     const supabase = requireSupabase();
     const now = nowIso();
     const { error } = await supabase.from('activity').insert({
-      id: crypto.randomUUID(),
+      id: newId(),
       tenant_id: tenantId,
       data: {
         at: now,

@@ -1,0 +1,467 @@
+/* Estilos com âmbito do redesign da "Ficha do colaborador" (EmployeeProfile).
+   Complementa employees-redesign.css. Sem sombras nem elevação. */
+
+.emp-profile,
+.emp-profile * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* ── Pills de estado ────────────────────────────────────────────────────── */
+.emp-profile .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.emp-profile .pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.emp-profile .pill.ok { background: var(--mint-soft); color: var(--mint-ink); }
+.emp-profile .pill.warn { background: var(--amber-soft); color: var(--amber-ink); }
+.emp-profile .pill.bad { background: var(--rose-soft); color: var(--rose-ink); }
+.emp-profile .pill.brand { background: var(--brand-soft); color: var(--brand-ink); }
+.emp-profile .pill.info { background: #eef3ff; color: #1d4ed8; }
+.emp-profile .pill.off {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.dark .emp-profile .pill.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+.emp-profile .chip.info {
+  background: #eef3ff;
+  color: #1d4ed8;
+}
+
+.emp-profile .chip.info .ic {
+  width: 12px;
+  height: 12px;
+}
+
+.dark .emp-profile .chip.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+/* ── Hero: breadcrumb e identidade ──────────────────────────────────────── */
+.emp-profile .hero-crumbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.emp-profile .hero-crumbs .ic {
+  width: 14px;
+  height: 14px;
+  color: #fbbf24;
+}
+
+.emp-profile .hero-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.emp-profile .hero-id h1 {
+  margin-top: 0;
+}
+
+.emp-profile .hero-id .av {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  flex: none;
+}
+
+.emp-profile .hero-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.emp-profile .hero-sub {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.emp-profile .hero-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-profile .btn-ghost.danger:hover {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #ffe4e6;
+}
+
+.emp-profile .queue-total b.sm {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+.emp-profile .stat .value.sm {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+/* ── Resumo em linha (sem sobreposição ao hero, ex.: aba Ausências) ─────── */
+.emp-profile .prof-summary {
+  margin: 0;
+}
+
+/* ── Navegação por separadores ──────────────────────────────────────────── */
+.emp-profile .prof-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.emp-profile .prof-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.emp-profile .prof-tab:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.emp-profile .prof-tab.active {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 700;
+}
+
+.emp-profile .prof-tab:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.emp-profile .prof-tab-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.emp-profile .prof-tab.active .prof-tab-count {
+  background: var(--card);
+  color: var(--brand-ink);
+}
+
+/* ── Grelhas e cartões de detalhe ───────────────────────────────────────── */
+.emp-profile .prof-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.emp-profile .prof-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.emp-profile .prof-dl {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.emp-profile .prof-dl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.emp-profile .prof-dl-row:first-child {
+  border-top: 0;
+}
+
+.emp-profile .prof-dl-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  color: var(--muted);
+  flex: none;
+  margin-top: 1px;
+}
+
+.emp-profile .prof-dl-ico .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.emp-profile .prof-dl-txt {
+  min-width: 0;
+  flex: 1;
+}
+
+.emp-profile .prof-dl-txt dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.emp-profile .prof-dl-txt dd {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.emp-profile .prof-dl-txt dd a {
+  color: var(--brand-ink);
+  text-decoration: none;
+}
+
+.emp-profile .prof-dl-txt dd a:hover {
+  text-decoration: underline;
+}
+
+.emp-profile .prof-muted {
+  color: var(--subtle);
+  font-weight: 500;
+}
+
+/* ── Linhas de valores (Remuneração / Folha) ────────────────────────────── */
+.emp-profile .kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emp-profile .kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.emp-profile .kv-row span {
+  color: var(--muted);
+}
+
+.emp-profile .kv-row b {
+  text-align: right;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-profile .kv-row b.neg {
+  color: var(--rose-ink);
+}
+
+.emp-profile .kv-row b .unit {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--subtle);
+}
+
+.emp-profile .kv-row.total {
+  padding-top: 11px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.emp-profile .kv-row.total span {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.emp-profile .kv-row.total b {
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--brand-ink);
+}
+
+.emp-profile .card-foot-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.emp-profile .card-foot-bar .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.emp-profile .prof-note {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.emp-profile .prof-note.empty {
+  color: var(--subtle);
+}
+
+.emp-profile .prof-side-note {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+
+/* ── Tabelas de Jornada e Remuneração ───────────────────────────────────── */
+.emp-profile .prof-tbl-wrap {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.emp-profile .tbl {
+  min-width: 640px;
+}
+
+.emp-profile .tbl .num-cell {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-profile .tbl .strong-cell {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Lista de ausências ─────────────────────────────────────────────────── */
+.emp-profile .leave-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.emp-profile .leave-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 22px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.emp-profile .leave-item:first-child {
+  border-top: 0;
+}
+
+.emp-profile .leave-main {
+  min-width: 220px;
+  flex: 1;
+}
+
+.emp-profile .leave-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.emp-profile .leave-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-profile .prof-empty {
+  padding: 40px 22px;
+}
+
+/* ── Responsivo ─────────────────────────────────────────────────────────── */
+@media (max-width: 980px) {
+  .emp-profile .prof-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .emp-profile .prof-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .emp-profile .hero-id {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .emp-profile .prof-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .emp-profile .prof-dl-row,
+  .emp-profile .leave-item,
+  .emp-profile .card-foot-bar {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .emp-profile .prof-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+}

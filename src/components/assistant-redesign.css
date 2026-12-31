@@ -1,0 +1,1155 @@
+/* Estilos com âmbito do redesign de "Assistente Kima", drawer Ctrl+K e botão flutuante.
+   Complementa employees-redesign.css (a página usa também a classe .emp-page).
+   Sem sombras nem elevação. */
+
+.assistant-page,
+.assistant-page *,
+.kima-drawer,
+.kima-drawer *,
+.kima-fab {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.assistant-page .hero {
+  padding-bottom: 30px;
+}
+
+@media (max-width: 1023px) {
+  .assistant-page .hero {
+    padding-bottom: 24px;
+  }
+}
+
+/* ── Chips e tons adicionais ────────────────────────────────────────────── */
+.assistant-page .chip.info,
+.kima-drawer .chip.info {
+  background: #eef3ff;
+  color: #1d4ed8;
+}
+
+.dark .assistant-page .chip.info,
+.dark .kima-drawer .chip.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+.assistant-page .chip.rose,
+.kima-drawer .chip.rose {
+  background: var(--rose-soft);
+  color: var(--rose-ink);
+}
+
+.assistant-page .tint-rose {
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.assistant-page .tint-neutral {
+  background: #f1f0f7;
+  color: var(--muted);
+}
+
+.dark .assistant-page .tint-neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ── Pills de estado ────────────────────────────────────────────────────── */
+.assistant-page .pill,
+.kima-drawer .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.assistant-page .pill.ok,
+.kima-drawer .pill.ok { background: var(--mint-soft); color: var(--mint-ink); }
+.assistant-page .pill.warn,
+.kima-drawer .pill.warn { background: var(--amber-soft); color: var(--amber-ink); }
+.assistant-page .pill.bad,
+.kima-drawer .pill.bad { background: var(--rose-soft); color: var(--rose-ink); }
+.assistant-page .pill.info,
+.kima-drawer .pill.info { background: #eef3ff; color: #1d4ed8; }
+.assistant-page .pill.brand,
+.kima-drawer .pill.brand { background: var(--brand-soft); color: var(--brand-ink); }
+.assistant-page .pill.neutral,
+.kima-drawer .pill.neutral {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.dark .assistant-page .pill.info,
+.dark .kima-drawer .pill.info {
+  background: #0c2340;
+  color: #93c5fd;
+}
+
+/* ── Área de conversa ───────────────────────────────────────────────────── */
+.assistant-page .chat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.assistant-page .chat-stream,
+.kima-drawer .chat-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.assistant-page .chat-stream {
+  min-height: 280px;
+}
+
+.assistant-page .chat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 54px 24px;
+}
+
+.assistant-page .chat-empty-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-tint);
+  color: var(--brand);
+}
+
+.assistant-page .chat-empty-ico .ic {
+  width: 24px;
+  height: 24px;
+}
+
+.assistant-page .chat-empty h3 {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.assistant-page .chat-empty p {
+  max-width: 440px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.assistant-page .msg-user,
+.kima-drawer .msg-user {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 11px 16px;
+  border-radius: 18px 18px 6px 18px;
+  background: #1b1540;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dark .assistant-page .msg-user,
+.dark .kima-drawer .msg-user {
+  background: var(--brand);
+}
+
+.assistant-page .msg-bot,
+.kima-drawer .msg-bot {
+  align-self: stretch;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.kima-drawer .msg-bot {
+  background: var(--card);
+  padding: 14px;
+}
+
+.assistant-page .bot-head,
+.kima-drawer .bot-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.assistant-page .bot-ico,
+.kima-drawer .bot-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: #fff;
+  flex: none;
+}
+
+.assistant-page .bot-ico .ic,
+.kima-drawer .bot-ico .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.assistant-page .bot-name,
+.kima-drawer .bot-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.assistant-page .bot-sub,
+.kima-drawer .bot-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.assistant-page .steps,
+.kima-drawer .steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.assistant-page .steps li,
+.kima-drawer .steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--subtle);
+}
+
+.assistant-page .steps li.done,
+.kima-drawer .steps li.done {
+  border-color: #a7f3d0;
+  background: var(--mint-soft);
+  color: var(--mint-ink);
+}
+
+.dark .assistant-page .steps li.done,
+.dark .kima-drawer .steps li.done {
+  border-color: #065f46;
+}
+
+.assistant-page .steps li.running,
+.kima-drawer .steps li.running {
+  border-color: var(--brand-tint);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+
+.assistant-page .steps .tick,
+.kima-drawer .steps .tick {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  color: transparent;
+  flex: none;
+}
+
+.assistant-page .steps li.done .tick,
+.kima-drawer .steps li.done .tick {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: #fff;
+}
+
+.assistant-page .steps li.running .tick,
+.kima-drawer .steps li.running .tick {
+  border-color: var(--brand);
+  border-top-color: transparent;
+  animation: kima-spin 0.7s linear infinite;
+}
+
+@keyframes kima-spin {
+  to { transform: rotate(360deg); }
+}
+
+.assistant-page .bot-text,
+.kima-drawer .bot-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--body);
+  margin: 0 0 11px;
+}
+
+.assistant-page .bot-text strong,
+.kima-drawer .bot-text strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.assistant-page .src-badge,
+.kima-drawer .src-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 11px;
+}
+
+.assistant-page .src-badge b,
+.kima-drawer .src-badge b {
+  color: var(--brand-ink);
+}
+
+/* ── Métricas dinâmicas ─────────────────────────────────────────────────── */
+.assistant-page .dyn-metrics,
+.kima-drawer .dyn-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 11px;
+}
+
+.kima-drawer .dyn-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.assistant-page .dyn-metric,
+.kima-drawer .dyn-metric {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.assistant-page .dyn-metric span,
+.kima-drawer .dyn-metric span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.assistant-page .dyn-metric strong,
+.kima-drawer .dyn-metric strong {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.kima-drawer .dyn-metric strong {
+  font-size: 15.5px;
+}
+
+/* ── Tabelas dinâmicas ──────────────────────────────────────────────────── */
+.assistant-page .dyn-box,
+.kima-drawer .dyn-box {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.assistant-page .dyn-head,
+.kima-drawer .dyn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+
+.assistant-page .dyn-title,
+.kima-drawer .dyn-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.assistant-page .dyn-sub,
+.kima-drawer .dyn-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.assistant-page .dyn-scroll,
+.kima-drawer .dyn-scroll {
+  overflow-x: auto;
+}
+
+.assistant-page .dyn-tbl,
+.kima-drawer .dyn-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.assistant-page .dyn-tbl th,
+.kima-drawer .dyn-tbl th {
+  text-align: left;
+  padding: 9px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--subtle);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.assistant-page .dyn-tbl td,
+.kima-drawer .dyn-tbl td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--body);
+  vertical-align: middle;
+}
+
+.assistant-page .dyn-tbl tr:last-child td,
+.kima-drawer .dyn-tbl tr:last-child td {
+  border-bottom: 0;
+}
+
+.assistant-page .dyn-tbl .num,
+.kima-drawer .dyn-tbl .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.assistant-page .dyn-tbl .strong,
+.kima-drawer .dyn-tbl .strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.assistant-page .dyn-tbl .cell-sub,
+.kima-drawer .dyn-tbl .cell-sub {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.assistant-page .dyn-note,
+.kima-drawer .dyn-note {
+  margin-top: 9px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--subtle);
+}
+
+.assistant-page .sim-note,
+.kima-drawer .sim-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 11px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--brand-tint);
+  background: var(--brand-soft);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--brand-ink);
+}
+
+.assistant-page .alert-clarify,
+.kima-drawer .alert-clarify {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--amber-soft);
+  background: var(--amber-soft);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--amber-ink);
+}
+
+.assistant-page .alert-clarify strong,
+.kima-drawer .alert-clarify strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+.assistant-page .alert-denied,
+.kima-drawer .alert-denied {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--rose-soft);
+  background: var(--rose-soft);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--rose-ink);
+}
+
+/* ── Follow-ups ─────────────────────────────────────────────────────────── */
+.assistant-page .followups,
+.kima-drawer .followups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px dashed var(--line);
+}
+
+.assistant-page .fu-label,
+.kima-drawer .fu-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--subtle);
+  margin-right: 2px;
+}
+
+.assistant-page .fu-chip,
+.kima-drawer .fu-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--brand-tint);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+
+.assistant-page .fu-chip:hover,
+.kima-drawer .fu-chip:hover {
+  background: var(--brand-tint);
+}
+
+/* ── Barra de entrada principal ─────────────────────────────────────────── */
+.assistant-page .ask-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 9px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  transition: border-color 0.15s;
+}
+
+.assistant-page .ask-bar:focus-within {
+  border-color: var(--brand);
+}
+
+.assistant-page .ask-bar textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 120px;
+  padding: 9px 10px;
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.assistant-page .ask-bar textarea::placeholder {
+  color: var(--subtle);
+}
+
+.assistant-page .ask-bar textarea:focus {
+  outline: none;
+}
+
+.assistant-page .ask-bar .btn-solid {
+  width: auto;
+  height: 40px;
+  flex: none;
+  padding: 0 16px;
+}
+
+/* Autocomplete da pergunta (Fase 4) */
+.autocomplete-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.autocomplete-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.autocomplete-item:hover,
+.autocomplete-item:focus-visible {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.autocomplete-item small {
+  color: var(--subtle);
+  font-size: 10px;
+}
+
+.assistant-page .ask-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--subtle);
+  line-height: 1.5;
+}
+
+/* ── Intenções e centro de atividade (lateral) ──────────────────────────── */
+.assistant-page .intent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.assistant-page .intent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.assistant-page .intent-row:hover {
+  border-color: var(--brand-tint);
+  background: var(--brand-soft);
+}
+
+.assistant-page .intent-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--brand);
+  flex: none;
+}
+
+.assistant-page .intent-ico .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.assistant-page .intent-q {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.assistant-page .intent-arrow {
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 700;
+  flex: none;
+}
+
+.assistant-page .task-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-page .task-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.assistant-page .task-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.assistant-page .task-main {
+  min-width: 0;
+}
+
+.assistant-page .task-main strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.assistant-page .task-main span {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.assistant-page .side-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ── Botão flutuante (FAB) ──────────────────────────────────────────────── */
+.kima-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 15px 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(135deg, #1b1540 0%, #3b1f86 100%);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.kima-fab:hover {
+  transform: translateY(-1px);
+  opacity: 0.96;
+}
+
+.kima-fab .ic {
+  width: 16px;
+  height: 16px;
+  color: #fbbf24;
+}
+
+.kima-fab-wake {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #34d399;
+  flex-shrink: 0;
+}
+
+.kima-fab-kbd {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── Drawer Ctrl+K ──────────────────────────────────────────────────────── */
+.kima-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.45);
+  border: 0;
+  cursor: pointer;
+}
+
+.kima-drawer {
+  --card: #ffffff;
+  --surface-2: #fbfaff;
+  --line: #e8e3f7;
+  --line-soft: #f3f0fc;
+  --ink: #191436;
+  --body: #3f3b5f;
+  --muted: #6d688d;
+  --subtle: #9b96b9;
+  --brand: #7c3aed;
+  --brand-ink: #5b21b6;
+  --brand-soft: #f4f1ff;
+  --brand-tint: #e9e3fd;
+  --mint: #10b981;
+  --mint-ink: #047857;
+  --mint-soft: #e9fbf3;
+  --amber: #f59e0b;
+  --amber-ink: #b45309;
+  --amber-soft: #fff6e5;
+  --rose: #f43f5e;
+  --rose-ink: #be123c;
+  --rose-soft: #fff0f2;
+  --display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  width: min(500px, 96vw);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: #f4f2fc;
+  font-family: var(--sans);
+  color: var(--body);
+}
+
+.dark .kima-drawer {
+  --card: #0f172a;
+  --surface-2: #111c30;
+  --line: #243044;
+  --line-soft: #1b2638;
+  --ink: #f8fafc;
+  --body: #cbd5e1;
+  --muted: #94a3b8;
+  --subtle: #64748b;
+  --brand: #8b5cf6;
+  --brand-ink: #c4b5fd;
+  --brand-soft: #1e1b4b;
+  --brand-tint: #2e1065;
+  --mint: #34d399;
+  --mint-ink: #6ee7b7;
+  --mint-soft: #052e22;
+  --amber: #fbbf24;
+  --amber-ink: #fcd34d;
+  --amber-soft: #2c1f06;
+  --rose: #fb7185;
+  --rose-ink: #fda4af;
+  --rose-soft: #3b0d18;
+
+  background: #0b1220;
+}
+
+.kima-drawer-head {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 16px;
+  flex: none;
+  color: #fff;
+  background:
+    radial-gradient(300px 180px at 95% -10%, rgba(251, 146, 60, 0.35), transparent 70%),
+    linear-gradient(125deg, #1b1540 0%, #261b5e 52%, #3b1f86 100%);
+}
+
+.kima-drawer-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fbbf24;
+  flex: none;
+}
+
+.kima-drawer-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.2;
+}
+
+.kima-drawer-head p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.kima-drawer-acts {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+
+.kima-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kima-expand-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.kima-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+}
+
+.kima-close-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.kima-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kima-ctx-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--brand-tint);
+  background: var(--card);
+}
+
+.kima-ctx-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--brand-soft);
+  color: var(--brand);
+  flex: none;
+}
+
+.kima-ctx-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-ink);
+}
+
+.kima-ctx-title {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.kima-ctx-line {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.kima-drawer-hero {
+  padding: 15px;
+  border-radius: 14px;
+  border: 1px solid var(--brand-tint);
+  background: var(--card);
+}
+
+.kima-drawer-hero strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.kima-drawer-hero p {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.kima-hints-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.kima-hint-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.kima-hint-btn:hover {
+  border-color: var(--brand-tint);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+
+.kima-drawer-foot {
+  flex: none;
+  padding: 12px 15px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+
+.kima-drawer-inputrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 5px 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  transition: border-color 0.15s;
+}
+
+.kima-drawer-inputrow:focus-within {
+  border-color: var(--brand);
+  background: var(--card);
+}
+
+.kima-drawer-inputrow input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.kima-drawer-inputrow input::placeholder {
+  color: var(--subtle);
+}
+
+.kima-drawer-inputrow input:focus {
+  outline: none;
+}
+
+.kima-send-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: #fff;
+  border: 0;
+  cursor: pointer;
+  flex: none;
+}
+
+.kima-drawer-hint {
+  margin-top: 7px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--subtle);
+}
+
+@media (max-width: 900px) {
+  .assistant-page .dyn-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .assistant-page .ask-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .assistant-page .ask-bar .btn-solid {
+    width: 100%;
+  }
+
+  .kima-fab {
+    right: 14px;
+    bottom: 14px;
+    height: 44px;
+  }
+
+  .kima-fab-kbd {
+    display: none;
+  }
+}

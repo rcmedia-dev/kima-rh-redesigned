@@ -7,6 +7,7 @@
  */
 
 import { requireSupabase } from './client';
+import { newId } from '../id';
 import { listDocuments, updateDocument, upsertDocument } from './db';
 import { getSessionUser } from './auth';
 import { getRemoteTenant } from './tenantContext';
@@ -134,7 +135,7 @@ export async function createTeamInvite(input: {
   const tokenHash = await hashInviteToken(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const docId = crypto.randomUUID();
+  const docId = newId();
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
 
@@ -187,7 +188,7 @@ export function subscribeToTeamChanges(tenantId: string, onChange: () => void): 
   let closed = false;
   const supabase = requireSupabase();
   const channel = supabase
-    .channel(`kima-team-${tenantId}-${crypto.randomUUID()}`)
+    .channel(`kima-team-${tenantId}-${newId()}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'tenant_memberships', filter: `tenant_id=eq.${tenantId}` },

@@ -19,6 +19,7 @@ import {
   Wallet,
   UserRound,
   History,
+  Sparkles,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -87,6 +88,7 @@ export default function Sidebar({
       label: 'Geral',
       items: [
         { id: 'dashboard', label: 'Visão Geral', icon: LayoutDashboard },
+        { id: 'assistant', label: 'Assistente Kima', icon: Sparkles, hidden: userRole === 'employee' },
         { id: 'approvals', label: 'Aprovações', icon: Inbox, hidden: userRole === 'employee' },
       ],
     },

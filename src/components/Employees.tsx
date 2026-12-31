@@ -2,6 +2,7 @@ import { toast } from 'sonner';
 import {useMemo, useRef, useState} from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useListShortcuts } from '../lib/useListShortcuts';
+import { newId } from '../lib/id';
 import {
   AlertCircle,
   ArrowLeft,
@@ -62,25 +63,17 @@ import { EmployeeOcrScreen } from './EmployeeOcrScreen';
 import { DsBulkBar, DsBulkConfirmDialog, useTableSelection } from './tableBulk';
 import {
   DsAutocomplete,
-  DsAvatar,
   DsBadge,
   DsButton,
-  DsCard,
-  DsCardBody,
-  DsCardDescription,
-  DsCardFooter,
-  DsCardHeader,
-  DsCardTitle,
   DsCheckbox,
   DsDialog,
   DsField,
   DsInput,
-  DsPageHeader,
   DsSelect,
-  DsStatCard,
   DsTextarea,
 } from './ds';
 import './employees-redesign.css';
+import './employee-profile-redesign.css';
 
 interface FormValues {
   name: string;
@@ -153,7 +146,7 @@ const toFormValues = (employee: Employee | null): FormValues => ({
   bonus: employee?.bonus ? formatMoney(employee.bonus) : '',
   extraAllowances: [
     ...(employee?.allowance && employee.allowance > 0
-      ? [{ id: crypto.randomUUID(), label: 'Subsídio', amount: formatMoney(employee.allowance) }]
+      ? [{ id: newId(), label: 'Subsídio', amount: formatMoney(employee.allowance) }]
       : []),
     ...(employee?.extraAllowances ?? []).map((item) => ({
       id: item.id,
@@ -296,10 +289,10 @@ const employeeToDraft = (employee: Employee): EmployeeDraft => {
   return draft;
 };
 
-const PAYROLL_TONE: Record<PayrollStatus, 'success' | 'warning' | 'info' | 'neutral' | 'brand'> = {
-  Pago: 'success',
+const PAYROLL_PILL: Record<PayrollStatus, string> = {
+  Pago: 'ok',
   Aprovado: 'brand',
-  Rascunho: 'warning',
+  Rascunho: 'warn',
 };
 
 const AV_TONES = ['t-indigo', 't-mint', 't-amber', 't-brand', 't-info'] as const;
@@ -1433,7 +1426,7 @@ function EmployeeForm({
                         onClick={() =>
                           update('extraAllowances', [
                             ...values.extraAllowances,
-                            { id: crypto.randomUUID(), label: '', amount: '' },
+                            { id: newId(), label: '', amount: '' },
                           ])
                         }
                       >
@@ -1693,43 +1686,38 @@ interface DetailItem {
 
 function DetailCard({ title, description, items }: { title: string; description?: string; items: DetailItem[] }) {
   return (
-    <DsCard>
-      <DsCardHeader className="border-b border-ds-line-soft">
+    <section className="card">
+      <div className="card-head">
         <div>
-          <DsCardTitle>{title}</DsCardTitle>
-          {description && <DsCardDescription>{description}</DsCardDescription>}
+          <h2 className="card-title">{title}</h2>
+          {description && <p className="card-sub">{description}</p>}
         </div>
-      </DsCardHeader>
-      <dl className="divide-y divide-ds-line-soft">
+      </div>
+      <dl className="prof-dl">
         {items.map((item) => (
-          <div key={item.label} className="flex items-start gap-3 px-5 py-3">
-            <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-ds-sm bg-ds-surface-muted text-ds-muted">
-              <item.icon className="h-3.5 w-3.5" />
+          <div key={item.label} className="prof-dl-row">
+            <span className="prof-dl-ico" aria-hidden="true">
+              <item.icon className="ic" />
             </span>
-            <div className="min-w-0 flex-1">
-              <dt className="text-ds-micro font-bold text-ds-muted">{item.label}</dt>
-              <dd className="mt-0.5 break-words text-ds-label font-medium text-ds-ink">{item.value}</dd>
+            <div className="prof-dl-txt">
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
             </div>
           </div>
         ))}
       </dl>
-    </DsCard>
+    </section>
   );
 }
 
 function MoneyRow({ label, value, negative = false, strong = false }: { label: string; value: number; negative?: boolean; strong?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className={cn('text-ds-label', strong ? 'font-bold text-ds-ink' : 'text-ds-muted')}>{label}</span>
-      <span
-        className={cn(
-          'tabular-nums',
-          strong ? 'text-ds-heading font-bold text-ds-brand-ink' : 'text-ds-label font-medium text-ds-ink'
-        )}
-      >
+    <div className={cn('kv-row', strong && 'total')}>
+      <span>{label}</span>
+      <b className={cn(negative && value > 0 && 'neg')}>
         {negative && value > 0 ? '− ' : ''}
-        {formatMoney(value)} <span className="text-ds-xs font-normal text-ds-subtle">AOA</span>
-      </span>
+        {formatMoney(value)} <span className="unit">AOA</span>
+      </b>
     </div>
   );
 }
@@ -1753,6 +1741,17 @@ const PROFILE_TABS: { id: ProfileTab; label: string }[] = [
   { id: 'remuneracao', label: 'Remuneração' },
 ];
 
+const ATTENDANCE_PILL: Record<string, string> = {
+  Presente: 'ok',
+  Atraso: 'warn',
+  Férias: 'info',
+};
+
+const LEAVE_PILL: Record<string, string> = {
+  Aprovada: 'ok',
+  Pendente: 'warn',
+};
+
 const minutesOnRecord = (entry: string, exit: string) => {
   const [entryHours, entryMinutes] = entry.split(':').map(Number);
   const [exitHours, exitMinutes] = exit.split(':').map(Number);
@@ -1772,6 +1771,10 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
   const net = payrollEntry
     ? payrollNet(payrollEntry)
     : Math.max(employee.salary + allowances - deductions, 0);
+  const grossForBar = Math.max(employee.salary + allowances + (payrollEntry?.overtime ?? 0), 0);
+  const deductionForBar = deductions + (payrollEntry?.absenceDeductions ?? 0);
+  const netPct = grossForBar > 0 ? Math.min(100, Math.round((net / grossForBar) * 100)) : 100;
+  const dedPct = grossForBar > 0 ? Math.max(0, 100 - netPct) : 0;
 
   const employeeAttendance = attendance
     .filter((record) => record.employeeId === employee.id)
@@ -1783,35 +1786,39 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
     .filter((entry) => entry.employeeId === employee.id)
     .sort((a, b) => b.period.localeCompare(a.period));
   const balance = leaveBalance(employee.id, new Date().getFullYear());
+  const photo = mediaSrc(employee.photoUrl);
+
   const show = (value: unknown) => {
-    if (value === undefined || value === null) return <span className="text-ds-subtle">Não indicado</span>;
+    if (value === undefined || value === null) return <span className="prof-muted">Não indicado</span>;
     const text = String(value).trim();
-    return text ? text : <span className="text-ds-subtle">Não indicado</span>;
+    return text ? text : <span className="prof-muted">Não indicado</span>;
   };
   const showDate = (value?: string) =>
-    value ? formatDateHuman(value) : <span className="text-ds-subtle">Não indicado</span>;
+    value ? formatDateHuman(value) : <span className="prof-muted">Não indicado</span>;
 
-    const contactItems: DetailItem[] = [
+  const tabCount: Partial<Record<ProfileTab, number>> = {
+    jornada: employeeAttendance.length,
+    ausencias: employeeLeave.length,
+    remuneracao: employeePayroll.length,
+  };
+
+  const contactItems: DetailItem[] = [
     {
       icon: Mail,
       label: 'E-mail',
       value: employee.email ? (
-        <a href={`mailto:${employee.email}`} className="text-ds-brand hover:underline">
-          {employee.email}
-        </a>
+        <a href={`mailto:${employee.email}`}>{employee.email}</a>
       ) : (
-        <span className="text-ds-subtle">Não indicado</span>
+        <span className="prof-muted">Não indicado</span>
       ),
     },
     {
       icon: Phone,
       label: 'Telefone',
       value: employee.phone ? (
-        <a href={`tel:${employee.phone.replace(/\s/g, '')}`} className="text-ds-brand hover:underline">
-          {employee.phone}
-        </a>
+        <a href={`tel:${employee.phone.replace(/\s/g, '')}`}>{employee.phone}</a>
       ) : (
-        <span className="text-ds-subtle">Não indicado</span>
+        <span className="prof-muted">Não indicado</span>
       ),
     },
   ];
@@ -1823,7 +1830,7 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
     { icon: CalendarDays, label: 'Data de admissão', value: formatDateHuman(employee.joinDate) },
     { icon: CalendarDays, label: 'Tempo de casa', value: formatTenure(employee.joinDate) },
     { icon: UserRound, label: 'Número de colaborador', value: employee.employeeNumber },
-    { icon: FileText, label: 'NIF', value: employee.nif || 'Não indicado' },
+    { icon: FileText, label: 'NIF', value: employee.nif || <span className="prof-muted">Não indicado</span> },
   ];
 
   const personalCharacterization: DetailItem[] = [
@@ -1870,393 +1877,509 @@ function EmployeeProfile({ employee, payrollEntry, onBack, onEdit, onDelete, onI
   ];
 
   return (
-    <div className="space-y-5">
-      <DsPageHeader
-        title={employee.name}
-        onBack={onBack}
-        breadcrumbs={
-          <div className="flex items-center gap-1.5 text-ds-xs text-ds-muted">
-            <Users className="h-3.5 w-3.5" />
-            <span>Funcionários</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-ds-body">Ficha do colaborador</span>
-          </div>
-        }
-        actions={
-          <>
-            <DsButton variant="secondary" size="md" onClick={onInvite}>
-              <UserPlus className="h-4 w-4" />
-              Portal do colaborador
-            </DsButton>
-            <DsButton variant="secondary" size="md" onClick={onEdit}>
-              <Pencil className="h-4 w-4" />
-              Editar
-            </DsButton>
-            <DsButton variant="danger" size="md" onClick={onDelete}>
-              <Trash2 className="h-4 w-4" />
-              Eliminar
-            </DsButton>
-          </>
-        }
-      />
-
-      <DsCard className="overflow-hidden">
-        <div className="bg-ds-brand-gradient px-6 py-6">
-          <div className="flex flex-wrap items-center gap-5">
-            <DsAvatar
-              name={employee.name}
-              src={mediaSrc(employee.photoUrl)}
-              size="xl"
-              className="bg-white/15 text-white"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-ds-title font-bold tracking-tight text-white">{employee.name}</h2>
-                <DsBadge tone={employee.status === 'Ativo' ? 'success' : 'warning'} dot>
-                  {employee.status}
-                </DsBadge>
-              </div>
-              <p className="mt-1 text-ds-body text-white/85">
-                {employee.role} · {employee.department}
+    <div className="emp-page emp-profile">
+      <div className="wrap">
+        {/* Hero */}
+        <section className="hero" aria-labelledby="emp-profile-title">
+          <div className="hero-grid">
+            <div className="hero-left">
+              <p className="hero-crumbs">
+                <Users className="ic" aria-hidden="true" />
+                <span>Funcionários</span>
+                <span aria-hidden="true">/</span>
+                <span>Ficha do colaborador</span>
               </p>
-              <p className="mt-1 text-ds-xs text-white/65">
-                Colaborador desde {formatDateHuman(employee.joinDate)} · {formatTenure(employee.joinDate)} de casa
-              </p>
-            </div>
-          </div>
-        </div>
-      </DsCard>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <DsStatCard label="Salário base" value={formatMoney(employee.salary)} icon={Wallet} tone="brand" hint="AOA · mensal" />
-        <DsStatCard
-          label="Líquido na folha"
-          value={formatMoney(net)}
-          icon={Banknote}
-          tone="success"
-          hint={payrollEntry ? payrollEntry.status.toLowerCase() : 'sem lançamento'}
-        />
-        <DsStatCard label="Tempo de casa" value={formatTenure(employee.joinDate)} icon={CalendarDays} tone="info" hint={`desde ${formatDateShort(employee.joinDate)}`} />
-        <DsStatCard
-          label="Contrato"
-          value={employee.contract}
-          icon={FileText}
-          tone="warning"
-          hint={employee.status === 'Ativo' ? 'colaborador ativo' : 'colaborador inativo'}
-        />
-      </div>
-
-      <div
-        role="tablist"
-        aria-label="Secções da ficha do colaborador"
-        className="flex flex-wrap gap-1 rounded-ds border border-ds-line bg-ds-surface p-1"
-      >
-        {PROFILE_TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={cn(
-              'rounded-ds-sm px-3.5 py-2 text-ds-label transition-colors focus-visible:ring-2 focus-visible:ring-ds-ring',
-              tab === item.id
-                ? 'bg-ds-brand-soft font-semibold text-ds-brand-ink'
-                : 'text-ds-body hover:bg-ds-brand-soft hover:text-ds-brand-ink'
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'resumo' && (
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <DetailCard
-            title="Informação profissional"
-            description="Vínculo atual do colaborador com a empresa."
-            items={professionalItems}
-          />
-
-          <DsCard>
-            <DsCardHeader className="border-b border-ds-line-soft">
-              <div>
-                <DsCardTitle>Remuneração</DsCardTitle>
-                <DsCardDescription>Valores mensais em kwanzas (AOA).</DsCardDescription>
-              </div>
-              {payrollEntry && (
-                <DsBadge tone={PAYROLL_TONE[payrollEntry.status]} dot>
-                  {payrollEntry.status}
-                </DsBadge>
-              )}
-            </DsCardHeader>
-            <div className="space-y-2.5 px-5 py-4">
-              <MoneyRow label="Salário base" value={employee.salary} />
-              <MoneyRow label="Subsídios" value={allowances} />
-              <MoneyRow label="Descontos" value={deductions} negative />
-              <div className="border-t border-ds-line-soft pt-2.5">
-                <MoneyRow label="Líquido a pagar" value={net} strong />
-              </div>
-            </div>
-            <DsCardFooter className="bg-ds-surface-muted text-ds-xs text-ds-subtle">
-              {payrollEntry
-                ? 'Os valores de subsídios e descontos são geridos na Folha de Pagamento.'
-                : 'Ainda não existe lançamento deste colaborador na folha de pagamento.'}
-            </DsCardFooter>
-          </DsCard>
-
-          <DsCard>
-            <DsCardHeader className="border-b border-ds-line-soft">
-              <div>
-                <DsCardTitle>Observações</DsCardTitle>
-                <DsCardDescription>Notas internas visíveis apenas para administradores de RH.</DsCardDescription>
-              </div>
-            </DsCardHeader>
-            <DsCardBody className="pt-4">
-              <p className={cn('text-ds-label', employee.notes ? 'text-ds-body' : 'text-ds-subtle')}>
-                {employee.notes || 'Sem observações registadas.'}
-              </p>
-            </DsCardBody>
-          </DsCard>
-        </div>
-
-        <div className="space-y-4">
-          <DetailCard title="Contactos" description="Canais diretos do colaborador." items={contactItems} />
-
-          <DsCard>
-            <DsCardHeader className="border-b border-ds-line-soft">
-              <div>
-                <DsCardTitle>Folha de pagamento</DsCardTitle>
-                <DsCardDescription>Estado do lançamento atual.</DsCardDescription>
-              </div>
-            </DsCardHeader>
-            <DsCardBody className="space-y-3 pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-ds-label text-ds-muted">Estado</span>
-                {payrollEntry ? (
-                  <DsBadge tone={PAYROLL_TONE[payrollEntry.status]} dot>
-                    {payrollEntry.status}
-                  </DsBadge>
+              <div className="hero-id">
+                {photo ? (
+                  <img className="av av-xl av-img" src={photo} alt="" />
                 ) : (
-                  <DsBadge tone="neutral">Sem lançamento</DsBadge>
+                  <span className="av av-xl" aria-hidden="true">
+                    {initials(employee.name)}
+                  </span>
                 )}
+                <div className="min-w-0">
+                  <div className="hero-title-row">
+                    <h1 id="emp-profile-title">{employee.name}</h1>
+                    <span className={`pill ${employee.status === 'Ativo' ? 'ok' : 'warn'}`}>
+                      <i />
+                      {employee.status}
+                    </span>
+                  </div>
+                  <p className="hero-sub">
+                    {employee.role} · {employee.department}
+                  </p>
+                  <p className="hero-meta">
+                    Colaborador desde {formatDateHuman(employee.joinDate)} · {formatTenure(employee.joinDate)} de casa
+                    {employee.employeeNumber ? ` · ${employee.employeeNumber}` : ''}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-ds-label text-ds-muted">Salário base</span>
-                <span className="text-ds-label font-semibold text-ds-ink tabular-nums">
-                  {formatMoney(employee.salary)} AOA
+
+              <div className="hero-actions">
+                <button type="button" className="btn-primary" onClick={onInvite}>
+                  <UserPlus className="ic" aria-hidden="true" />
+                  Portal do colaborador
+                </button>
+                <button type="button" className="btn-ghost" onClick={onBack}>
+                  <ArrowLeft className="ic" aria-hidden="true" />
+                  Voltar
+                </button>
+                <button type="button" className="btn-ghost" onClick={onEdit}>
+                  <Pencil className="ic" aria-hidden="true" />
+                  Editar
+                </button>
+                <button type="button" className="btn-ghost danger" onClick={onDelete}>
+                  <Trash2 className="ic" aria-hidden="true" />
+                  Eliminar
+                </button>
+              </div>
+            </div>
+
+            <div className="queue" aria-label="Resumo da folha atual">
+              <div className="queue-head">
+                <span className="queue-title">Líquido na folha</span>
+                <span className={`live${!payrollEntry || payrollEntry.status === 'Rascunho' ? ' amber' : ''}`}>
+                  <i />
+                  {payrollEntry ? payrollEntry.status : 'Sem lançamento'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-ds-label text-ds-muted">Líquido</span>
-                <span className="text-ds-label font-semibold text-ds-ink tabular-nums">{formatMoney(net)} AOA</span>
+              <div className="queue-total">
+                <b className="sm">{formatMoney(net)}</b>
+                <span>AOA</span>
               </div>
-              <p className="border-t border-ds-line-soft pt-3 text-ds-xs text-ds-subtle">
-                Alterações ao salário base atualizam lançamentos em aberto. Períodos já pagos mantêm o valor histórico.
-              </p>
-            </DsCardBody>
-          </DsCard>
-        </div>
-      </div>
-      )}
-
-      {tab === 'caracterizacao' && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <DetailCard
-            title="Identificação pessoal"
-            description="Dados usados no mapa de caracterização e nos reportes legais."
-            items={personalCharacterization}
-          />
-          <DetailCard
-            title="Documentação e segurança social"
-            description="Identificação civil, NIF e inscrição no INSS."
-            items={documentItems}
-          />
-          <DetailCard title="Morada" description="Residência declarada pelo colaborador." items={addressItems} />
-          <DetailCard title="Habilitações literárias" description="Formação académica registada." items={educationItems} />
-          <DetailCard
-            title="Caracterização profissional"
-            description="Profissão, categoria e condições de trabalho para o RENT."
-            items={professionalCharacterization}
-          />
-          <DetailCard
-            title="Dados bancários e agregado"
-            description="Informação de pagamento e dependentes."
-            items={bankItems}
-          />
-        </div>
-      )}
-
-      {tab === 'jornada' && (
-        <DsCard>
-          <DsCardHeader className="border-b border-ds-line-soft">
-            <div>
-              <DsCardTitle>Jornada</DsCardTitle>
-              <DsCardDescription>Registos de frequência mais recentes deste colaborador.</DsCardDescription>
+              {grossForBar > 0 && (
+                <div className="queue-bar" aria-hidden="true">
+                  {netPct > 0 && <i style={{ width: `${netPct}%`, background: '#6ee7b7' }} />}
+                  {dedPct > 0 && <i style={{ width: `${dedPct}%`, background: '#fb7185' }} />}
+                </div>
+              )}
+              <div className="queue-foot">
+                <span>
+                  <i style={{ background: '#6ee7b7' }} />
+                  Base {formatMoney(employee.salary)}
+                </span>
+                <span>
+                  <i style={{ background: '#fb7185' }} />
+                  Descontos {formatMoney(deductionForBar)}
+                </span>
+              </div>
             </div>
-          </DsCardHeader>
-          {employeeAttendance.length === 0 ? (
-            <DsCardBody className="py-10 text-center text-ds-sm text-ds-muted">
-              Sem registos de ponto para este colaborador.
-            </DsCardBody>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left" aria-label="Jornada do colaborador">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
-                  <tr>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Data</th>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Entrada</th>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Saída</th>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Horas</th>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {employeeAttendance.map((record) => {
-                    const minutes = minutesOnRecord(record.entry, record.exit);
-                    return (
-                      <tr key={record.id} className="border-b border-ds-line-soft last:border-b-0">
-                        <td className="px-5 py-2.5 text-ds-sm text-ds-body tabular-nums">{formatDateShort(record.date)}</td>
-                        <td className="px-5 py-2.5 text-ds-sm text-ds-muted tabular-nums">{record.entry || '—'}</td>
-                        <td className="px-5 py-2.5 text-ds-sm text-ds-muted tabular-nums">{record.exit || '—'}</td>
-                        <td className="px-5 py-2.5 text-ds-sm text-ds-muted tabular-nums">
-                          {minutes === null ? '—' : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`}
-                        </td>
-                        <td className="px-5 py-2.5">
-                          <DsBadge
-                            tone={
-                              record.status === 'Presente'
-                                ? 'success'
-                                : record.status === 'Atraso'
-                                  ? 'warning'
-                                  : record.status === 'Férias'
-                                    ? 'info'
-                                    : 'danger'
-                            }
-                            dot
-                          >
-                            {record.status}
-                          </DsBadge>
+          </div>
+        </section>
+
+        {/* Resumo */}
+        <section className="summary" aria-label="Indicadores do colaborador">
+          <div className="stat">
+            <div className="stat-ico tint-brand">
+              <Wallet className="ic" aria-hidden="true" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Salário base</p>
+              <p className="value sm">
+                {formatMoney(employee.salary)} <span className="unit">AOA</span>
+              </p>
+              <p className="hint">AOA · mensal</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-mint">
+              <Banknote className="ic" aria-hidden="true" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Líquido na folha</p>
+              <p className="value sm">
+                {formatMoney(net)} <span className="unit">AOA</span>
+              </p>
+              <p className="hint">{payrollEntry ? payrollEntry.status.toLowerCase() : 'sem lançamento'}</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-info">
+              <CalendarDays className="ic" aria-hidden="true" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Tempo de casa</p>
+              <p className="value sm">{formatTenure(employee.joinDate)}</p>
+              <p className="hint">desde {formatDateShort(employee.joinDate)}</p>
+            </div>
+          </div>
+          <div className="stat">
+            <div className="stat-ico tint-amber">
+              <FileText className="ic" aria-hidden="true" />
+            </div>
+            <div className="stat-txt">
+              <p className="label">Contrato</p>
+              <p className="value sm">{employee.contract}</p>
+              <p className="hint">{employee.status === 'Ativo' ? 'colaborador ativo' : 'colaborador inativo'}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Separadores */}
+        <div role="tablist" aria-label="Secções da ficha do colaborador" className="prof-tabs">
+          {PROFILE_TABS.map((item) => {
+            const count = tabCount[item.id];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                onClick={() => setTab(item.id)}
+                className={cn('prof-tab', tab === item.id && 'active')}
+              >
+                {item.label}
+                {typeof count === 'number' && count > 0 && (
+                  <span className="prof-tab-count">{count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Aba Resumo */}
+        {tab === 'resumo' && (
+          <div className="row-2 start">
+            <div className="form-col">
+              <DetailCard
+                title="Informação profissional"
+                description="Vínculo atual do colaborador com a empresa."
+                items={professionalItems}
+              />
+
+              <section className="card">
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">Remuneração</h2>
+                    <p className="card-sub">Valores mensais em kwanzas (AOA).</p>
+                  </div>
+                  {payrollEntry && (
+                    <span className={`pill ${PAYROLL_PILL[payrollEntry.status]}`}>
+                      <i />
+                      {payrollEntry.status}
+                    </span>
+                  )}
+                </div>
+                <div className="card-body">
+                  <div className="kv-list">
+                    <MoneyRow label="Salário base" value={employee.salary} />
+                    <MoneyRow label="Subsídios" value={allowances} />
+                    <MoneyRow label="Descontos" value={deductions} negative />
+                    <MoneyRow label="Líquido a pagar" value={net} strong />
+                  </div>
+                </div>
+                <div className="card-foot-bar">
+                  <Banknote className="ic" aria-hidden="true" />
+                  <span>
+                    {payrollEntry
+                      ? 'Os valores de subsídios e descontos são geridos na Folha de Pagamento.'
+                      : 'Ainda não existe lançamento deste colaborador na folha de pagamento.'}
+                  </span>
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">Observações</h2>
+                    <p className="card-sub">Notas internas visíveis apenas para administradores de RH.</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <p className={cn('prof-note', !employee.notes && 'empty')}>
+                    {employee.notes || 'Sem observações registadas.'}
+                  </p>
+                </div>
+              </section>
+            </div>
+
+            <aside className="side-col">
+              <DetailCard title="Contactos" description="Canais diretos do colaborador." items={contactItems} />
+
+              <section className="card">
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">Folha de pagamento</h2>
+                    <p className="card-sub">Estado do lançamento atual.</p>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="kv-list">
+                    <div className="kv-row">
+                      <span>Estado</span>
+                      {payrollEntry ? (
+                        <span className={`pill ${PAYROLL_PILL[payrollEntry.status]}`}>
+                          <i />
+                          {payrollEntry.status}
+                        </span>
+                      ) : (
+                        <span className="pill off">Sem lançamento</span>
+                      )}
+                    </div>
+                    <div className="kv-row">
+                      <span>Salário base</span>
+                      <b>
+                        {formatMoney(employee.salary)} <span className="unit">AOA</span>
+                      </b>
+                    </div>
+                    <div className="kv-row">
+                      <span>Líquido</span>
+                      <b>
+                        {formatMoney(net)} <span className="unit">AOA</span>
+                      </b>
+                    </div>
+                  </div>
+                  <p className="prof-side-note">
+                    Alterações ao salário base atualizam lançamentos em aberto. Períodos já pagos mantêm o valor histórico.
+                  </p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        )}
+
+        {/* Aba Caracterização */}
+        {tab === 'caracterizacao' && (
+          <div className="prof-grid-2">
+            <DetailCard
+              title="Identificação pessoal"
+              description="Dados usados no mapa de caracterização e nos reportes legais."
+              items={personalCharacterization}
+            />
+            <DetailCard
+              title="Documentação e segurança social"
+              description="Identificação civil, NIF e inscrição no INSS."
+              items={documentItems}
+            />
+            <DetailCard title="Morada" description="Residência declarada pelo colaborador." items={addressItems} />
+            <DetailCard title="Habilitações literárias" description="Formação académica registada." items={educationItems} />
+            <DetailCard
+              title="Caracterização profissional"
+              description="Profissão, categoria e condições de trabalho para o RENT."
+              items={professionalCharacterization}
+            />
+            <DetailCard
+              title="Dados bancários e agregado"
+              description="Informação de pagamento e dependentes."
+              items={bankItems}
+            />
+          </div>
+        )}
+
+        {/* Aba Jornada */}
+        {tab === 'jornada' && (
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">Jornada</h2>
+                <p className="card-sub">Registos de frequência mais recentes deste colaborador.</p>
+              </div>
+              <span className="chip neutral">{employeeAttendance.length} registo(s)</span>
+            </div>
+            {employeeAttendance.length === 0 ? (
+              <div className="emp-empty prof-empty">
+                <span className="emp-empty-ico" aria-hidden="true">
+                  <Clock className="ic" />
+                </span>
+                <h3>Sem registos de ponto</h3>
+                <p>Ainda não existem entradas ou saídas registadas para este colaborador.</p>
+              </div>
+            ) : (
+              <div className="tbl-wrap prof-tbl-wrap">
+                <table className="tbl" aria-label="Jornada do colaborador">
+                  <thead>
+                    <tr>
+                      <th scope="col">Data</th>
+                      <th scope="col">Entrada</th>
+                      <th scope="col">Saída</th>
+                      <th scope="col">Horas</th>
+                      <th scope="col">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {employeeAttendance.map((record) => {
+                      const minutes = minutesOnRecord(record.entry, record.exit);
+                      return (
+                        <tr key={record.id}>
+                          <td className="num-cell">{formatDateShort(record.date)}</td>
+                          <td className="num-cell">{record.entry || '—'}</td>
+                          <td className="num-cell">{record.exit || '—'}</td>
+                          <td className="num-cell">
+                            {minutes === null ? '—' : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`}
+                          </td>
+                          <td>
+                            <span className={`pill ${ATTENDANCE_PILL[record.status] ?? 'bad'}`}>
+                              <i />
+                              {record.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Aba Ausências */}
+        {tab === 'ausencias' && (
+          <div className="prof-stack">
+            <section className="summary prof-summary" aria-label="Saldo de férias">
+              <div className="stat">
+                <div className="stat-ico tint-info">
+                  <CalendarDays className="ic" aria-hidden="true" />
+                </div>
+                <div className="stat-txt">
+                  <p className="label">Direito anual</p>
+                  <p className="value sm">
+                    {balance.entitlement} <span className="unit">dias</span>
+                  </p>
+                  <p className="hint">política em {new Date().getFullYear()}</p>
+                </div>
+              </div>
+              <div className="stat">
+                <div className="stat-ico tint-mint">
+                  <Check className="ic" aria-hidden="true" />
+                </div>
+                <div className="stat-txt">
+                  <p className="label">Aprovados</p>
+                  <p className="value sm">
+                    {balance.approved} <span className="unit">dias</span>
+                  </p>
+                  <p className="hint">férias gozadas/pedidas</p>
+                </div>
+              </div>
+              <div className="stat">
+                <div className="stat-ico tint-amber">
+                  <Clock className="ic" aria-hidden="true" />
+                </div>
+                <div className="stat-txt">
+                  <p className="label">Pendentes</p>
+                  <p className="value sm">
+                    {balance.pending} <span className="unit">dias</span>
+                  </p>
+                  <p className="hint">a aguardar decisão</p>
+                </div>
+              </div>
+              <div className="stat">
+                <div className="stat-ico tint-brand">
+                  <Wallet className="ic" aria-hidden="true" />
+                </div>
+                <div className="stat-txt">
+                  <p className="label">Disponíveis</p>
+                  <p className="value sm">
+                    {balance.available} <span className="unit">dias</span>
+                  </p>
+                  <p className="hint">saldo de férias</p>
+                </div>
+              </div>
+            </section>
+
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2 className="card-title">Ausências</h2>
+                  <p className="card-sub">Pedidos de férias e licenças registados.</p>
+                </div>
+                <span className="chip neutral">{employeeLeave.length} pedido(s)</span>
+              </div>
+              {employeeLeave.length === 0 ? (
+                <div className="emp-empty prof-empty">
+                  <span className="emp-empty-ico" aria-hidden="true">
+                    <CalendarDays className="ic" />
+                  </span>
+                  <h3>Sem pedidos de ausência</h3>
+                  <p>Não existem férias nem licenças registadas para este colaborador.</p>
+                </div>
+              ) : (
+                <ul className="leave-list">
+                  {employeeLeave.map((request) => (
+                    <li key={request.id} className="leave-item">
+                      <div className="leave-main">
+                        <p className="leave-title">
+                          {request.type} · {formatDateRange(request.startDate, request.endDate)}
+                        </p>
+                        <p className="leave-sub">
+                          {request.days} dia(s) · {request.workingDays} úteis
+                          {request.decisionNote ? ` · ${request.decisionNote}` : ''}
+                        </p>
+                      </div>
+                      <span className={`pill ${LEAVE_PILL[request.status] ?? 'bad'}`}>
+                        <i />
+                        {request.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* Aba Remuneração */}
+        {tab === 'remuneracao' && (
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">Remuneração</h2>
+                <p className="card-sub">Histórico de lançamentos da folha por período.</p>
+              </div>
+              <span className="chip info">
+                <Banknote className="ic" aria-hidden="true" />
+                AOA
+              </span>
+            </div>
+            {employeePayroll.length === 0 ? (
+              <div className="emp-empty prof-empty">
+                <span className="emp-empty-ico" aria-hidden="true">
+                  <Banknote className="ic" />
+                </span>
+                <h3>Sem histórico na folha</h3>
+                <p>Ainda não existe folha de pagamento para este colaborador.</p>
+              </div>
+            ) : (
+              <div className="tbl-wrap prof-tbl-wrap">
+                <table className="tbl" aria-label="Histórico remuneratório">
+                  <thead>
+                    <tr>
+                      <th scope="col">Período</th>
+                      <th scope="col" className="r">Base</th>
+                      <th scope="col" className="r">Extra</th>
+                      <th scope="col" className="r">Descontos</th>
+                      <th scope="col" className="r">Líquido</th>
+                      <th scope="col">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {employeePayroll.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="strong-cell">{entry.period}</td>
+                        <td className="r num-cell">{formatMoney(entry.salary)}</td>
+                        <td className="r num-cell">{formatMoney(entry.overtime)}</td>
+                        <td className="r num-cell">{formatMoney(entry.deductions + entry.absenceDeductions)}</td>
+                        <td className="r strong-cell">{formatMoney(payrollNet(entry))}</td>
+                        <td>
+                          <span className={`pill ${PAYROLL_PILL[entry.status]}`}>
+                            <i />
+                            {entry.status}
+                          </span>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </DsCard>
-      )}
-
-      {tab === 'ausencias' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <DsStatCard label="Direito anual" value={`${balance.entitlement} dias`} icon={CalendarDays} tone="info" hint={`política em ${new Date().getFullYear()}`} />
-            <DsStatCard label="Aprovados" value={`${balance.approved} dias`} icon={Check} tone="success" hint="férias gozadas/pedidas" />
-            <DsStatCard label="Pendentes" value={`${balance.pending} dias`} icon={Clock} tone="warning" hint="a aguardar decisão" />
-            <DsStatCard label="Disponíveis" value={`${balance.available} dias`} icon={Wallet} tone="brand" hint="saldo de férias" />
-          </div>
-
-          <DsCard>
-            <DsCardHeader className="border-b border-ds-line-soft">
-              <div>
-                <DsCardTitle>Ausências</DsCardTitle>
-                <DsCardDescription>Pedidos de férias e licenças registados.</DsCardDescription>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </DsCardHeader>
-            {employeeLeave.length === 0 ? (
-              <DsCardBody className="py-10 text-center text-ds-sm text-ds-muted">
-                Sem pedidos de ausência.
-              </DsCardBody>
-            ) : (
-              <ul className="divide-y divide-ds-line-soft">
-                {employeeLeave.map((request) => (
-                  <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-[220px]">
-                      <p className="text-ds-label font-semibold text-ds-ink">
-                        {request.type} · {formatDateRange(request.startDate, request.endDate)}
-                      </p>
-                      <p className="text-ds-xs text-ds-muted">
-                        {request.days} dia(s) · {request.workingDays} úteis
-                        {request.decisionNote ? ` · ${request.decisionNote}` : ''}
-                      </p>
-                    </div>
-                    <DsBadge
-                      tone={
-                        request.status === 'Aprovada'
-                          ? 'success'
-                          : request.status === 'Pendente'
-                            ? 'warning'
-                            : 'danger'
-                      }
-                      dot
-                    >
-                      {request.status}
-                    </DsBadge>
-                  </li>
-                ))}
-              </ul>
             )}
-          </DsCard>
-        </div>
-      )}
-
-      {tab === 'remuneracao' && (
-        <DsCard>
-          <DsCardHeader className="border-b border-ds-line-soft">
-            <div>
-              <DsCardTitle>Remuneração</DsCardTitle>
-              <DsCardDescription>Histórico de lançamentos da folha por período.</DsCardDescription>
+            <div className="card-foot-bar">
+              <History className="ic" aria-hidden="true" />
+              <span>Lançamentos pagos e fechados preservam os valores históricos.</span>
             </div>
-            <DsBadge tone="info">
-              <Banknote className="h-3 w-3" /> AOA
-            </DsBadge>
-          </DsCardHeader>
-          {employeePayroll.length === 0 ? (
-            <DsCardBody className="py-10 text-center text-ds-sm text-ds-muted">
-              Ainda não existe folha para este colaborador.
-            </DsCardBody>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left" aria-label="Histórico remuneratório">
-                <thead className="border-b border-ds-line-soft bg-ds-surface-muted text-ds-micro text-ds-muted">
-                  <tr>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Período</th>
-                    <th scope="col" className="px-5 py-2.5 text-right font-bold">Base</th>
-                    <th scope="col" className="px-5 py-2.5 text-right font-bold">Extra</th>
-                    <th scope="col" className="px-5 py-2.5 text-right font-bold">Descontos</th>
-                    <th scope="col" className="px-5 py-2.5 text-right font-bold">Líquido</th>
-                    <th scope="col" className="px-5 py-2.5 font-bold">Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {employeePayroll.map((entry) => (
-                    <tr key={entry.id} className="border-b border-ds-line-soft last:border-b-0">
-                      <td className="px-5 py-2.5 text-ds-sm font-semibold text-ds-ink tabular-nums">{entry.period}</td>
-                      <td className="px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">{formatMoney(entry.salary)}</td>
-                      <td className="px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">{formatMoney(entry.overtime)}</td>
-                      <td className="px-5 py-2.5 text-right text-ds-sm text-ds-muted tabular-nums">
-                        {formatMoney(entry.deductions + entry.absenceDeductions)}
-                      </td>
-                      <td className="px-5 py-2.5 text-right text-ds-label font-bold text-ds-ink tabular-nums">{formatMoney(payrollNet(entry))}</td>
-                      <td className="px-5 py-2.5">
-                        <DsBadge tone={PAYROLL_TONE[entry.status]} dot>{entry.status}</DsBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <DsCardFooter className="bg-ds-surface-muted text-ds-xs text-ds-subtle">
-            <span className="flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5" />
-              Lançamentos pagos e fechados preservam os valores históricos.
-            </span>
-          </DsCardFooter>
-        </DsCard>
-      )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

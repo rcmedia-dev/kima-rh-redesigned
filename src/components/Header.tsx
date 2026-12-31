@@ -21,8 +21,6 @@ import type { NotificationItem, NotificationKind } from '../lib/notifications';
 import { requestFocus } from '../lib/focusTarget';
 import { mediaSrc } from '../lib/media';
 import { useHr } from '../store/hr';
-import { useSyncStatus } from '../store/useSyncStatus';
-import type { SyncState } from '../store/useSyncStatus';
 import { DsAvatar, DsCard } from './ds';
 import { saveDark, storedDark } from '../lib/theme';
 
@@ -43,52 +41,6 @@ const ACTIVITY_ICON_OVERRIDES: Partial<Record<string, React.ElementType>> = {
   Organização: UserPlus,
   Colaborador: UserPlus,
 };
-
-const SYNC_LABELS: Record<SyncState, string> = {
-  idle: 'A ligar…',
-  syncing: 'A sincronizar',
-  synced: 'Sincronizado',
-  error: 'Sem ligação',
-};
-
-const SYNC_DOTS: Record<SyncState, string> = {
-  idle: 'bg-ds-warning',
-  syncing: 'bg-ds-brand animate-pulse',
-  synced: 'bg-ds-success',
-  error: 'bg-ds-danger',
-};
-
-/** Indicador do estado da sincronização com o Supabase. */
-function SyncIndicator() {
-  const { state, lastSuccessAt, lastError } = useSyncStatus();
-
-  const time = lastSuccessAt
-    ? new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit' }).format(
-        new Date(lastSuccessAt)
-      )
-    : null;
-
-  const detail =
-    state === 'syncing'
-      ? 'A enviar e receber alterações do servidor…'
-      : state === 'error'
-        ? `Sem ligação ao servidor.${lastError ? ` ${lastError}` : ''}`
-        : state === 'synced'
-          ? `Sincronizado${time ? ` às ${time}` : ''}.`
-          : 'A ligar ao servidor…';
-
-  return (
-    <span
-      role="status"
-      aria-live="polite"
-      title={detail}
-      className="hidden items-center gap-1.5 rounded-full border border-ds-line-soft bg-ds-surface-muted px-2.5 py-1 text-ds-xs font-semibold text-ds-muted sm:flex"
-    >
-      <span className={cn('h-1.5 w-1.5 rounded-full', SYNC_DOTS[state])} />
-      {SYNC_LABELS[state]}
-    </span>
-  );
-}
 
 interface User {
   email: string;
@@ -216,8 +168,6 @@ export default function Header({
           </div>
 
           <div className="flex items-center gap-2">
-            <SyncIndicator />
-
             <button
               type="button"
               onClick={() => setDark((value) => !value)}

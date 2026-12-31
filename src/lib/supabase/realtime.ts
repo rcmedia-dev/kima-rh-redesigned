@@ -1,4 +1,5 @@
 import { getDeviceId } from '../device';
+import { newId } from '../id';
 import { requireSupabase, SUPABASE_CONFIGURED } from './client';
 import { rowToDocument } from './db';
 import { getRemoteTenant } from './tenantContext';
@@ -52,7 +53,7 @@ export function subscribeToCollection(
   let closed = false;
   const supabase = requireSupabase();
   const tenantId = getRemoteTenant();
-  const channelName = `kima-${collection}-${tenantId || 'all'}-${crypto.randomUUID()}`;
+  const channelName = `kima-${collection}-${tenantId || 'all'}-${newId()}`;
 
   const channel = supabase
     .channel(channelName)
